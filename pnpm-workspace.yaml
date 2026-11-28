@@ -2,6 +2,12 @@ packages:
   - "apps/*"
   - "packages/*"
 
+# Build scripts pnpm may run: the Prisma CLI/engines and esbuild's binary.
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - esbuild
+  - prisma
+
 # Native build scripts pnpm may skip; none is needed for dev or tests.
 ignoredBuiltDependencies:
   - sharp

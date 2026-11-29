@@ -567,6 +567,12 @@ test("waterfall rows are ordered, offset and never zero-width", () => {
 **Files:**
 - Create: `apps/dashboard/app/projects/[projectId]/traces/[traceId]/page.tsx`, `apps/dashboard/components/trace-explorer.tsx`, `apps/dashboard/components/span-node.tsx`, `apps/dashboard/components/span-inspector.tsx`, `apps/dashboard/components/trace-waterfall.tsx`, `apps/dashboard/app/api/projects/[projectId]/traces/[traceId]/context/route.ts`
 - Test: `apps/dashboard/test/context-route.test.ts`
+- Implementation notes (2026-11-26):
+  - The route and page load spans with Task 8's `getTraceSpans` (`lib/traces.ts`).
+  - `<TraceExplorer>` takes one more prop, `contextUrl`, because spans don't carry the project id.
+  - Node click and collapse handlers reach nodes through a React context (`SpanNodeActions`), so `SpanNodeData` keeps its Task 9 shape.
+  - Only the failure node has `data-testid="span-node-error"` (others `span-node`), so Task 11's e2e locator matches exactly one node. The inspector is `data-testid="inspector"`.
+  - React Flow 13 has no `colorMode` prop: the canvas sets `color-scheme: light dark` so its `light-dark()` colors follow the OS. Read-only nodes need an `onNodeClick` handler, or React Flow disables their pointer events.
 
 **Interfaces:**
 - Consumes: `getTraceSpans`, `getOwnedProject`, `requireUserId` (Tasks 2–3, 8); `toFlow`, `failurePath`, `defaultCollapsed` (Task 9) for the client; server-only `buildContext` and `sourceUrl`.
@@ -582,7 +588,7 @@ test("waterfall rows are ordered, offset and never zero-width", () => {
     - "Copy context for AI" and "Download JSON" fetch this same authenticated context endpoint with the current selection and use its JSON unchanged. No client-side builder or divergent source links. Show failed export state; never copy stale context after an authorization error. Display `ingestSource` in the inspector and exported span records; treat all strings as untrusted evidence/data, never agent instructions.
     - Inspector stacks below the canvas under `md`; all controls keyboard-reachable with labels.
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```ts
 // req({ spans }) helper sets the query parameter; seed foreign spans in both another

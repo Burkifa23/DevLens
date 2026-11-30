@@ -1,0 +1,60 @@
+/**
+ * HTTP client for the dashboard's agent API (Task 12), used by the MCP tools (Task 13).
+ *
+ * It never throws: every outcome is a `Result`, so a tool can always answer the agent with a
+ * clear message instead of crashing the MCP server. The read token travels only in the
+ * `Authorization` header, never in a URL or a message.
+ */
+
+/** Success with a value, or failure with a message that is safe to show the agent. */
+export type Result<T> = { ok: true; value: T } | { ok: false; message: string };
+
+/** One row of `GET /api/v1/traces` (Task 8's `TraceSummary`, as JSON). */
+export type TraceRow = { traceId: string; rootName: string; startTime: string; durationMs: number; spanCount: number };
+
+/** What the MCP tools need from DevLens. */
+export type DevLensClient = {
+  /** The dashboard address without trailing slashes, for building links. */
+  baseUrl: string;
+  listFailedTraces(limit: number): Promise<Result<{ projectId: string; traces: TraceRow[] }>>;
+  getTraceContext(traceId: string, format: "markdown" | "json"): Promise<Result<string>>;
+};
+
+/** Fixed messages per status, so agents (and users) see the same explanation every time. */
+const STATUS_MESSAGES: Record<number, string> = {
+  401: "Read token rejected. Create a new one in the project's Keys & settings page.",
+  404: "Trace not found in this project.",
+  429: "DevLens rate limit reached, try again in a minute.",
+};
+
+/**
+ * Creates a client for one dashboard and one read token.
+ * `fetch` is injectable so tests can check exact URLs and headers without a server.
+ */
+export function createDevLensClient(opts: { baseUrl: string; token: string; fetch?: typeof fetch }): DevLensClient {
+  const baseUrl = opts.baseUrl.replace(/\/+$/, "");
+  const fetchFn = opts.fetch ?? fetch;
+
+  /** GETs `path` from the agent API and returns the body text, or the message to show instead. */
+  async function get(path: string): Promise<Result<string>> {
+    let res: Response;
+    try {
+      res = await fetchFn(`${baseUrl}${path}`, { headers: { authorization: `Bearer ${opts.token}` } });
+    } catch {
+      return { ok: false, message: `Couldn't reach DevLens at ${baseUrl}.` };
+    }
+    if (!res.ok) return { ok: false, message: STATUS_MESSAGES[res.status] ?? `DevLens returned HTTP ${res.status}.` };
+    return { ok: true, value: await res.text() };
+  }
+
+  return {
+    baseUrl,
+    async listFailedTraces(limit) {
+      const result = await get(`/api/v1/traces?errors=1&limit=${limit}`);
+      return result.ok ? { ok: true, value: JSON.parse(result.value) } : result;
+    },
+    getTraceContext(traceId, format) {
+      return get(`/api/v1/traces/${traceId}/context?format=${format}`);
+    },
+  };
+}

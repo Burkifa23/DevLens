@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // Runs with plain `node` (built-in type stripping), so imports name real .ts files and only
+  // syntax Node can erase is allowed (no enums, no parameter properties).
+  "compilerOptions": { "types": ["node"], "allowImportingTsExtensions": true, "erasableSyntaxOnly": true },
+  "include": ["src"]
+}

@@ -33,6 +33,7 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 | `packages/sdk-node` | Records server requests, service functions and Prisma queries; sends them with the secret key |
 | `apps/dashboard` | Stores spans, logs users in, lists traces, draws the explorer, exports AI context |
 | `apps/demo-app` | A small registration app with intentional bugs, used to demonstrate and test DevLens |
+| `packages/mcp` | MCP server an AI coding agent runs locally: read-only tools that fetch failing traces and their AI context with a read token |
 
 ## 3. Key concepts
 
@@ -55,6 +56,7 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 8. The dashboard lists the trace as failed. The explorer highlights the path root → … → `DemoUser.create`. The Timeline tab shows the same spans as a waterfall, so you can see where the time went.
 9. Clicking the failed span shows its source. If the project has a `repoUrl` and a server-key span supplies a full 40-hex `commitSha` and a safe captured repo-relative path/line, the source can link to that commit on GitHub. DevLens validates the URL structure but cannot verify the claimed source or code execution.
 10. "Copy context for AI" and "Download JSON" request the same authenticated server context endpoint: Download gets JSON, and Copy adds `format=markdown` to get a ready-to-paste prompt that wraps the same JSON. The JSON carries a generated `summary` sentence and a fixed `guide` (task, field meanings, and a warning that all recorded strings are evidence, not instructions); in the prompt, every app-recorded string stays inside code fences. It checks ownership and selected IDs within the requested trace, sanitizes again, and uses the project repository URL and common source-link helper. It returns only the selected evidence (or the default failure path), including provenance; responses are private/no-store. No independent client builder exists.
+11. **Or the agent fetches it itself (Tasks 12–13).** With the DevLens MCP server registered, the developer asks their coding agent "what's failing?". The agent calls `list_failed_traces`; the MCP server (`packages/mcp`, a local process the agent starts) calls `GET /api/v1/traces?errors=1` with the project's read token. The agent then calls `get_trace_context`, which returns the same Markdown brief as "Copy context for AI", opens `failure.source` in the repository and proposes a fix.
 
 ### Cross-origin tracing
 

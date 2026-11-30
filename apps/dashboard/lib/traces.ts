@@ -54,7 +54,8 @@ export async function listTraces(projectId: string, opts: ListTracesOptions): Pr
 
   return prisma.$queryRaw<TraceSummary[]>`
     SELECT "traceId",
-           (array_agg("name" ORDER BY "startTime", "id"))[1] AS "rootName",
+           -- Same rule as traceRoot (lib/trace-graph.ts): a parentless span first, then earliest.
+           (array_agg("name" ORDER BY "parentSpanId" IS NULL DESC, "startTime", "id"))[1] AS "rootName",
            min("startTime") AS "startTime",
            round(extract(epoch FROM max("startTime" + "durationMs" * interval '1 millisecond')
                                   - min("startTime")) * 1000)::int AS "durationMs",

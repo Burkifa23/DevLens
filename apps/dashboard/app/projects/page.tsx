@@ -32,7 +32,7 @@ export default async function ProjectsPage() {
             {projects.map((p) => (
               <li key={p.id}>
                 <Link
-                  href={`/projects/${p.id}/settings`}
+                  href={`/projects/${p.id}`}
                   className="flex flex-col gap-1 rounded-lg border p-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <span className="font-medium">{p.name}</span>

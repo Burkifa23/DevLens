@@ -32,7 +32,11 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         <Link href="/projects" className="hover:text-foreground">
           Projects
         </Link>{" "}
-        / <span className="text-foreground">{project.name}</span>
+        /{" "}
+        <Link href={`/projects/${project.id}`} className="hover:text-foreground">
+          {project.name}
+        </Link>{" "}
+        / <span className="text-foreground">Keys &amp; settings</span>
       </nav>
       <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
 

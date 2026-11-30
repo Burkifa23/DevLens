@@ -128,6 +128,24 @@ function deepestFirst(spans: StoredSpan[], depths: Map<string, number>): StoredS
 }
 
 /**
+ * The span a trace is named after: a span with no parent, earliest first (ties by id).
+ * Falls back to the earliest span when every span claims a parent (e.g. a server-only
+ * trace whose browser spans were never sent).
+ *
+ * Why not simply "the earliest span"? A browser root and its first fetch usually start
+ * in the same millisecond, so start time alone can name the trace after the child.
+ * `listTraces` (lib/traces.ts) applies the same rule in SQL for the trace list.
+ */
+export function traceRoot(spans: StoredSpan[]): StoredSpan {
+  const parentless = spans.filter((s) => s.parentSpanId === undefined);
+  const candidates = parentless.length > 0 ? parentless : spans;
+  return candidates.reduce((best, s) => {
+    const diff = Date.parse(s.startTime) - Date.parse(best.startTime);
+    return diff < 0 || (diff === 0 && s.id < best.id) ? s : best;
+  });
+}
+
+/**
  * Returns the chain from the root down to the failure: root first, ending at the deepest span
  * with `status: "error"` (ties go to the earliest `startTime`). Returns `[]` when nothing failed.
  *

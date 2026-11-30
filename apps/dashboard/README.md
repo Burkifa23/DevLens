@@ -115,7 +115,7 @@ When the Origin was accepted, every response from step 4 on carries `Access-Cont
 ### How it works
 
 1. **There is no Trace table.** A trace is all the spans sharing a `traceId`, so the list is computed from `Span` on every read with one grouped SQL query (`listTraces` in `lib/traces.ts`).
-2. **One row per trace.** `GROUP BY "traceId"` gives, per trace: the name of the earliest span (`rootName`, usually the user action), the earliest start time, the duration (last span's end minus first span's start), the span count, and `hasError` (`bool_or(status = 'error')`).
+2. **One row per trace.** `GROUP BY "traceId"` gives, per trace: the name of the root span (`rootName`: the span with no parent, usually the user action; the earliest span if every span has a parent), the earliest start time, the duration (last span's end minus first span's start), the span count, and `hasError` (`bool_or(status = 'error')`).
 3. **Filters run on the groups.** "Errors only" keeps traces where any span failed; the search keeps traces where any span name contains the text (`ILIKE`, so case doesn't matter). Both are `HAVING` conditions, because they are about the whole trace, not one span.
 4. **Newest first, 50 per page.** "Older" passes the last row's start time as `before`, so the next page continues from there. The limit is capped at 100 so a crafted URL can't ask for a huge page.
 5. **The page** (`app/projects/[projectId]/page.tsx`) checks the session with `requireUserId()`, then ownership with `getOwnedProject()`: another user's project is a 404, the same as a missing one. Filters and paging live in the URL (a plain GET form and links), so a filtered view can be bookmarked and works without client JavaScript. Rows are a table on wide screens and cards on phones.
@@ -136,7 +136,7 @@ When the Origin was accepted, every response from step 4 on carries `Access-Cont
 - **Is the raw SQL safe from injection?** Yes. Prisma's `$queryRaw` tagged template sends every `${value}` as a bound parameter, never as SQL text. The search text's `%`, `_` and `\` are also escaped, so searching for `%` matches a literal percent sign instead of everything.
 - **Why `HAVING` and not `WHERE` for "Errors only"?** `WHERE` filters single spans before grouping, so it would drop the OK spans and change the counts. `HAVING` filters whole traces after grouping: keep the trace if any of its spans failed.
 - **Which indexes make this fast?** `(projectId, startTime)` serves the newest-first list for one project; `(projectId, traceId)` serves `getTraceSpans`. Both start with `projectId`, because every query is scoped to one project.
-- **Why is `rootName` "the earliest span" and not "the span without a parent"?** It's the plan's rule, and simple. Limit: browser and server clocks can disagree, so a server span could look earlier than the click. Showing the parentless span instead would fix that.
+- **Why is `rootName` "the span without a parent" and not just "the earliest span"?** A browser action and its first `fetch` usually start in the same millisecond, so ordering by start time alone (ties by id) named some traces after the fetch. A parentless span is the real root. It also stays correct when browser and server clocks disagree. `traceRoot` in `lib/trace-graph.ts` applies the same rule to the explorer title.
 - **What does paging by `before` miss?** Two traces that start in the same millisecond on a page boundary could be skipped. Paging by (startTime, traceId) would fix it; for this MVP it's a documented limit.
 
 ## Trace graph (Task 9)

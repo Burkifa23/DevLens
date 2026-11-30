@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { buildContext } from "@/lib/context";
+import { buildContext, contextMarkdown } from "@/lib/context";
 import { getOwnedProject } from "@/lib/projects";
 import { getTraceSpans } from "@/lib/traces";
 
@@ -15,9 +15,9 @@ function json(body: unknown, status: number): Response {
 }
 
 /**
- * `GET /api/projects/:projectId/traces/:traceId/context?spans=id1,id2`: the AI investigation
- * context for one trace. "Copy context for AI" and "Download JSON" both call this, and so will
- * the future MCP server.
+ * `GET /api/projects/:projectId/traces/:traceId/context?spans=id1,id2&format=markdown`: the AI
+ * investigation context for one trace. "Download JSON" (and the future MCP server) gets the JSON;
+ * "Copy context for AI" adds `format=markdown` and gets a prompt that wraps that same JSON.
  *
  * Checks run in this order, so nothing about a trace leaks before the caller is allowed to see it:
  * 1. Signed in? Otherwise JSON 401. This uses `auth()` directly, not `requireUserId()`, because
@@ -27,6 +27,8 @@ function json(body: unknown, status: number): Response {
  * 4. If `spans` is present, every id must be a 16-hex span id from *this* trace (at most 500
  *    unique ids). Otherwise 400. An id from another trace or project is rejected, so a
  *    selection can never pull in data the trace doesn't contain.
+ *
+ * 5. `format` must be absent, `json` or `markdown`. Otherwise 400.
  *
  * The repo URL comes from the project record, never from the caller, and so does provenance.
  * No CORS headers are sent, so other websites can't read the export with the user's cookies.
@@ -55,5 +57,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ projectI
     selectedIds = ids;
   }
 
-  return json(buildContext(spans, selectedIds, project.repoUrl), 200);
+  const format = new URL(req.url).searchParams.get("format") ?? "json";
+  if (format !== "json" && format !== "markdown") return json({ error: "Unknown format" }, 400);
+
+  const context = buildContext(spans, selectedIds, project.repoUrl);
+  if (format === "json") return json(context, 200);
+  return new Response(contextMarkdown(context), {
+    headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "private, no-store" },
+  });
 }

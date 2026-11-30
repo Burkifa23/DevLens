@@ -128,6 +128,12 @@ export function TraceExplorer({
     [flow.edges, onPath],
   );
 
+  // A selection without the failing span exports little; the status line says so.
+  const missingFailure =
+    selected.length > 0 && failureSpanId && !selectedSet.has(failureSpanId)
+      ? spans.find((s) => s.id === failureSpanId)
+      : undefined;
+
   const depths = useMemo(() => spanDepths(spans), [spans]);
   const selectedSpans = useMemo(
     () =>
@@ -137,10 +143,15 @@ export function TraceExplorer({
     [spans, selectedSet, depths],
   );
 
-  /** Fetches the context JSON for the current selection, or reports why it couldn't. */
-  async function fetchContext(): Promise<string | null> {
+  /**
+   * Fetches the context for the current selection, as JSON or as the Markdown prompt
+   * (the same JSON wrapped by the server), or reports why it couldn't.
+   */
+  async function fetchContext(format: "json" | "markdown"): Promise<string | null> {
     // No selection → no `spans` parameter → the server's default (failure path, else all).
-    const url = selected.length > 0 ? `${contextUrl}?spans=${encodeURIComponent(selected.join(","))}` : contextUrl;
+    const query = new URLSearchParams(format === "markdown" ? { format } : {});
+    if (selected.length > 0) query.set("spans", selected.join(","));
+    const url = query.size > 0 ? `${contextUrl}?${query}` : contextUrl;
     setExportState({ status: "pending" });
     try {
       const res = await fetch(url, { cache: "no-store", credentials: "same-origin" });
@@ -156,18 +167,18 @@ export function TraceExplorer({
   }
 
   async function copyContext() {
-    const json = await fetchContext();
-    if (json === null) return;
+    const prompt = await fetchContext("markdown");
+    if (prompt === null) return;
     try {
-      await navigator.clipboard.writeText(json);
-      setExportState({ status: "done", message: "Context copied. Paste it into your AI coding agent." });
+      await navigator.clipboard.writeText(prompt);
+      setExportState({ status: "done", message: "Context copied as a prompt. Paste it into your AI coding agent." });
     } catch {
       setExportState({ status: "error", message: "The browser blocked clipboard access. Use Download JSON instead." });
     }
   }
 
   async function downloadContext() {
-    const json = await fetchContext();
+    const json = await fetchContext("json");
     if (json === null) return;
     const href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const link = document.createElement("a");
@@ -233,7 +244,8 @@ export function TraceExplorer({
           ? "Preparing context…"
           : (exportState.message ??
             (selected.length > 0
-              ? `Export will include the ${selected.length} selected span${selected.length === 1 ? "" : "s"}.`
+              ? `Export will include the ${selected.length} selected span${selected.length === 1 ? "" : "s"}.` +
+                (missingFailure ? ` It leaves out the failing span (${missingFailure.name}). Deselect everything to export the failing path.` : "")
               : hasError
                 ? "Export will include the failing path."
                 : "Export will include every span."))}

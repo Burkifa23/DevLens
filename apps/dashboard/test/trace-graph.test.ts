@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { defaultCollapsed, failurePath, toFlow, toWaterfall } from "../lib/trace-graph";
+import { defaultCollapsed, failurePath, toFlow, toWaterfall, traceRoot } from "../lib/trace-graph";
 import { cyclicTrace, networkFailTrace, okTrace, registrationTrace, serverOnlyTrace, syntheticTrace } from "./fixtures/traces";
 
 // The plan's Task 9 tests, unchanged.
@@ -97,5 +97,21 @@ describe("trace graph (edge cases)", () => {
   test("a zero-length trace still gives visible bars", () => {
     const flat = registrationTrace.map((s) => ({ ...s, startTime: registrationTrace[0].startTime, durationMs: 0 }));
     expect(toWaterfall(flat).every((r) => r.offsetPct === 0 && r.widthPct === 0.5)).toBe(true);
+  });
+});
+
+describe("traceRoot", () => {
+  test("a parentless span wins a start-time tie, even when a child's id sorts first", () => {
+    // Browser roots and their first fetch usually start in the same millisecond.
+    const [root, fetch] = registrationTrace;
+    const tied = [
+      { ...fetch!, id: "0000000000000001", parentSpanId: "ffffffffffffffff", startTime: root!.startTime },
+      { ...root!, id: "ffffffffffffffff" },
+    ];
+    expect(traceRoot(tied).name).toBe("Submit registration");
+  });
+
+  test("with no parentless span (server-only trace), the earliest span is the root", () => {
+    expect(traceRoot(serverOnlyTrace).name).toBe("POST /api/register");
   });
 });

@@ -99,6 +99,20 @@ test("summarizes and filters traces", async () => {
   expect(await listTraces(projectId, { q: "demouser.create" })).toHaveLength(1);
 });
 
+test("rootName is the parentless span, even when a child starts in the same millisecond", async () => {
+  // Browser roots and their first fetch usually share a millisecond; the child's id sorts first here.
+  const traceId = "c".repeat(32);
+  const tied: Fixture = {
+    id: traceId,
+    spans: [
+      { id: "f".repeat(16), traceId, name: "Generate report", kind: "browser", status: "error", durationMs: 200, startTime: at(0), attributes: {}, ingestSource: "browser-public" },
+      { id: "0".repeat(15) + "1", traceId, parentSpanId: "f".repeat(16), name: "fetch POST /api/report", kind: "browser", status: "error", durationMs: 200, startTime: at(0), attributes: {}, ingestSource: "browser-public" },
+    ],
+  };
+  await seedSpans(projectId, [tied]);
+  expect((await listTraces(projectId, {}))[0]!.rootName).toBe("Generate report");
+});
+
 test("never leaks another project's spans", async () => {
   await seedSpans(otherProjectId, [okTrace]);
   expect(await getTraceSpans(projectId, okTrace.id)).toEqual([]);

@@ -43,8 +43,10 @@ async function setup() {
   return { userA, userB, ownedProject, otherTraceSpan, otherProjectSpan };
 }
 
-const req = (query: { spans?: string } = {}) =>
-  new Request(`http://localhost/api/context${query.spans === undefined ? "" : `?spans=${query.spans}`}`);
+const req = (query: { spans?: string; format?: string } = {}) => {
+  const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined) as [string, string][]);
+  return new Request(`http://localhost/api/context${qs.size ? `?${qs}` : ""}`);
+};
 const params = (projectId: string, trace: string) => ({ params: Promise.resolve({ projectId, traceId: trace }) });
 
 describe("context route", () => {
@@ -87,6 +89,27 @@ describe("context route", () => {
     asUser(userA);
     const tooMany = Array.from({ length: 501 }, (_, i) => (i + 1).toString(16).padStart(16, "0")).join(",");
     expect((await GET(req({ spans: tooMany }), params(ownedProject.id, traceId))).status).toBe(400);
+  });
+
+  test("format=markdown returns the Copy prompt wrapping the same JSON", async () => {
+    const { userA, ownedProject } = await setup();
+    asUser(userA);
+    const spans = registrationTrace.at(-1)!.id;
+    const res = await GET(req({ spans, format: "markdown" }), params(ownedProject.id, traceId));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    const json = await (await GET(req({ spans }), params(ownedProject.id, traceId))).json();
+    expect(await res.text()).toContain(JSON.stringify(json, null, 2));
+  });
+
+  test("an unknown format is rejected, and auth still comes first", async () => {
+    const { userA, ownedProject } = await setup();
+    asUser(userA);
+    expect((await GET(req({ format: "xml" }), params(ownedProject.id, traceId))).status).toBe(400);
+    expect((await GET(req({ format: "json" }), params(ownedProject.id, traceId))).status).toBe(200);
+    asUser(null);
+    expect((await GET(req({ format: "markdown" }), params(ownedProject.id, traceId))).status).toBe(401);
   });
 
   test("no CORS headers, so other sites can't read the export", async () => {

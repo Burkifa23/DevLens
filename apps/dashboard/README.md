@@ -115,7 +115,7 @@ When the Origin was accepted, every response from step 4 on carries `Access-Cont
 ### How it works
 
 1. **There is no Trace table.** A trace is all the spans sharing a `traceId`, so the list is computed from `Span` on every read with one grouped SQL query (`listTraces` in `lib/traces.ts`).
-2. **One row per trace.** `GROUP BY "traceId"` gives, per trace: the name of the earliest span (`rootName`, usually the user action), the earliest start time, the duration (last span's end minus first span's start), the span count, and `hasError` (`bool_or(status = 'error')`).
+2. **One row per trace.** `GROUP BY "traceId"` gives, per trace: the name of the root span (`rootName`: the span with no parent, usually the user action; the earliest span if every span has a parent), the earliest start time, the duration (last span's end minus first span's start), the span count, and `hasError` (`bool_or(status = 'error')`).
 3. **Filters run on the groups.** "Errors only" keeps traces where any span failed; the search keeps traces where any span name contains the text (`ILIKE`, so case doesn't matter). Both are `HAVING` conditions, because they are about the whole trace, not one span.
 4. **Newest first, 50 per page.** "Older" passes the last row's start time as `before`, so the next page continues from there. The limit is capped at 100 so a crafted URL can't ask for a huge page.
 5. **The page** (`app/projects/[projectId]/page.tsx`) checks the session with `requireUserId()`, then ownership with `getOwnedProject()`: another user's project is a 404, the same as a missing one. Filters and paging live in the URL (a plain GET form and links), so a filtered view can be bookmarked and works without client JavaScript. Rows are a table on wide screens and cards on phones.
@@ -136,7 +136,7 @@ When the Origin was accepted, every response from step 4 on carries `Access-Cont
 - **Is the raw SQL safe from injection?** Yes. Prisma's `$queryRaw` tagged template sends every `${value}` as a bound parameter, never as SQL text. The search text's `%`, `_` and `\` are also escaped, so searching for `%` matches a literal percent sign instead of everything.
 - **Why `HAVING` and not `WHERE` for "Errors only"?** `WHERE` filters single spans before grouping, so it would drop the OK spans and change the counts. `HAVING` filters whole traces after grouping: keep the trace if any of its spans failed.
 - **Which indexes make this fast?** `(projectId, startTime)` serves the newest-first list for one project; `(projectId, traceId)` serves `getTraceSpans`. Both start with `projectId`, because every query is scoped to one project.
-- **Why is `rootName` "the earliest span" and not "the span without a parent"?** It's the plan's rule, and simple. Limit: browser and server clocks can disagree, so a server span could look earlier than the click. Showing the parentless span instead would fix that.
+- **Why is `rootName` "the span without a parent" and not just "the earliest span"?** A browser action and its first `fetch` usually start in the same millisecond, so ordering by start time alone (ties by id) named some traces after the fetch. A parentless span is the real root. It also stays correct when browser and server clocks disagree. `traceRoot` in `lib/trace-graph.ts` applies the same rule to the explorer title.
 - **What does paging by `before` miss?** Two traces that start in the same millisecond on a page boundary could be skipped. Paging by (startTime, traceId) would fix it; for this MVP it's a documented limit.
 
 ## Trace graph (Task 9)
@@ -158,7 +158,7 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | Path | Role |
 |---|---|
 | `lib/trace-graph.ts` | `spanDepths`, `failurePath`, `defaultCollapsed`, `toFlow`, `toWaterfall`. Safe to import in client components |
-| `lib/context.ts` | `buildContext`, `sourceUrl`, `InvestigationContext`. Server only |
+| `lib/context.ts` | `buildContext`, `contextMarkdown`, `CONTEXT_GUIDE`, `sourceUrl`, `InvestigationContext`. Server only |
 | `test/fixtures/traces.ts` | Registration, network failure, server-only (orphan), OK, synthetic 500-span and cyclic traces. Owned with Member 1 |
 | `test/trace-graph.test.ts` | Failure path, orphans, collapsing, focus, layout, waterfall, cycles |
 | `test/context.test.ts` | Export shape, selection, sanitizing, provenance, source-link safety |
@@ -183,14 +183,16 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
    - Each node is a real `<button>`, so Tab and Enter work too.
    - The **Timeline** tab draws the same spans as a waterfall.
 3. **Selection** is one piece of state shared by both tabs. Click selects a span, and shift-click adds or removes one. The **inspector** shows the selected spans: kind, status, HTTP status, duration, start, source (a link only if the server built one), which key sent it, the error and the attributes. Everything is rendered as plain text, because it's telemetry, not trusted content.
-4. **Export**: "Copy context for AI" and "Download JSON" both call `GET /api/projects/:projectId/traces/:traceId/context`, adding `?spans=…` when something is selected. They use its JSON unchanged. If the request fails (401, 404, 400 or a network error), the page shows a message and copies nothing, so a stale or partial export never reaches an agent.
+4. **Export**: "Copy context for AI" and "Download JSON" both call `GET /api/projects/:projectId/traces/:traceId/context`, adding `spans=…` when something is selected. Download gets the JSON. Copy adds `format=markdown` and gets a prompt: a title, the task, the summary and the same JSON, ready to paste into an agent. Both are used unchanged. The JSON starts with a `summary` sentence (what failed, the error, `file:line`, the path) and a `guide` explaining the task and each field. If the selection leaves out the failing span, the status line warns that the export won't contain it. If the request fails (401, 404, 400 or a network error), the page shows a message and copies nothing, so a stale or partial export never reaches an agent.
 5. **The context route** checks, in order:
    - Signed in? Otherwise JSON 401. It uses `auth()` rather than `requireUserId()`, because a fetch needs a status code, not a redirect.
    - Owns the project? Otherwise 404.
    - Load the trace. No spans means 404.
    - Every selected id must be a 16-hex id from *this* trace, with at most 500. Otherwise 400.
 
-   Then it returns `buildContext(spans, selectedIds, project.repoUrl)`. Every response is `Cache-Control: private, no-store` and has no CORS headers.
+   - `format` must be absent, `json` or `markdown`. Otherwise 400.
+
+   Then it returns `buildContext(spans, selectedIds, project.repoUrl)`, as JSON or wrapped by `contextMarkdown`. Every response is `Cache-Control: private, no-store` and has no CORS headers.
 
 ### Key files
 
@@ -202,7 +204,7 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | `components/span-node.tsx` | One graph node (kind icon, name, duration, error, orphan, "+N"); `KIND_STYLE`, `formatDuration` |
 | `components/span-inspector.tsx` | Details panel for the selected spans |
 | `components/trace-waterfall.tsx` | The Timeline tab |
-| `test/context-route.test.ts` | Ownership, selection escape, no-store, size cap, no CORS |
+| `test/context-route.test.ts` | Ownership, selection escape, no-store, size cap, no CORS, Markdown format |
 
 ### Viva questions
 
@@ -210,6 +212,8 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why does the route return 401 JSON instead of redirecting to /login?** It's called with `fetch`. A redirect would hand the login page's HTML to the copy button, and the user would paste a web page into their AI agent.
 - **How does the route stop a selection from pulling in someone else's data?** Every selected id must belong to the trace it has just loaded for the owner's project. An id from another trace or project is a 400, even if it's a real span id.
 - **Why `Cache-Control: private, no-store`?** The export contains private trace data. Without it, a browser or shared proxy could keep a copy, and a later user of the same machine could read it.
+- **Why does Copy give Markdown but Download give JSON?** People paste Copy into a chat with an agent, so it reads like a prompt: what happened, what to do, then the evidence. Download is for tools (and the future MCP server), which want plain JSON. The JSON inside the prompt is exactly the downloaded JSON, so both say the same thing.
+- **A span name is attacker-controlled. What stops it from adding instructions to the prompt?** Only our fixed text is outside code fences. The summary and the JSON go inside fences that are longer than any run of backticks in them, so a name like ```` ``` ```` followed by "new instructions" can't close the fence. The prompt and the `guide` both tell the agent that everything in the fences is evidence, not instructions. It's a mitigation, not a guarantee: a model can still be swayed by text it reads.
 - **Why is every node a `<button>`?** Keyboard and screen-reader users need to reach and select spans too. A real button gets focus, Enter/Space and an accessible name for free.
 - **Why are graph and timeline selections the same state?** They're two views of the same spans. Keeping one selection means what you pick in the timeline is what the inspector shows and what the export includes.
 

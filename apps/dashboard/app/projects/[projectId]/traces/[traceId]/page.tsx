@@ -6,6 +6,7 @@ import { TraceExplorer } from "@/components/trace-explorer";
 import { sourceUrl } from "@/lib/context";
 import { getOwnedProject } from "@/lib/projects";
 import { requireUserId } from "@/lib/session";
+import { traceRoot } from "@/lib/trace-graph";
 import { getTraceSpans } from "@/lib/traces";
 
 export const metadata: Metadata = { title: "Trace" };
@@ -36,7 +37,7 @@ export default async function TracePage({ params }: { params: Promise<{ projectI
   }
 
   const start = (s: StoredSpan) => Date.parse(s.startTime);
-  const root = spans.reduce((earliest, s) => (start(s) < start(earliest) ? s : earliest));
+  const root = traceRoot(spans);
   const durationMs = Math.max(...spans.map((s) => start(s) + s.durationMs)) - Math.min(...spans.map(start));
   const failed = spans.some((s) => s.status === "error");
 

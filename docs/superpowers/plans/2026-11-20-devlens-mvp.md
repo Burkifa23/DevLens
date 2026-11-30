@@ -436,8 +436,9 @@ test("only kind 'browser' is ever emitted", async () => {
   - Home page: registration form (submits via `track("Submit registration", ...)`), "Generate report" button, "Register twice concurrently" button (fires two `track("Submit registration (concurrent)", ...)` calls at once with different emails — used by Task 11).
 - Env: `NEXT_PUBLIC_DEVLENS_ENDPOINT`, `NEXT_PUBLIC_DEVLENS_KEY` (pk), `DEVLENS_SECRET_KEY` (sk), `DATABASE_URL` (→ `demo` db). `lib/devlens.ts` calls `configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd(), "../.."), commitSha: process.env.RENDER_GIT_COMMIT })` so source paths look like `apps/demo-app/services/registration.ts` (Render sets `RENDER_GIT_COMMIT` on deploy; locally it is unset and no links are made). `next.config.ts`: `transpilePackages: ["@devlens/sdk-browser", "@devlens/sdk-node", "@devlens/shared"]`, `experimental.serverSourceMaps: true`; run both `dev` and `start` with `NODE_OPTIONS=--enable-source-maps`. The flag alone does not fix `err.stack` inside Next 16; it makes Node keep the chunks' source maps, which `sourceFromStack` (Task 5) uses to map frames back to `.ts` files.
 
-- [ ] **Step 1: Build it.** Dashboard seed (Task 2) gains a project for the demo user with origin `http://localhost:3001` and prints its keys.
-- [ ] **Step 2: Verify manually:** `docker compose up -d`, run both apps, register the same email twice, then `psql devlens -c "select kind,name,status,\"sourceFile\" from \"Span\" order by \"startTime\""` — Expected: one trace containing `browser` → `browser` (fetch) → `http` → `function` → `database` (`DemoUser.create`, `error`) and `sourceFile` ending in `services/registration.ts`.
+- Implementation notes (2026-11-28): `services/report.ts` added (named above but missing from Files). The route calls `span("RegistrationService.registerUser", …)` and the service runs `prisma.demoUser.create` on line 14, matching the Task 9 fixture. The seed creates the "Demo" project only once (the secret key is hashed, so it can only be printed at creation). The `demo` database lives on the same Neon project as the dashboard.
+- [x] **Step 1: Build it.** Dashboard seed (Task 2) gains a project for the demo user with origin `http://localhost:3001` and prints its keys.
+- [x] **Step 2: Verify manually:** `docker compose up -d`, run both apps, register the same email twice, then `psql devlens -c "select kind,name,status,\"sourceFile\" from \"Span\" order by \"startTime\""` — Expected: one trace containing `browser` → `browser` (fetch) → `http` → `function` → `database` (`DemoUser.create`, `error`) and `sourceFile` ending in `services/registration.ts`.
 - [ ] **Step 3: Suggested commit checkpoint (only if authorized)** `feat(demo-app): instrumented sample app with failure scenarios`
 
 ---
@@ -455,6 +456,7 @@ test("only kind 'browser' is ever emitted", async () => {
   - `listTraces(projectId: string, opts: { onlyErrors?: boolean; q?: string; before?: Date; limit?: number /*default 50, max 100*/ }): Promise<TraceSummary[]>` — newest first; `q` is a case-insensitive match on any span name; `rootName` = name of the earliest span; `durationMs` = max(start+duration) − min(start).
   - `getTraceSpans(projectId: string, traceId: string): Promise<StoredSpan[]>` — maps DB rows to `StoredSpan`, retaining server-derived provenance (`sourceFile/sourceLine` → `source`).
 - Page: table of traces (status badge, root name, time, duration, span count), "Errors only" toggle, search box, "Older" pagination via `before`; all via search params. Empty and error states rendered. Responsive (cards under `md`).
+- Implementation notes (2026-11-25, Member 3): `app/projects/[projectId]/error.tsx` added for the error state (never shows error text). Each row links to `/projects/[projectId]/traces/[traceId]`, the Task 10 explorer. `getTraceSpans` returns spans oldest first and omits NULL optional fields. Test traces live in `test/traces.test.ts`, not `test/fixtures/traces.ts`: the list needs several traces with different trace ids, and the shared fixtures share one id. Extra tests cover duration, `before` paging, the 100-row cap, literal `%`/`_` in search, and `StoredSpan` mapping. Known limits, documented in `apps/dashboard/README.md`: two traces starting in the same millisecond on a page boundary can be skipped, and `rootName` (earliest span) can be a server span under clock skew. Integration: `/projects` still links each project to `/settings` (Task 3); it should link to this page.
 
 - [x] **Step 1: Write failing tests**
 
@@ -473,7 +475,10 @@ test("never leaks another project's spans", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement** (one `$queryRaw` grouped query is fine; parameterize everything). **Step 4: Run** — PASS. **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): trace list`
+- [x] **Step 2: Run** — FAIL.
+- [x] **Step 3: Implement** (one `$queryRaw` grouped query is fine; parameterize everything).
+- [x] **Step 4: Run** — PASS.
+- [x] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): trace list`
 
 ---
 

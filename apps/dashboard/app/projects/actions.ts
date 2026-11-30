@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createProject, ProjectInputError } from "@/lib/projects";
+import { createReadToken } from "@/lib/read-token";
 import { requireUserId } from "@/lib/session";
 
 /** What the create-project form shows: an error, or the new keys (the secret one only this once). */
@@ -39,4 +40,17 @@ export async function createProjectAction(_prev: CreateProjectState, formData: F
     if (e instanceof ProjectInputError) return { error: e.message, values };
     throw e;
   }
+}
+
+/**
+ * "Create read token" / "Replace read token" on the settings page (Task 12). Re-checks the
+ * session, then creates a new read token for a project the user owns. Like the secret key, the
+ * token travels back to the browser in this one response only; the database keeps its hash.
+ */
+export async function createReadTokenAction(projectId: string): Promise<{ token?: string; error?: string }> {
+  const userId = await requireUserId();
+  const token = await createReadToken(userId, projectId);
+  if (!token) return { error: "Project not found." };
+  revalidatePath(`/projects/${projectId}/settings`);
+  return { token };
 }

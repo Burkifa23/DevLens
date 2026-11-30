@@ -714,7 +714,7 @@ Spec: `docs/superpowers/specs/2026-11-30-mcp-and-live-traces-design.md` (read it
   - Server action `createReadTokenAction(projectId: string): Promise<{ token?: string; error?: string }>`.
   - Settings page card "Agent access (MCP)": button "Create read token" / "Replace read token"; after creation shows the token once (`KeyField`) and a copyable command: `claude mcp add devlens --env DEVLENS_URL=<origin> --env DEVLENS_READ_TOKEN=<token> -- node <path to your DevLens clone>/packages/mcp/src/index.ts` (that placeholder is shown literally: the server can't know where the clone lives), where `<origin>` is built from the request's `x-forwarded-proto` (default `http`) and `host` headers.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```ts
 // read-token.test.ts
@@ -733,11 +733,11 @@ test("61st request in a minute → 429 with Retry-After", ...)                //
 test("agent requests have their own budget", ...)                           // 60 agent requests don't change allowSpans' result
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter dashboard test` — Expected: the new tests FAIL (missing modules/columns); existing tests PASS.
-- [ ] **Step 3: Implement** the migration, `lib/read-token.ts`, `allowAgentRequest`, `lib/context-query.ts` (then switch the session route to it), the two `/api/v1` routes, the action and the settings card. Check order in the v1 routes: token → rate limit → trace lookup → query validation.
-- [ ] **Step 4: Run** `pnpm --filter dashboard test && pnpm --filter dashboard typecheck && pnpm --filter dashboard lint` — Expected: all PASS, `context-route.test.ts` untouched. Then `curl -H "Authorization: Bearer <token>" localhost:3000/api/v1/traces?errors=1` returns the demo's failing traces.
-- [ ] **Step 5: Docs** — README section (How it works, Key files, Viva questions incl. "why hash a read token?", "why Bearer header and not ?token=?", "why a separate rate limit?"); architecture credential table gains `rt_`.
-- [ ] **Step 6: Commit (authorized)** `feat(dashboard): read tokens and token-authenticated trace API for agents`
+- [x] **Step 2: Run** `pnpm --filter dashboard test` — Expected: the new tests FAIL (missing modules/columns); existing tests PASS.
+- [x] **Step 3: Implement** the migration, `lib/read-token.ts`, `allowAgentRequest`, `lib/context-query.ts` (then switch the session route to it), the two `/api/v1` routes, the action and the settings card. Check order in the v1 routes: token → rate limit → trace lookup → query validation.
+- [x] **Step 4: Run** `pnpm --filter dashboard test && pnpm --filter dashboard typecheck && pnpm --filter dashboard lint` — Expected: all PASS, `context-route.test.ts` untouched. Then `curl -H "Authorization: Bearer <token>" localhost:3000/api/v1/traces?errors=1` returns the demo's failing traces.
+- [x] **Step 5: Docs** — README section (How it works, Key files, Viva questions incl. "why hash a read token?", "why Bearer header and not ?token=?", "why a separate rate limit?"); architecture credential table gains `rt_`.
+- [x] **Step 6: Commit (authorized)** `feat(dashboard): read tokens and token-authenticated trace API for agents`
 
 ---
 

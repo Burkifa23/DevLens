@@ -67,12 +67,20 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 | Model | Purpose |
 |---|---|
 | `User` | Dashboard user; password stored only as a bcrypt hash |
-| `Project` | One monitored app; owns a public key, a hashed secret key, allowed origins and an optional GitHub `repoUrl` |
+| `Project` | One monitored app; owns a public key, a hashed secret key, an optional hashed read token (`readTokenHash`, Task 12), allowed origins and an optional GitHub `repoUrl` |
 | `Span` | One recorded operation; primary key `(projectId, id)` so re-sent batches are ignored; stores server-derived `ingestSource` (`browser-public` or `server-secret`) |
 
 ## 6. Security model
 
 - **Two keys per project.** The public key (`pk_…`) is visible and permits browser spans only, with an exact allowed Origin header (missing/`null` rejected). CORS/Origin constrain browsers, not attacker authentication: a non-browser caller can forge Origin and trace IDs. Browser spans are untrusted claims. The secret key (`sk_…`) stays server-side, is shown once and stored as SHA-256. Server provenance means key possession, not verified truth.
+- **Read tokens for agents (Task 12).** A third credential, `rt_…`, lets an AI agent's MCP server *read* one project's traces through `/api/v1/traces` and `/api/v1/traces/:traceId/context`. It can never write and never reaches another project: the project comes from the token lookup, not the URL. Stored as SHA-256, shown once, replaced (old one dead immediately) from the settings page. Accepted only as exactly `Authorization: Bearer rt_<32 hex>`, never in a URL, so it doesn't end up in logs or browser history. Requests are limited to 60/min per project, counted separately from ingest. Another project's real trace id gets the same 404 as a made-up one.
+
+| Credential | Who holds it | Can do |
+|---|---|---|
+| `pk_` public key | Browser code (visible to anyone) | Send `browser` spans from an allowed Origin |
+| `sk_` secret key | The instrumented app's server | Send any spans |
+| `rt_` read token | The developer's AI agent (MCP server) | Read this project's traces and their AI context |
+
 - **Provenance and correlation.** Ingest derives `ingestSource` from the verified key and rejects client-supplied provenance. The inspector and exports retain it. Correlation IDs/parent links never authorize reads or prove causality. First stored span ID wins; collisions cannot overwrite records but public telemetry can still pollute/collide with traces. This is an explicit MVP limitation.
 - **Sanitization at the trust boundary.** Strict input schema, allowlisted diagnostic attributes, no raw bodies/query arguments or URL query strings; redact emails/bearer tokens, drop sensitive keys, truncate free text and reject unsafe source paths. Sanitize again on export. Redaction cannot guarantee removal of all PII: app owners must supply safe static names and messages, inspect representative exports and never submit secrets.
 - **Limits and caveats.** 1 MiB per ingest request, 500 spans per batch, 600 attempted spans/minute/project including duplicates. Exact allowed-origin responses include `Vary: Origin`; no wildcard or credentialed ingest. The rate limit is a conservative demo default to validate with normal/concurrent workloads, not proven production capacity. Single-instance in-memory limits reset on restart and need expired-entry cleanup. Public-key spoofing, quota exhaustion and cumulative storage growth remain possible; wider deployment requires abuse controls, retention and key rotation beyond this MVP.

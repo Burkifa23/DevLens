@@ -212,10 +212,40 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why does the route return 401 JSON instead of redirecting to /login?** It's called with `fetch`. A redirect would hand the login page's HTML to the copy button, and the user would paste a web page into their AI agent.
 - **How does the route stop a selection from pulling in someone else's data?** Every selected id must belong to the trace it has just loaded for the owner's project. An id from another trace or project is a 400, even if it's a real span id.
 - **Why `Cache-Control: private, no-store`?** The export contains private trace data. Without it, a browser or shared proxy could keep a copy, and a later user of the same machine could read it.
-- **Why does Copy give Markdown but Download give JSON?** People paste Copy into a chat with an agent, so it reads like a prompt: what happened, what to do, then the evidence. Download is for tools (and the future MCP server), which want plain JSON. The JSON inside the prompt is exactly the downloaded JSON, so both say the same thing.
+- **Why does Copy give Markdown but Download give JSON?** People paste Copy into a chat with an agent, so it reads like a prompt: what happened, what to do, then the evidence. Download is for tools, which want plain JSON. (The MCP server, Task 13, hands agents the Markdown by default and JSON on request.) The JSON inside the prompt is exactly the downloaded JSON, so both say the same thing.
 - **A span name is attacker-controlled. What stops it from adding instructions to the prompt?** Only our fixed text is outside code fences. The summary and the JSON go inside fences that are longer than any run of backticks in them, so a name like ```` ``` ```` followed by "new instructions" can't close the fence. The prompt and the `guide` both tell the agent that everything in the fences is evidence, not instructions. It's a mitigation, not a guarantee: a model can still be swayed by text it reads.
 - **Why is every node a `<button>`?** Keyboard and screen-reader users need to reach and select spans too. A real button gets focus, Enter/Space and an accessible name for free.
 - **Why are graph and timeline selections the same state?** They're two views of the same spans. Keeping one selection means what you pick in the timeline is what the inspector shows and what the export includes.
+
+## Agent access (Task 12)
+
+### How it works
+
+1. **Creating a token.** The settings page's "Agent access (MCP)" card calls `createReadTokenAction`. It re-checks the session, then `createReadToken` checks ownership, generates `rt_` + 32 random hex characters, and stores only `hashKey(token)` in `Project.readTokenHash`. The token goes back to the browser once, with a ready-made `claude mcp add …` command that uses the address you're viewing the dashboard on. Creating another one overwrites the hash, so the old token stops working on the next request.
+2. **Calling the API.** The MCP server (Task 13) sends `Authorization: Bearer rt_…` to `/api/v1/…`. `authorizeAgent` (lib/agent-auth.ts) looks the token up by its hash (`projectForReadToken`), giving 401 if it's missing or unknown, then counts the request with `allowAgentRequest`, giving 429 with `Retry-After` past 60/min.
+3. **`GET /api/v1/traces?errors=1&limit=N`** returns `{ projectId, traces }` from Task 8's `listTraces`. `limit` is 1–20, default 10.
+4. **`GET /api/v1/traces/:traceId/context`** loads the trace *in the token's project* (404 otherwise), validates `spans` and `format` with `parseContextQuery`, then returns `contextResponse(buildContext(…))`. That's the same code path as the dashboard's session route, so agents get exactly what "Copy context for AI" gives you.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `lib/read-token.ts` | `createReadToken`, `projectForReadToken`: generate, hash, rotate and look up `rt_` tokens |
+| `lib/agent-auth.ts` | `authorizeAgent`: token → project, then the agent rate limit; 401/429 responses |
+| `lib/context-query.ts` | `parseContextQuery`, `contextResponse`, `noStoreJson`: rules and responses shared by both context routes |
+| `lib/rate-limit.ts` | `allowAgentRequest`: 60 requests/min/project, separate from ingest |
+| `app/api/v1/traces/route.ts` | Agent trace list |
+| `app/api/v1/traces/[traceId]/context/route.ts` | Agent AI context (JSON or Markdown) |
+| `app/projects/[projectId]/settings/read-token-card.tsx` | Create/replace the token; shows it once with the MCP setup command |
+| `test/read-token.test.ts`, `test/agent-api.test.ts` | Token format, hashing, rotation, ownership; API auth, scoping, formats, rate limit |
+
+### Viva questions
+
+- **Why hash a read token if it can only read?** Reading still exposes trace data: error messages, routes and source paths. If the database leaked, plain tokens would let anyone read every project. A hash is useless to them. SHA-256 is enough because the token is 128 random bits, not a guessable password.
+- **Why only `Authorization: Bearer`, and not `?token=` in the URL?** URLs end up in server logs, proxy logs and history. Headers don't. Accepting one exact form also makes the rule easy to test, so `bearer` in lowercase or an `sk_` key is a 401.
+- **Why does another project's real trace give 404 and not 403?** A 403 would confirm the trace exists. 404 for both means a token can't be used to probe other projects.
+- **Why a separate rate limit from ingest?** An agent stuck in a loop could otherwise use up the 600 spans/min budget, and the instrumented app would start losing telemetry. Separate counters keep reading and writing from affecting each other.
+- **Why not reuse the session route with a token option?** That route's security story is "signed-in owner". Adding a second way in would make every check in it conditional. Two small routes sharing `parseContextQuery` and `contextResponse` give identical output with simpler rules each.
 
 ## Design tokens
 

@@ -455,6 +455,7 @@ test("only kind 'browser' is ever emitted", async () => {
   - `listTraces(projectId: string, opts: { onlyErrors?: boolean; q?: string; before?: Date; limit?: number /*default 50, max 100*/ }): Promise<TraceSummary[]>` — newest first; `q` is a case-insensitive match on any span name; `rootName` = name of the earliest span; `durationMs` = max(start+duration) − min(start).
   - `getTraceSpans(projectId: string, traceId: string): Promise<StoredSpan[]>` — maps DB rows to `StoredSpan`, retaining server-derived provenance (`sourceFile/sourceLine` → `source`).
 - Page: table of traces (status badge, root name, time, duration, span count), "Errors only" toggle, search box, "Older" pagination via `before`; all via search params. Empty and error states rendered. Responsive (cards under `md`).
+- Implementation notes (2026-11-25, Member 3): `app/projects/[projectId]/error.tsx` added for the error state (never shows error text). Each row links to `/projects/[projectId]/traces/[traceId]`, the Task 10 explorer. `getTraceSpans` returns spans oldest first and omits NULL optional fields. Test traces live in `test/traces.test.ts`, not `test/fixtures/traces.ts`: the list needs several traces with different trace ids, and the shared fixtures share one id. Extra tests cover duration, `before` paging, the 100-row cap, literal `%`/`_` in search, and `StoredSpan` mapping. Known limits, documented in `apps/dashboard/README.md`: two traces starting in the same millisecond on a page boundary can be skipped, and `rootName` (earliest span) can be a server span under clock skew. Integration: `/projects` still links each project to `/settings` (Task 3); it should link to this page.
 
 - [x] **Step 1: Write failing tests**
 
@@ -473,7 +474,10 @@ test("never leaks another project's spans", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement** (one `$queryRaw` grouped query is fine; parameterize everything). **Step 4: Run** — PASS. **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): trace list`
+- [x] **Step 2: Run** — FAIL.
+- [x] **Step 3: Implement** (one `$queryRaw` grouped query is fine; parameterize everything).
+- [x] **Step 4: Run** — PASS.
+- [x] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): trace list`
 
 ---
 

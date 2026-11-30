@@ -1,0 +1,309 @@
+"use client";
+
+import "@xyflow/react/dist/style.css";
+import { Background, Controls, MiniMap, ReactFlow, useNodesInitialized, useReactFlow, type Edge } from "@xyflow/react";
+import { Copy, Download } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { StoredSpan } from "@devlens/shared";
+import { Button } from "@/components/ui/button";
+import { SpanInspector } from "@/components/span-inspector";
+import { SpanNode, SpanNodeActions, type SpanFlowNode } from "@/components/span-node";
+import { TraceWaterfall } from "@/components/trace-waterfall";
+import { defaultCollapsed, failurePath, spanDepths, toFlow } from "@/lib/trace-graph";
+import { cn } from "cn";
+
+// Defined once, outside the component: React Flow warns if nodeTypes is a new object each render.
+const nodeTypes = { span: SpanNode };
+
+type ExportState = { status: "idle" | "pending" | "done" | "error"; message?: string };
+
+/**
+ * Re-fits the graph whenever its container changes size. React Flow fits the view once, at
+ * mount, and the canvas can still be narrow then (before the page layout settles), which left
+ * the graph squashed against the left edge. Must render inside <ReactFlow> to use its instance.
+ */
+function RefitOnResize({ target }: { target: RefObject<HTMLElement | null> }) {
+  const { fitView } = useReactFlow();
+  const nodesReady = useNodesInitialized();
+  useEffect(() => {
+    const element = target.current;
+    if (!element || !nodesReady) return;
+    let frame = 0;
+    // Wait one frame so the fit uses the settled size, not a size mid-layout.
+    const refit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => void fitView({ padding: 0.2 }));
+    };
+    const observer = new ResizeObserver(refit);
+    observer.observe(element); // also fires once immediately, giving the first fit
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [target, fitView, nodesReady]);
+  return null;
+}
+
+/** What each failed context request means for the user. */
+const EXPORT_ERRORS: Record<number, string> = {
+  401: "Your session has expired. Sign in again, then retry.",
+  404: "This trace no longer exists or isn't yours.",
+  400: "The selection is not part of this trace. Clear it and try again.",
+};
+
+/**
+ * The interactive trace explorer (plan Task 10): a React Flow graph and a timeline of one
+ * trace, a side panel for the selected spans, and the AI context export.
+ *
+ * - Graph: Task 9's `toFlow` lays it out. "Focus failing path" (on by default when something
+ *   failed) shows only the root→failure chain. Double-click a node to collapse its children;
+ *   big traces start with their successful branches collapsed (`defaultCollapsed`).
+ * - Selection: click selects one span; shift-click adds or removes one. The graph and the
+ *   timeline share this one selection.
+ * - Export: "Copy context for AI" and "Download JSON" both fetch the authenticated context
+ *   endpoint (`contextUrl`) with the current selection and use its JSON unchanged. The
+ *   browser never builds the export itself: one server builder means one place enforcing
+ *   ownership, sanitizing and source-link rules. A failed request shows an error and copies
+ *   nothing, so stale context is never handed to an agent.
+ *
+ * @param spans all spans of one trace the server has already authorized
+ * @param sourceLinks span id → GitHub URL, built and validated on the server
+ * @param contextUrl this trace's `/api/projects/:projectId/traces/:traceId/context` URL
+ */
+export function TraceExplorer({
+  spans,
+  sourceLinks,
+  contextUrl,
+}: {
+  spans: StoredSpan[];
+  sourceLinks: Record<string, string>;
+  contextUrl: string;
+}) {
+  const hasError = useMemo(() => failurePath(spans).length > 0, [spans]);
+  const failureSpanId = useMemo(() => failurePath(spans).at(-1)?.id, [spans]);
+  // Spans that have children, so the inspector only offers "collapse" where it does something.
+  const collapsible = useMemo(() => {
+    const depths = spanDepths(spans);
+    return new Set(spans.filter((s) => depths.get(s.id)! > 0).map((s) => s.parentSpanId!));
+  }, [spans]);
+
+  const [focusFailure, setFocusFailure] = useState(hasError);
+  const [collapsed, setCollapsed] = useState(() => defaultCollapsed(spans));
+  const [selected, setSelected] = useState<string[]>([]);
+  const [tab, setTab] = useState<"graph" | "timeline">("graph");
+  const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
+  const canvasRef = useRef<HTMLElement>(null);
+
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+
+  function select(id: string, additive: boolean) {
+    setSelected((current) => {
+      if (!additive) return current.length === 1 && current[0] === id ? [] : [id];
+      return current.includes(id) ? current.filter((s) => s !== id) : [...current, id];
+    });
+    setExportState({ status: "idle" }); // a new selection means a different export
+  }
+
+  function toggleCollapse(id: string) {
+    if (!collapsible.has(id)) return;
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  const flow = useMemo(() => toFlow(spans, { collapsed, focusFailure }), [spans, collapsed, focusFailure]);
+  const nodes: SpanFlowNode[] = useMemo(
+    () => flow.nodes.map((n) => ({ ...n, type: "span" as const, selected: selectedSet.has(n.id) })),
+    [flow.nodes, selectedSet],
+  );
+  const onPath = useMemo(() => new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id)), [flow.nodes]);
+  const edges: Edge[] = useMemo(
+    () =>
+      flow.edges.map((e) =>
+        onPath.has(e.source) && onPath.has(e.target) ? { ...e, style: { stroke: "var(--status-error)", strokeWidth: 2 } } : e,
+      ),
+    [flow.edges, onPath],
+  );
+
+  const depths = useMemo(() => spanDepths(spans), [spans]);
+  const selectedSpans = useMemo(
+    () =>
+      spans
+        .filter((s) => selectedSet.has(s.id))
+        .sort((a, b) => depths.get(a.id)! - depths.get(b.id)! || Date.parse(a.startTime) - Date.parse(b.startTime)),
+    [spans, selectedSet, depths],
+  );
+
+  /** Fetches the context JSON for the current selection, or reports why it couldn't. */
+  async function fetchContext(): Promise<string | null> {
+    // No selection → no `spans` parameter → the server's default (failure path, else all).
+    const url = selected.length > 0 ? `${contextUrl}?spans=${encodeURIComponent(selected.join(","))}` : contextUrl;
+    setExportState({ status: "pending" });
+    try {
+      const res = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) {
+        setExportState({ status: "error", message: EXPORT_ERRORS[res.status] ?? `Export failed (HTTP ${res.status}).` });
+        return null;
+      }
+      return await res.text(); // used unchanged: no client-side editing of the export
+    } catch {
+      setExportState({ status: "error", message: "Couldn't reach the dashboard. Check your connection and retry." });
+      return null;
+    }
+  }
+
+  async function copyContext() {
+    const json = await fetchContext();
+    if (json === null) return;
+    try {
+      await navigator.clipboard.writeText(json);
+      setExportState({ status: "done", message: "Context copied. Paste it into your AI coding agent." });
+    } catch {
+      setExportState({ status: "error", message: "The browser blocked clipboard access. Use Download JSON instead." });
+    }
+  }
+
+  async function downloadContext() {
+    const json = await fetchContext();
+    if (json === null) return;
+    const href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = `devlens-${spans[0]?.traceId ?? "trace"}.json`;
+    link.click();
+    URL.revokeObjectURL(href);
+    setExportState({ status: "done", message: "Context downloaded." });
+  }
+
+  const pending = exportState.status === "pending";
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div role="tablist" aria-label="Trace view" className="inline-flex rounded-lg border p-0.5">
+          {(["graph", "timeline"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              id={`tab-${t}`}
+              aria-selected={tab === t}
+              aria-controls={`panel-${t}`}
+              onClick={() => setTab(t)}
+              className={cn(
+                "rounded-md px-3 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                tab === t ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+              )}
+            >
+              {t === "graph" ? "Graph" : "Timeline"}
+            </button>
+          ))}
+        </div>
+
+        <label className={cn("flex items-center gap-2 text-sm", !hasError && "text-muted-foreground")}>
+          <input
+            type="checkbox"
+            checked={focusFailure && hasError}
+            disabled={!hasError}
+            onChange={(e) => setFocusFailure(e.target.checked)}
+            className="size-4 accent-current"
+          />
+          Focus failing path
+        </label>
+
+        <div className="flex flex-wrap items-center gap-2 md:ml-auto">
+          <Button type="button" variant="outline" size="sm" onClick={copyContext} disabled={pending}>
+            <Copy aria-hidden /> Copy context for AI
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={downloadContext} disabled={pending}>
+            <Download aria-hidden /> Download JSON
+          </Button>
+        </div>
+      </div>
+
+      <p
+        role="status"
+        aria-live="polite"
+        className={cn("min-h-5 text-sm", exportState.status === "error" ? "text-status-error" : "text-muted-foreground")}
+      >
+        {exportState.status === "pending"
+          ? "Preparing context…"
+          : (exportState.message ??
+            (selected.length > 0
+              ? `Export will include the ${selected.length} selected span${selected.length === 1 ? "" : "s"}.`
+              : hasError
+                ? "Export will include the failing path."
+                : "Export will include every span."))}
+      </p>
+
+      {/* Side by side from md up; below md the inspector stacks under the canvas. */}
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]">
+        <div>
+          {tab === "graph" ? (
+            // React Flow 13 colors itself with CSS light-dark(), which follows color-scheme:
+            // "light dark" makes the canvas follow the OS setting, like the rest of the dashboard.
+            <section
+              ref={canvasRef}
+              id="panel-graph"
+              role="tabpanel"
+              aria-labelledby="tab-graph"
+              className="h-[65vh] min-h-96 overflow-hidden rounded-lg border [color-scheme:light_dark]"
+            >
+              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse }}>
+                <ReactFlow
+                  // Remount when focus changes so the view re-fits the new set of nodes.
+                  key={String(focusFailure)}
+                  nodes={nodes}
+                  edges={edges}
+                  nodeTypes={nodeTypes}
+                  fitView
+                  fitViewOptions={{ padding: 0.2 }}
+                  minZoom={0.1}
+                  // Read-only graph: selection is our own state, nodes are buttons (focusable),
+                  // and double-click collapses instead of zooming.
+                  nodesDraggable={false}
+                  nodesConnectable={false}
+                  elementsSelectable={false}
+                  nodesFocusable={false}
+                  edgesFocusable={false}
+                  zoomOnDoubleClick={false}
+                  // React Flow gives unselectable nodes `pointer-events: none` unless a click
+                  // handler exists. The node's own <button> handles clicks (and keyboard), so
+                  // this empty handler only keeps pointer events switched on.
+                  onNodeClick={() => {}}
+                >
+                  <RefitOnResize target={canvasRef} />
+                  <Background />
+                  <Controls showInteractive={false} />
+                  <MiniMap
+                    // Hidden on phones, where it would cover most of the graph.
+                    className="hidden md:block"
+                    pannable
+                    zoomable
+                    ariaLabel="Trace overview"
+                    nodeColor={(n) => ((n as SpanFlowNode).data.span.status === "error" ? "var(--status-error)" : "var(--muted-foreground)")}
+                  />
+                </ReactFlow>
+              </SpanNodeActions.Provider>
+            </section>
+          ) : (
+            <section id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" className="rounded-lg border p-2">
+              <TraceWaterfall spans={spans} selected={selectedSet} onSelect={select} />
+            </section>
+          )}
+        </div>
+
+        <SpanInspector
+          spans={selectedSpans}
+          sourceLinks={sourceLinks}
+          collapsible={collapsible}
+          collapsed={collapsed}
+          onToggleCollapse={toggleCollapse}
+        />
+      </div>
+    </div>
+  );
+}

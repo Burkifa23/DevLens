@@ -172,6 +172,47 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why does a browser span with a source never get a GitHub link?** Anyone holding the public key can send browser spans with any claimed file and line. A link would make a forged claim look like verified evidence.
 - **Why use dagre?** React Flow draws nodes where you tell it but doesn't arrange them. dagre computes a tidy top-to-bottom layout for a tree, so parents sit above their children.
 
+## Explorer (Task 10)
+
+### How it works
+
+1. **The page** (`/projects/[projectId]/traces/[traceId]`) runs on the server. It checks the session (`requireUserId`) and ownership (`getOwnedProject`), and gives the same 404 for someone else's project, an unknown trace or an empty one. It loads the trace's spans and builds the inspector's GitHub links with the same `sourceUrl` helper the export uses. Links are built only for `server-secret` spans.
+2. **The explorer** (`TraceExplorer`, a client component) takes the spans, the links and the context URL. Its **Graph** tab is React Flow, drawn from Task 9's `toFlow`:
+   - "Focus failing path" is on by default when something failed.
+   - Big traces start with successful branches collapsed. Double-click a node to collapse or expand it.
+   - Each node is a real `<button>`, so Tab and Enter work too.
+   - The **Timeline** tab draws the same spans as a waterfall.
+3. **Selection** is one piece of state shared by both tabs. Click selects a span, and shift-click adds or removes one. The **inspector** shows the selected spans: kind, status, HTTP status, duration, start, source (a link only if the server built one), which key sent it, the error and the attributes. Everything is rendered as plain text, because it's telemetry, not trusted content.
+4. **Export**: "Copy context for AI" and "Download JSON" both call `GET /api/projects/:projectId/traces/:traceId/context`, adding `?spans=…` when something is selected. They use its JSON unchanged. If the request fails (401, 404, 400 or a network error), the page shows a message and copies nothing, so a stale or partial export never reaches an agent.
+5. **The context route** checks, in order:
+   - Signed in? Otherwise JSON 401. It uses `auth()` rather than `requireUserId()`, because a fetch needs a status code, not a redirect.
+   - Owns the project? Otherwise 404.
+   - Load the trace. No spans means 404.
+   - Every selected id must be a 16-hex id from *this* trace, with at most 500. Otherwise 400.
+
+   Then it returns `buildContext(spans, selectedIds, project.repoUrl)`. Every response is `Cache-Control: private, no-store` and has no CORS headers.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `app/projects/[projectId]/traces/[traceId]/page.tsx` | Server page: auth, ownership, load, source links |
+| `app/api/projects/[projectId]/traces/[traceId]/context/route.ts` | The authenticated AI context endpoint |
+| `components/trace-explorer.tsx` | Tabs, focus toggle, selection, collapse, export buttons, React Flow canvas |
+| `components/span-node.tsx` | One graph node (kind icon, name, duration, error, orphan, "+N"); `KIND_STYLE`, `formatDuration` |
+| `components/span-inspector.tsx` | Details panel for the selected spans |
+| `components/trace-waterfall.tsx` | The Timeline tab |
+| `test/context-route.test.ts` | Ownership, selection escape, no-store, size cap, no CORS |
+
+### Viva questions
+
+- **Why does the export go through the server instead of being built in the browser?** The server is the only place that can check who you are and which trace is yours. It also sanitizes again and decides which spans may get GitHub links. If the browser built the JSON, a modified page could export anything.
+- **Why does the route return 401 JSON instead of redirecting to /login?** It's called with `fetch`. A redirect would hand the login page's HTML to the copy button, and the user would paste a web page into their AI agent.
+- **How does the route stop a selection from pulling in someone else's data?** Every selected id must belong to the trace it has just loaded for the owner's project. An id from another trace or project is a 400, even if it's a real span id.
+- **Why `Cache-Control: private, no-store`?** The export contains private trace data. Without it, a browser or shared proxy could keep a copy, and a later user of the same machine could read it.
+- **Why is every node a `<button>`?** Keyboard and screen-reader users need to reach and select spans too. A real button gets focus, Enter/Space and an accessible name for free.
+- **Why are graph and timeline selections the same state?** They're two views of the same spans. Keeping one selection means what you pick in the timeline is what the inspector shows and what the export includes.
+
 ## Design tokens
 
 Defined in `app/globals.css` and used as Tailwind classes, e.g. `text-status-error`, `bg-kind-database/10`.

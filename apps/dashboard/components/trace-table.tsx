@@ -25,14 +25,15 @@ function formatTime(d: Date): string {
  * (see "Design tokens" in the README); red is reserved for errors.
  */
 function StatusBadge({ hasError }: { hasError: boolean }) {
+  // The same chip style as the status chips on graph nodes, so "failed" looks the same everywhere.
   return hasError ? (
-    <span className="inline-flex items-center gap-1 text-sm font-medium text-status-error">
-      <CircleX className="size-4" aria-hidden />
+    <span className="inline-flex items-center gap-1 rounded-md bg-status-error/15 px-1.5 py-0.5 text-xs font-medium text-status-error">
+      <CircleX className="size-3.5" aria-hidden />
       Failed
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-      <CircleCheck className="size-4" aria-hidden />
+    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+      <CircleCheck className="size-3.5" aria-hidden />
       OK
     </span>
   );

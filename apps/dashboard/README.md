@@ -335,9 +335,13 @@ Defined in `app/globals.css` and used as Tailwind classes, e.g. `text-status-err
 | `status-error` (= `destructive`, red) | A failed span. Red is used for nothing else. |
 | `status-ok` (green) | A successful span, used sparingly; most OK spans stay neutral |
 | `kind-browser` / `kind-http` / `kind-function` / `kind-database` | Span kind accents (blue, violet, teal, amber) |
+| `input` (light: gray at about 3:1 on white) | Edges of things you type into or press: inputs, text areas, outline buttons. 3:1 is the WCAG minimum for a control's boundary. |
+| `border` (very light gray) | Purely decorative dividers and card edges, which don't need to meet 3:1 |
 
 Rules:
 - The interface is black, white and gray. Color appears only where it carries meaning: errors, and the four span kinds.
 - Text links are always underlined, since color can't mark them in a monochrome UI.
 - Status and kind are never shown by color alone; pair them with an icon or text, since about 1 in 12 men has red–green color blindness.
 - Dark mode follows the operating system setting.
+- Status is a **chip** everywhere: a small rounded label, red-tinted for failures (`Failed`, `P2002`, `409` on a failing span) and gray otherwise, on graph nodes and in the trace table alike.
+- `buttonVariants()` merges its classes with `cn` (tailwind-merge), so a link styled as an outline button really gets the outline colour instead of the base `border-transparent` (`test/button-variants.test.ts`).

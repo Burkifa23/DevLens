@@ -79,7 +79,10 @@
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  /* Edges of controls people type into or press (inputs, outline buttons): about 3:1 against
+     the white background, the WCAG minimum for a control's boundary. --border stays light for
+     purely decorative dividers. */
+  --input: oklch(0.66 0 0);
   --ring: oklch(0.708 0 0);
   --status-ok: oklch(0.56 0.13 155);
   --status-error: var(--destructive);

@@ -148,7 +148,8 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 1. **Building the tree** (`spanDepths`): each span's `parentSpanId` points at its parent. The function works out every span's depth: 0 for a root, 1 for its children, and so on. A span becomes a root (depth 0) when it has no parent, when its parent never arrived (for example, the browser batch was lost when the page closed), or when following parents leads round in a loop. Parent links are untrusted claims from SDKs, so a loop must not hang the page. Every walk keeps a "visited" set and stops on a repeat.
 2. **Failure path** (`failurePath`): finds the deepest span with `status: "error"`, then walks up its parents to the root. For the duplicate registration that is click → fetch → `POST /api/register` → `RegistrationService.registerUser` → `DemoUser.create`. The deepest error is a good place to start looking, but it isn't proof of the root cause.
 3. **Collapsing** (`defaultCollapsed`): traces with more than 50 spans start with every *successful* subtree collapsed. The branch that holds the error always stays open, so a 500-span trace shows about 20 nodes instead of 500.
-4. **Graph** (`toFlow`): picks the visible spans (skipping descendants of collapsed spans, or keeping only the failure path when "focus" is on). It then asks dagre to lay them out top to bottom as 240×64 boxes, and returns React Flow `nodes` and `edges`. Each node carries `orphan` (dashed border), `onFailurePath` (red) and `hiddenChildren` (the "+N" badge).
+4. **Graph** (`toFlow`): picks the visible spans (skipping descendants of collapsed spans, or keeping only the failure path when "focus" is on). It then lays them out in **lanes**: each span goes in the Browser, Server (`http` and `function`) or Database row according to its kind (`laneOf`), and in its own column, numbered in tree order (parent before children, children by start time). It returns React Flow `nodes` and `edges`. Each node carries `orphan` (dashed border), `onFailurePath` (red), `hiddenChildren` (the "+N" badge), its `lane` and `column`, and `offsetPct`/`widthPct` for its timing bar (the same numbers as its Timeline row).
+4b. **Keyboard** (`neighbour`): given the laid-out nodes, works out where an arrow key moves focus. Left/Right go to the previous/next column; Up/Down go to the nearest node in the next non-empty lane.
 5. **Timeline** (`toWaterfall`): the same tree in depth-first order, with each bar placed as a percentage of the whole trace's duration. Bars are at least 0.5% wide, so 0 ms spans can still be seen and clicked.
 6. **AI context** (`buildContext`, server only): picks the spans to export. That is the user's selection if there is one, otherwise the failure path, otherwise every span. It sanitizes them again, then copies only allowlisted fields into the JSON. It never includes raw attributes or unselected spans, and it never invents a source location.
 7. **Source links** (`sourceUrl`): builds `https://github.com/owner/repo/blob/<commit>/<file>#L<line>`, but only when the repo URL, a full 40-character commit SHA and a safe repo-relative path all check out. Only spans sent with the secret key (`server-secret`) can get a link.
@@ -157,10 +158,12 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 
 | Path | Role |
 |---|---|
-| `lib/trace-graph.ts` | `spanDepths`, `failurePath`, `defaultCollapsed`, `toFlow`, `toWaterfall`. Safe to import in client components |
+| `lib/trace-graph.ts` | `spanDepths`, `failurePath`, `defaultCollapsed`, `toFlow` (lane layout), `neighbour` (arrow keys), `toWaterfall`. Safe to import in client components |
+| `lib/span-labels.ts` | `statusChip`, `edgeLabel`, `prismaCode`, `PRISMA_MEANINGS`: node chips and edge labels, built only from real span fields |
 | `lib/context.ts` | `buildContext`, `contextMarkdown`, `CONTEXT_GUIDE`, `sourceUrl`, `InvestigationContext`. Server only |
 | `test/fixtures/traces.ts` | Registration, network failure, server-only (orphan), OK, synthetic 500-span and cyclic traces. Owned with Member 1 |
-| `test/trace-graph.test.ts` | Failure path, orphans, collapsing, focus, layout, waterfall, cycles |
+| `test/trace-graph.test.ts` | Failure path, orphans, collapsing, focus, lane layout, arrow-key neighbours, waterfall, cycles |
+| `test/span-labels.test.ts` | Chips and edge labels, including spans with missing data |
 | `test/context.test.ts` | Export shape, selection, sanitizing, provenance, source-link safety |
 
 ### Viva questions
@@ -170,7 +173,8 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why is the deepest error the "failure"?** Errors bubble up: the database throws, then the function, then the fetch is flagged. The deepest one is closest to where the problem started. It's where to look first, not proof of the cause.
 - **Why is the AI export built on the server and not in the browser?** One builder means one place that enforces authorization, sanitizing and the rule that only `server-secret` spans get source links. A browser copy could drift from it or be modified.
 - **Why does a browser span with a source never get a GitHub link?** Anyone holding the public key can send browser spans with any claimed file and line. A link would make a forged claim look like verified evidence.
-- **Why use dagre?** React Flow draws nodes where you tell it but doesn't arrange them. dagre computes a tidy top-to-bottom layout for a tree, so parents sit above their children.
+- **Why lanes and one column per span, instead of a tree layout library?** React Flow draws nodes where you tell it but doesn't arrange them. The lanes show *where* each step ran (browser, server, database), and giving every visible span its own column means two nodes can never overlap, by construction, with no layout library. Reading left to right then follows the request's journey. (Earlier versions used dagre for a top-down tree; it was removed with this layout.)
+- **Why can an edge have no label?** Labels use only the sanitized attributes (`method`, `path`, `httpStatus`, `model`, `operation`) and the Prisma code at the start of the error message. If those aren't there, a label would be a guess, and a wrong label sends a developer to the wrong place.
 
 ## Explorer (Task 10)
 

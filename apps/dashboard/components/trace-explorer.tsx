@@ -4,7 +4,7 @@ import "@xyflow/react/dist/style.css";
 import {
   Background, Controls, MiniMap, ReactFlow, useReactFlow, type Edge, type Node, type ReactFlowInstance,
 } from "@xyflow/react";
-import { Copy, Download, Play, Square } from "lucide-react";
+import { CircleHelp, Copy, Download, Play, Square } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { StoredSpan } from "@devlenshq/shared";
@@ -15,6 +15,7 @@ import { focusSpanNode, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowN
 import { TraceWaterfall } from "@/components/trace-waterfall";
 import { prefersReducedMotion, REPLAY_STEP_MS, replayAutoplays, WalkThrough } from "@/components/walk-through";
 import { explainSteps } from "@/lib/explain";
+import { SHORTCUTS, shortcutAction } from "@/lib/shortcuts";
 import { drawDelayMs } from "@/lib/live";
 import {
   defaultCollapsed, failurePath, neighbour, NODE_WIDTH, spanDepths, toFlow,
@@ -180,6 +181,7 @@ export function TraceExplorer({
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
+  const [helpOpen, setHelpOpen] = useState(false);
   // Task 14 draw-in: on for the first second after the explorer opens, then off for good.
   const [drawIn, setDrawIn] = useState(true);
   useEffect(() => {
@@ -349,6 +351,32 @@ export function TraceExplorer({
 
   const pending = exportState.status === "pending";
 
+  // Keyboard shortcuts (lib/shortcuts.ts): J/K step, W walk-through, C copy, ? help. The latest
+  // handler is kept in a ref so the listener is added once and never sees stale state.
+  const onShortcut = useRef<(action: ReturnType<typeof shortcutAction>) => void>(() => {});
+  useEffect(() => {
+    onShortcut.current = (action) => {
+      if (action === "help") return setHelpOpen((open) => !open);
+      if (action === "copy") return void (!demo && !pending && copyContext());
+      if (steps.length === 0) return; // nothing failed: no walk-through to step through
+      if (action === "walk") return showMode(mode === "walk" ? "explore" : "walk");
+      if (mode !== "walk") return showMode("walk"); // J or K starts the walk-through at step 1
+      goToStep(stepIndex + (action === "next" ? 1 : -1));
+    };
+  });
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const editable = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+      const action = shortcutAction({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, editable });
+      if (!action) return;
+      e.preventDefault();
+      onShortcut.current(action);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -410,6 +438,17 @@ export function TraceExplorer({
           </label>
         )}
 
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-expanded={helpOpen}
+          aria-controls="graph-guide"
+          onClick={() => setHelpOpen((open) => !open)}
+        >
+          <CircleHelp aria-hidden /> How to read this
+        </Button>
+
         {!demo && (
           <div className="flex flex-wrap items-center gap-2 md:ml-auto">
             {/* The product's punchline, so the one filled button on the page. */}
@@ -422,6 +461,8 @@ export function TraceExplorer({
           </div>
         )}
       </div>
+
+      {helpOpen && <GraphGuide demo={demo} />}
 
       {demo ? (
         <p className="min-h-5 text-sm text-muted-foreground">
@@ -525,13 +566,16 @@ export function TraceExplorer({
                     pannable
                     zoomable
                     ariaLabel="Trace overview"
+                    // Lanes drawn faintly, so a long trace still shows its shape (spans alone are
+                    // specks at this scale); spans in the text colour, failed ones red.
                     nodeColor={(n) =>
                       n.type !== "span"
-                        ? "transparent"
+                        ? "color-mix(in oklch, var(--muted-foreground) 22%, transparent)"
                         : (n as SpanFlowNode).data.span.status === "error"
                           ? "var(--status-error)"
-                          : "var(--muted-foreground)"
+                          : "var(--foreground)"
                     }
+                    maskColor="color-mix(in oklch, var(--background) 55%, transparent)"
                   />
                   )}
                 </ReactFlow>
@@ -574,5 +618,51 @@ export function TraceExplorer({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * "How to read this": what each mark in the graph means, and the keyboard shortcuts. Opened from
+ * the toolbar or with "?". Plain text and the same chips the graph uses, so it reads as a legend.
+ */
+function GraphGuide({ demo }: { demo: boolean }) {
+  const marks: Array<[React.ReactNode, string]> = [
+    [<span key="l" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Server</span>, "Lanes (Browser, Server, Database): where each step ran."],
+    [<span key="r" className="rounded-md bg-foreground px-2 py-0.5 text-xs font-semibold text-background">Root cause</span>, "The one filled card: the deepest step that failed, where to start looking."],
+    [<span key="p" className="block h-0 w-10 border-t-2 border-dashed border-status-error" />, "The failing path, from the click to the root cause."],
+    [<span key="c" className="rounded-md bg-status-error/15 px-1.5 py-0.5 font-mono text-xs text-status-error">P2002</span>, "The HTTP status or database error code a step failed with."],
+    [<span key="o" className="rounded-md border border-dashed px-2 py-0.5 text-xs">card</span>, "Dashed border: this step's parent never arrived."],
+    [<span key="h" className="rounded-full border px-1.5 text-xs font-medium">+3</span>, "Hidden steps: double-click the card (or use the side panel) to show them."],
+    [<span key="e" className="rounded-full border border-foreground px-1.5 text-xs font-medium">Export</span>, "Picked with Shift-click for a custom export."],
+  ];
+  const shortcuts = demo ? SHORTCUTS.filter((s) => !s.does.startsWith("Copy")) : SHORTCUTS;
+  return (
+    <section id="graph-guide" aria-label="How to read this graph" className="grid gap-6 rounded-lg border p-4 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5">
+        {marks.map(([mark, meaning], i) => (
+          <div key={i} className="contents">
+            <dt className="flex">{mark}</dt>
+            <dd className="text-muted-foreground">{meaning}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="grid content-start gap-2">
+        <h2 className="font-semibold">Keyboard</h2>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+          {shortcuts.map((s) => (
+            <div key={s.key} className="contents">
+              <dt>
+                <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">{s.key}</kbd>
+              </dt>
+              <dd className="text-muted-foreground">{s.does}</dd>
+            </div>
+          ))}
+          <dt>
+            <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">← ↑ → ↓</kbd>
+          </dt>
+          <dd className="text-muted-foreground">Move between cards</dd>
+        </dl>
+      </div>
+    </section>
   );
 }

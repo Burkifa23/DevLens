@@ -108,6 +108,35 @@ export async function traceVerdicts(projectId: string, traceIds: string[]): Prom
 }
 
 /**
+ * The failed traces just newer and just older than `traceId` in the same project, by start time,
+ * for the trace page's "Newer failure" / "Older failure" links: you can go through failures one
+ * after another without returning to the list. Null when there is none in that direction, and
+ * both null when the trace isn't in this project.
+ */
+export async function adjacentFailures(projectId: string, traceId: string): Promise<{ newer: string | null; older: string | null }> {
+  const rows = await prisma.$queryRaw<Array<{ direction: "newer" | "older"; traceId: string }>>`
+    WITH failed AS (
+      SELECT "traceId", min("startTime") AS start
+      FROM "Span"
+      WHERE "projectId" = ${projectId}
+      GROUP BY "traceId"
+      HAVING bool_or("status" = 'error')
+    ),
+    this AS (
+      SELECT min("startTime") AS start FROM "Span" WHERE "projectId" = ${projectId} AND "traceId" = ${traceId}
+    )
+    (SELECT 'newer' AS direction, f."traceId" FROM failed f, this
+      WHERE (f.start, f."traceId") > (this.start, ${traceId}::text) ORDER BY f.start, f."traceId" LIMIT 1)
+    UNION ALL
+    (SELECT 'older' AS direction, f."traceId" FROM failed f, this
+      WHERE (f.start, f."traceId") < (this.start, ${traceId}::text) ORDER BY f.start DESC, f."traceId" DESC LIMIT 1)`;
+  return {
+    newer: rows.find((r) => r.direction === "newer")?.traceId ?? null,
+    older: rows.find((r) => r.direction === "older")?.traceId ?? null,
+  };
+}
+
+/**
  * How many traces failed in each project since `since` (default: the last 24 hours), for the
  * projects list ("3 failed in 24 h").
  * A trace counts once however many of its spans failed, and by the time its failing span started.

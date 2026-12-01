@@ -2,7 +2,7 @@ import type { StoredSpan } from "@devlenshq/shared";
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
 import { createProject } from "@/lib/projects";
-import { failedTraceCounts, getTraceSpans, listTraces, traceVerdicts } from "@/lib/traces";
+import { adjacentFailures, failedTraceCounts, getTraceSpans, listTraces, traceVerdicts } from "@/lib/traces";
 
 // Task 8 needs several separate traces (different trace ids, different times), so its
 // sample traces live here rather than in fixtures/traces.ts, whose traces share one id.
@@ -136,6 +136,22 @@ test("failedTraceCounts counts failed traces per project since a time", async ()
   expect(counts.has(otherProjectId)).toBe(false);
   expect((await failedTraceCounts([projectId], new Date(T0 + 120_000))).size).toBe(0);
   expect((await failedTraceCounts([], new Date(T0))).size).toBe(0);
+});
+
+test("adjacentFailures finds the next newer and older failed trace, skipping OK ones", async () => {
+  // Three failures 10 s apart with an OK trace between the first two, plus another project's failure.
+  const first = chain("c".repeat(32), 10_000, [{ name: "First", kind: "browser", status: "error", durationMs: 5 }]);
+  const ok = chain("d".repeat(32), 15_000, [{ name: "Fine", kind: "browser", status: "ok", durationMs: 5 }]);
+  const second = chain("e".repeat(32), 20_000, [{ name: "Second", kind: "browser", status: "error", durationMs: 5 }]);
+  const third = chain("f".repeat(32), 30_000, [{ name: "Third", kind: "browser", status: "error", durationMs: 5 }]);
+  const elsewhere = chain("9".repeat(32), 25_000, [{ name: "Other", kind: "browser", status: "error", durationMs: 5 }]);
+  await seedSpans(projectId, [first, ok, second, third]);
+  await seedSpans(otherProjectId, [elsewhere]);
+
+  expect(await adjacentFailures(projectId, second.id)).toEqual({ newer: third.id, older: first.id });
+  expect(await adjacentFailures(projectId, third.id)).toEqual({ newer: null, older: second.id });
+  expect(await adjacentFailures(projectId, ok.id)).toEqual({ newer: second.id, older: first.id });
+  expect(await adjacentFailures(otherProjectId, second.id)).toEqual({ newer: null, older: null }); // not its trace
 });
 
 // Beyond the plan's two tests: the summary maths, paging and search edge cases.

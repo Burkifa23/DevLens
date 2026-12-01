@@ -50,3 +50,21 @@ test("the landing preview stops moving once its story is told", async ({ page })
   await expect(preview.locator(".react-flow__edge.animated")).toHaveCount(0); // no endless flowing dashes
   await expect(preview.locator(".devlens-root-cause")).toHaveCount(0); // no endless pulse
 });
+
+test("keyboard shortcuts step through the walk-through, and ? opens the guide", async ({ page }) => {
+  await page.goto(`${state.dashboard}/demo`);
+  await page.waitForLoadState("networkidle"); // the shortcut listener exists only once React has hydrated
+  await page.keyboard.press("?");
+  const guide = page.getByRole("region", { name: "How to read this graph" });
+  await expect(guide).toContainText("The failing path");
+  await expect(guide).not.toContainText("Copy for your AI agent"); // no export on the demo
+  await page.keyboard.press("j"); // starts the walk-through at step 1
+  const panel = page.getByTestId("walk-through");
+  await expect(panel).toContainText("Step 1 of 5");
+  await page.keyboard.press("j");
+  await expect(panel).toContainText("Step 2 of 5");
+  await page.keyboard.press("k");
+  await expect(panel).toContainText("Step 1 of 5");
+  await page.keyboard.press("w"); // back to Explore
+  await expect(panel).toHaveCount(0);
+});

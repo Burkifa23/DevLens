@@ -634,7 +634,7 @@ test("context selection cannot escape the authorized trace", async () => {
 **Interfaces:**
 - Consumes: everything above. Playwright `webServer` starts dashboard (3000) and demo (3001) against a seeded DB.
 
-- [ ] **Step 1: Write e2e tests**
+- [x] **Step 1: Write e2e tests** (done 2026-12-01: `pnpm e2e` runs e2e/prepare.ts then Playwright on ports 3100/3101, production builds, `NODE_OPTIONS=--enable-source-maps`)
 
 ```ts
 test("duplicate registration is traceable end to end", async ({ page }) => {
@@ -658,7 +658,7 @@ test("signed-out users cannot open a trace", async ({ page }) => {
 
 - [ ] **Step 1b: Required browser integration cases.** Add real HTTP fixture APIs on a distinct origin: one allows OPTIONS with caller origin/method/`traceparent`, one denies that header. Verify same-origin and approved cross-origin trace correlation; denied preflight yields browser-only network failure and no business-request retry; an unapproved origin receives no added `traceparent` and its normal request still succeeds. Verify Request/init headers and no-cors behavior. Add explorer tests that copy and download call the same context endpoint with selected IDs, the downloaded JSON and the JSON block in the copied Markdown both equal its JSON response including source links/provenance, both handle 401/404 without stale output, and neither includes unselected siblings or PII. Verify cyclic parent claims terminate safely. Record demo workload (including concurrent registrations) accepted/dropped volumes at the 600/min limit and on/off SDK overhead; each owner fixes its integration failures before sign-off.
 
-- [ ] **Step 2: Run** `pnpm exec playwright test` — Expected: PASS (fix any integration gaps in the owning task's code).
+- [x] **Step 2: Run** `pnpm e2e` — Expected: PASS (fix any integration gaps in the owning task's code).
 - [x] **Step 2b: Health checks.** Both apps get `GET /api/health`: runs `SELECT 1`; `200 { ok: true, db: "up" }` or `503 { ok: false, db: "down" }`. Never includes env values, versions or error text. Test:
 
 ```ts
@@ -669,7 +669,7 @@ test("health reports db state without leaking details", async () => {
   expect(await res.text()).not.toContain("password");
 });
 ```
-- [ ] **Step 3: CI** — `ci.yml` on push/PR: Postgres 16 service, `pnpm install --frozen-lockfile`, `prisma migrate deploy` (both apps), `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm exec playwright test`. Expected: green run on GitHub.
+- [x] **Step 3: CI** (green on GitHub 2026-12-01, 2m13s, e2e included) — `ci.yml` on push/PR: Postgres 16 service, `pnpm install --frozen-lockfile`, `prisma migrate deploy` (both apps), `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm exec playwright test`. Expected: green run on GitHub.
 - [ ] **Step 4: Deploy** — dashboard and demo as two Render web services (`pnpm build`, start `next start`, `NODE_OPTIONS=--enable-source-maps`, health check path `/api/health`); one Neon Postgres project with databases `devlens` and `demo` (pooled → `DATABASE_URL`, direct → `DIRECT_URL`); run `prisma migrate deploy` in each build. Set env from `.env.example`; demo project's allowed origin = deployed demo URL; demo project's `repoUrl` = the team's GitHub repo. Add an uptime monitor (e.g. UptimeRobot free) on both `/api/health` URLs with a public status page linked from the README. Free Render services sleep when idle and free instance hours are capped per workspace — check the current limit before keeping both awake 24/7; ping only during demo/grading week, or upgrade for that month. README covers: architecture diagram, local setup, SDK usage snippet, security model (keys, sanitization), how to run tests, the usability study protocol (2–3 students diagnose the seeded bug with logs vs DevLens; record time and correctness).
 - [ ] **Step 5: Suggested commit checkpoint (only if authorized)** `chore: e2e tests, CI and deployment docs`
 

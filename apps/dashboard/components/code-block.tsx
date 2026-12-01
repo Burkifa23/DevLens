@@ -8,7 +8,7 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
         <span className="min-w-0 text-xs font-medium text-muted-foreground">{label}</span>
         <CopyButton value={code} label={`Copy ${label.toLowerCase()}`} short="Copy" />
       </div>
-      <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">{code}</pre>
+      <pre className="overflow-x-auto whitespace-pre-wrap rounded-md bg-muted p-3 font-mono text-xs leading-relaxed [overflow-wrap:anywhere]">{code}</pre>
     </div>
   );
 }

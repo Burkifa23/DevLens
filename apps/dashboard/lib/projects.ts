@@ -84,6 +84,37 @@ export async function createProject(
 }
 
 /**
+ * Changes a project's allowed origins and GitHub repository (the settings page), with the same
+ * rules as creating one: origins normalised to `scheme://host[:port]`, at most 20; the repo
+ * exactly `https://github.com/owner/repo`, or empty to remove it. Throws
+ * {@link ProjectInputError} for bad input; returns null (and changes nothing) when the user
+ * doesn't own the project, the same answer as for one that doesn't exist.
+ */
+export async function updateProjectSettings(
+  userId: string,
+  projectId: string,
+  input: { allowedOrigins: string[]; repoUrl: string },
+): Promise<Project | null> {
+  const repo = input.repoUrl.trim() || null;
+  if (repo && !GITHUB_REPO.test(repo)) throw new ProjectInputError("Invalid repository URL");
+  const allowedOrigins = normalizeOrigins(input.allowedOrigins);
+  if (!(await getOwnedProject(userId, projectId))) return null;
+  return prisma.project.update({ where: { id: projectId }, data: { allowedOrigins, repoUrl: repo } });
+}
+
+/**
+ * Replaces a project's secret key (a lost or leaked key): returns the new key exactly once and
+ * stores only its hash, so the old key stops working at once. Null when the user doesn't own
+ * the project.
+ */
+export async function rotateSecretKey(userId: string, projectId: string): Promise<string | null> {
+  if (!(await getOwnedProject(userId, projectId))) return null;
+  const secretKey = `sk_${randomBytes(16).toString("hex")}`;
+  await prisma.project.update({ where: { id: projectId }, data: { secretKeyHash: hashKey(secretKey) } });
+  return secretKey;
+}
+
+/**
  * The project with `projectId`, but only if `userId` owns it; otherwise null.
  *
  * This is the single ownership check: every dashboard page, action and route

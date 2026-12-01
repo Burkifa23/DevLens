@@ -14,9 +14,20 @@ export function envSnippet(publicKey: string, dashboardUrl = "<dashboard URL>", 
   ].join("\n");
 }
 
-/** Browser setup: `init` once from a client component, then wrap user actions with `track`. */
-export const BROWSER_INIT_SNIPPET = `// app/devlens-init.tsx (render <DevLensInit /> once in your root layout)
-"use client";
+/** One file of the Next.js setup: where it goes, what it does, and its code (shown with its own Copy). */
+export type SetupFile = { path: string; note: string; code: string };
+
+/**
+ * The Next.js setup, one file per entry, so each can be copied into the right place on its own.
+ * Browser: `init` once from a client component, then `track` around user actions. Server:
+ * `configure` once, the Prisma client wrapped with `instrumentPrisma`, each route handler with
+ * `withDevLens`. Uses the same env names as the demo app (apps/demo-app/lib/devlens.ts).
+ */
+export const NEXT_SETUP_FILES: readonly SetupFile[] = [
+  {
+    path: "app/devlens-init.tsx",
+    note: "Starts the browser SDK. Render <DevLensInit /> once in your root layout.",
+    code: `"use client";
 import { useEffect } from "react";
 import { init } from "@devlenshq/sdk-browser";
 
@@ -28,18 +39,19 @@ export function DevLensInit() {
     });
   }, []);
   return null;
-}
+}`,
+  },
+  {
+    path: "Any component where a user action calls your API",
+    note: "Wrap the action with track, and use the fetch it hands you.",
+    code: `import { track } from "@devlenshq/sdk-browser";
 
-// Wherever a user action calls your API:
-import { track } from "@devlenshq/sdk-browser";
-const res = await track("Submit registration", (fetch) => fetch("/api/register", { method: "POST", body }));`;
-
-/**
- * Server setup: `configure` once, wrap route handlers with `withDevLens`, the Prisma client
- * with `instrumentPrisma`. Uses the same env names as the demo app (apps/demo-app/lib/devlens.ts).
- */
-export const NODE_INIT_SNIPPET = `// lib/devlens.ts (import it first in every API route)
-import path from "node:path";
+const res = await track("Submit registration", (fetch) => fetch("/api/register", { method: "POST", body }));`,
+  },
+  {
+    path: "lib/devlens.ts",
+    note: "Starts the server SDK. Import it first in every API route.",
+    code: `import path from "node:path";
 import { configure } from "@devlenshq/sdk-node";
 
 const endpoint = process.env.NEXT_PUBLIC_DEVLENS_ENDPOINT;
@@ -47,16 +59,33 @@ const secretKey = process.env.DEVLENS_SECRET_KEY; // server only, never NEXT_PUB
 // Telemetry must never break your app: without keys, record nothing and carry on.
 if (endpoint && secretKey) {
   configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd()) }); // repo-relative source paths
-}
+}`,
+  },
+  {
+    path: "lib/db.ts",
+    note: "Records every Prisma query (model and operation only, never its arguments).",
+    code: `import { instrumentPrisma } from "@devlenshq/sdk-node";
 
-// lib/db.ts
-import { instrumentPrisma } from "@devlenshq/sdk-node";
-export const prisma = instrumentPrisma(new PrismaClient({ adapter }));
-
-// app/api/register/route.ts
+export const prisma = instrumentPrisma(new PrismaClient({ adapter }));`,
+  },
+  {
+    path: "app/api/…/route.ts (each route)",
+    note: "Records the request and continues the browser's trace. Routes must use the Node.js runtime.",
+    code: `import "@/lib/devlens";
 import { withDevLens } from "@devlenshq/sdk-node";
+
 export const runtime = "nodejs";
-export const POST = withDevLens("POST /api/register", async (req) => { /* your handler */ });`;
+export const POST = withDevLens("POST /api/register", async (req) => { /* your handler */ });`,
+  },
+];
+
+const fileBlock = (f: SetupFile) => `// ${f.path}\n${f.code}`;
+
+/** The browser half of the setup as one text (kept for tests and plain-text use). */
+export const BROWSER_INIT_SNIPPET = NEXT_SETUP_FILES.slice(0, 2).map(fileBlock).join("\n\n");
+
+/** The server half of the setup as one text (kept for tests and plain-text use). */
+export const NODE_INIT_SNIPPET = NEXT_SETUP_FILES.slice(2).map(fileBlock).join("\n\n");
 
 /**
  * Installing the SDKs from npm. They are built and published from `packages/` (see

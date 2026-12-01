@@ -7,7 +7,9 @@ import { SettingsSection } from "@/components/settings-section";
 import { getOwnedProject } from "@/lib/projects";
 import { requestOrigin } from "@/lib/request-origin";
 import { requireUserId } from "@/lib/session";
+import { OriginsForm } from "./origins-form";
 import { ReadTokenCard } from "./read-token-card";
+import { SecretKeyRotate } from "./secret-key-rotate";
 
 export const metadata: Metadata = { title: "Project settings" };
 
@@ -44,7 +46,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
       <div>
         <SettingsSection
           title="Connect a backend"
-          description="Choose your stack for the exact setup, with this project's public key and this dashboard's address filled in. The secret key was shown once, when you created the project."
+          description="Choose your stack for the exact setup, with this project's public key and this dashboard's address filled in. Use the secret key you copied when you created the project, or replace it below."
         >
           <ConnectBackend keys={{ origin, publicKey: project.publicKey }} />
         </SettingsSection>
@@ -53,7 +55,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
 
         <SettingsSection
           title="API keys"
-          description="The public key goes in browser code. The secret key was shown once, when you created the project; only its hash is stored, so it cannot be shown again."
+          description="The public key goes in browser code. The secret key is for your server only; it was shown once, and only its hash is stored. Lost or leaked? Replace it."
         >
           <div className="grid gap-1">
             <span className="font-medium">Public key</span>
@@ -61,31 +63,15 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           </div>
           <div className="grid gap-1">
             <span className="font-medium">Secret key</span>
-            <p className="text-muted-foreground">Hidden. Lost it? Create a new project for now.</p>
+            <SecretKeyRotate projectId={project.id} />
           </div>
         </SettingsSection>
 
-        <SettingsSection title="Allowed origins" description="Browsers on these sites may send spans with the public key.">
-          {project.allowedOrigins.length === 0 ? (
-            <p className="text-muted-foreground">None: the public key can&apos;t be used from any browser yet.</p>
-          ) : (
-            <ul className="grid gap-1 font-mono">
-              {project.allowedOrigins.map((o) => (
-                <li key={o}>{o}</li>
-              ))}
-            </ul>
-          )}
-        </SettingsSection>
-
-        <SettingsSection title="Source links" description="Used to link failing spans to the exact line on GitHub.">
-          {project.repoUrl ? (
-            // Safe to render as a link: createProject only accepts https://github.com/owner/repo.
-            <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" className="font-mono underline underline-offset-4">
-              {project.repoUrl}
-            </a>
-          ) : (
-            <p className="text-muted-foreground">No repository set.</p>
-          )}
+        <SettingsSection
+          title="Origins and repository"
+          description="Which sites may send browser spans with the public key, and where source links point."
+        >
+          <OriginsForm projectId={project.id} origins={project.allowedOrigins} repoUrl={project.repoUrl} />
         </SettingsSection>
       </div>
     </main>

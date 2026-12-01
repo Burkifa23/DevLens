@@ -4,14 +4,15 @@ import "@xyflow/react/dist/style.css";
 import {
   Background, Controls, MiniMap, ReactFlow, useReactFlow, type Edge, type Node, type ReactFlowInstance,
 } from "@xyflow/react";
-import { CircleHelp, Copy, Download, Play, Square } from "lucide-react";
+import { CircleHelp, Copy, Download } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { StoredSpan } from "@devlenshq/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SpanInspector } from "@/components/span-inspector";
 import { LaneBand, laneBands, styleEdges } from "@/components/lane-band";
-import { focusSpanNode, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowNode } from "@/components/span-node";
+import { focusSpanNode, formatDuration, KIND_STYLE, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowNode } from "@/components/span-node";
+import { statusChip } from "@/lib/span-labels";
 import { TraceWaterfall } from "@/components/trace-waterfall";
 import {
   nextReplayStep, prefersReducedMotion, REPLAY_HOLD_MS, REPLAY_STEP_MS, replayAutoplays, WalkThrough,
@@ -120,6 +121,9 @@ function FollowStep({ nodeId, target }: { nodeId: string | null; target: RefObje
   }, [nodeId, flow, target]);
   return null;
 }
+
+/** The look of one option in the toolbar's segmented controls; 44 px tall on phones (touch target). */
+const SEGMENT = "rounded-md px-3 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:min-h-11 max-sm:px-4";
 
 /** What each failed context request means for the user. */
 const EXPORT_ERRORS: Record<number, string> = {
@@ -274,6 +278,18 @@ export function TraceExplorer({
   );
 
   const pickedSet = useMemo(() => new Set(picked), [picked]);
+  // The evidence line under each walk-through step: kind, duration, status or error code, file:line.
+  const stepFacts = useMemo(
+    () =>
+      Object.fromEntries(
+        spans.map((s) => {
+          const chip = statusChip(s);
+          const where = s.source && `${s.source.file.split("/").pop()}:${s.source.line}`;
+          return [s.id, [KIND_STYLE[s.kind].label, formatDuration(s.durationMs), chip, where].filter(Boolean).join(" · ")];
+        }),
+      ),
+    [spans],
+  );
   // What the timeline highlights: the inspected span and the picked ones.
   const highlighted = useMemo(() => new Set(inspected ? [...picked, inspected] : picked), [picked, inspected]);
 
@@ -423,7 +439,63 @@ export function TraceExplorer({
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {/* Row 1: the job to be done. Copy is the one filled button on the page; Download is quieter. */}
+      {demo ? (
+        <p className="min-h-5 text-sm text-muted-foreground">
+          <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">
+            Sign up
+          </Link>{" "}
+          to export a failure like this for your AI agent.
+        </p>
+      ) : (
+        <div className="grid gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button type="button" onClick={copyContext} disabled={pending} className="max-sm:h-11">
+              <Copy aria-hidden /> {copyLabel}
+            </Button>
+            <Button type="button" variant="link" size="sm" onClick={downloadContext} disabled={pending} className="px-0 max-sm:h-11">
+              <Download aria-hidden /> Download JSON
+            </Button>
+          </div>
+          <div className="flex min-h-5 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p
+              role="status"
+              aria-live="polite"
+              className={cn("min-h-5 text-sm", exportState.status === "error" ? "text-status-error" : "text-muted-foreground")}
+            >
+              {exportState.status === "pending"
+                ? "Preparing context…"
+                : (exportState.message ??
+                  (picked.length > 0 ? (
+                    `Export will include the ${picked.length} span${picked.length === 1 ? "" : "s"} you picked.` +
+                    (missingFailure ? ` It leaves out the failing span (${missingFailure.name}).` : "")
+                  ) : (
+                    <>
+                      {hasError ? "Export will include the failing path." : "Export will include every span."}
+                      {/* Shift-click needs a keyboard, so the hint is left out on touch screens. */}
+                      <span className="pointer-coarse:hidden"> Shift-click spans to export only those.</span>
+                    </>
+                  )))}
+            </p>
+            {/* Undo a custom pick in one step. */}
+            {picked.length > 0 && exportState.status !== "pending" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPicked([]);
+                  setExportState({ status: "idle" });
+                }}
+                className="text-sm font-medium underline underline-offset-4"
+              >
+                {hasError ? "Export the failing path instead" : "Export every span instead"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Row 2: how to look at it. Replay lives in the walk-through panel, the focus toggle on the canvas. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div role="tablist" aria-label="Trace view" className="inline-flex rounded-lg border p-0.5">
           {(["graph", "timeline"] as const).map((t) => (
             <button
@@ -435,7 +507,7 @@ export function TraceExplorer({
               aria-controls={`panel-${t}`}
               onClick={() => setTab(t)}
               className={cn(
-                "rounded-md px-3 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                SEGMENT,
                 tab === t ? "bg-primary text-primary-foreground" : "hover:bg-muted",
               )}
             >
@@ -445,41 +517,20 @@ export function TraceExplorer({
         </div>
 
         {steps.length > 0 && (
-          <div className="flex items-center gap-2">
-            <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg border p-0.5">
-              {(["explore", "walk"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === m}
-                  onClick={() => showMode(m)}
-                  className={cn(
-                    "rounded-md px-3 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                    mode === m ? "bg-primary text-primary-foreground" : "hover:bg-muted",
-                  )}
-                >
-                  {m === "explore" ? "Explore" : "Walk through"}
-                </button>
-              ))}
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={replay} aria-label={playing ? "Stop replay" : "Replay"}>
-              {playing ? <Square aria-hidden /> : <Play aria-hidden />} {playing ? "Stop" : "Replay"}
-            </Button>
+          <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg border p-0.5">
+            {(["explore", "walk"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={mode === m}
+                onClick={() => showMode(m)}
+                className={cn(SEGMENT, mode === m ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
+              >
+                {m === "explore" ? "Explore" : "Walk through"}
+              </button>
+            ))}
           </div>
-        )}
-
-        {/* Only where it means something: a failed trace, on the graph. */}
-        {hasError && tab === "graph" && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={focusFailure}
-              onChange={(e) => setFocusFailure(e.target.checked)}
-              className="size-4 accent-current"
-            />
-            Focus failing path
-          </label>
         )}
 
         <Button
@@ -489,68 +540,13 @@ export function TraceExplorer({
           aria-expanded={helpOpen}
           aria-controls="graph-guide"
           onClick={() => setHelpOpen((open) => !open)}
+          className="sm:ml-auto max-sm:h-11"
         >
           <CircleHelp aria-hidden /> How to read this
         </Button>
-
-        {!demo && (
-          <div className="flex flex-wrap items-center gap-2 md:ml-auto">
-            {/* The product's punchline, so the one filled button on the page. */}
-            <Button type="button" size="sm" onClick={copyContext} disabled={pending}>
-              <Copy aria-hidden /> {copyLabel}
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={downloadContext} disabled={pending}>
-              <Download aria-hidden /> Download JSON
-            </Button>
-          </div>
-        )}
       </div>
 
       {helpOpen && <GraphGuide demo={demo} />}
-
-      {demo ? (
-        <p className="min-h-5 text-sm text-muted-foreground">
-          <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">
-            Sign up
-          </Link>{" "}
-          to export a failure like this for your AI agent.
-        </p>
-      ) : (
-      <div className="flex min-h-5 flex-wrap items-baseline gap-x-3 gap-y-1">
-      <p
-        role="status"
-        aria-live="polite"
-        className={cn("min-h-5 text-sm", exportState.status === "error" ? "text-status-error" : "text-muted-foreground")}
-      >
-        {exportState.status === "pending"
-          ? "Preparing context…"
-          : (exportState.message ??
-            (picked.length > 0 ? (
-              `Export will include the ${picked.length} span${picked.length === 1 ? "" : "s"} you picked.` +
-              (missingFailure ? ` It leaves out the failing span (${missingFailure.name}).` : "")
-            ) : (
-              <>
-                {hasError ? "Export will include the failing path." : "Export will include every span."}
-                {/* Shift-click needs a keyboard, so the hint is left out on touch screens. */}
-                <span className="pointer-coarse:hidden"> Shift-click spans to export only those.</span>
-              </>
-            )))}
-      </p>
-        {/* Undo a custom pick in one step. */}
-        {picked.length > 0 && exportState.status !== "pending" && (
-          <button
-            type="button"
-            onClick={() => {
-              setPicked([]);
-              setExportState({ status: "idle" });
-            }}
-            className="text-sm font-medium underline underline-offset-4"
-          >
-            {hasError ? "Export the failing path instead" : "Export every span instead"}
-          </button>
-        )}
-      </div>
-      )}
 
       {/* Side by side from md up; below md the inspector stacks under the canvas. */}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]">
@@ -564,8 +560,20 @@ export function TraceExplorer({
               role="tabpanel"
               aria-labelledby="tab-graph"
               // 28rem: the three lanes at the minimum zoom, with room around them.
-              className="h-[28rem] overflow-hidden rounded-lg border [color-scheme:light_dark]"
+              className="relative h-[28rem] overflow-hidden rounded-lg border [color-scheme:light_dark]"
             >
+              {/* On the canvas, beside what it changes: only for a failed trace. */}
+              {hasError && (
+                <label className="absolute bottom-2 left-14 z-10 flex items-center gap-2 rounded-md border bg-background/90 px-2.5 py-1 text-sm shadow-sm max-sm:min-h-11">
+                  <input
+                    type="checkbox"
+                    checked={focusFailure}
+                    onChange={(e) => setFocusFailure(e.target.checked)}
+                    className="size-4 accent-current"
+                  />
+                  Focus failing path
+                </label>
+              )}
               <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, drawDelays, walk, picked: pickedSet }}>
                 <ReactFlow
                   // Remount when focus changes so the view re-fits the new set of nodes.
@@ -634,9 +642,11 @@ export function TraceExplorer({
 
         {walk ? (
           <WalkThrough
+            facts={stepFacts}
             steps={steps}
             index={stepIndex}
             onIndex={goToStep}
+            replay={{ playing, onToggle: replay }}
             sourceLinks={sourceLinks}
             // The story ends on what to do next: hand it to your agent (or, in the demo, sign up to).
             endAction={
@@ -670,22 +680,26 @@ export function TraceExplorer({
  * the toolbar or with "?". Plain text and the same chips the graph uses, so it reads as a legend.
  */
 function GraphGuide({ demo }: { demo: boolean }) {
-  const marks: Array<[React.ReactNode, string]> = [
-    [<span key="l" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Server</span>, "Lanes (Browser, Server, Database): where each step ran."],
-    [<span key="r" className="rounded-md bg-foreground px-2 py-0.5 text-xs font-semibold text-background">Root cause</span>, "The one filled card: the deepest step that failed, where to start looking."],
-    [<span key="p" className="block h-0 w-10 border-t-2 border-dashed border-status-error" />, "The failing path, from the click to the root cause."],
-    [<span key="c" className="rounded-md bg-status-error/15 px-1.5 py-0.5 font-mono text-xs text-status-error">P2002</span>, "The HTTP status or database error code a step failed with."],
-    [<span key="o" className="rounded-md border border-dashed px-2 py-0.5 text-xs">card</span>, "Dashed border: this step's parent never arrived."],
-    [<span key="h" className="rounded-full border px-1.5 text-xs font-medium">+3</span>, "Hidden steps: double-click the card (or use the side panel) to show them."],
-    [<span key="e" className="rounded-full border border-foreground px-1.5 text-xs font-medium">Export</span>, "Picked with Shift-click for a custom export."],
+  // [the sample as drawn (hidden from screen readers), its name in words, what it means]
+  const marks: Array<[React.ReactNode, string, string]> = [
+    [<span key="l" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Server</span>, "Lane label", "Lanes (Browser, Server, Database): where each step ran."],
+    [<span key="r" className="rounded-md bg-foreground px-2 py-0.5 text-xs font-semibold text-background">Root cause</span>, "Filled card", "The one filled card: the deepest step that failed, where to start looking."],
+    [<span key="p" className="block h-0 w-10 border-t-2 border-dashed border-status-error" />, "Red dashed line", "The failing path, from the click to the root cause."],
+    [<span key="c" className="rounded-md bg-status-error/15 px-1.5 py-0.5 font-mono text-xs text-status-error">P2002</span>, "Red code chip", "The HTTP status or database error code a step failed with."],
+    [<span key="o" className="rounded-md border border-dashed px-2 py-0.5 text-xs">card</span>, "Dashed card border", "Dashed border: this step's parent never arrived."],
+    [<span key="h" className="rounded-full border px-1.5 text-xs font-medium">+3</span>, "Plus-number badge", "Hidden steps: double-click the card (or use the side panel) to show them."],
+    [<span key="e" className="rounded-full border border-foreground px-1.5 text-xs font-medium">Export</span>, "Export mark", "Picked with Shift-click for a custom export."],
   ];
   const shortcuts = demo ? SHORTCUTS.filter((s) => !s.does.startsWith("Copy")) : SHORTCUTS;
   return (
     <section id="graph-guide" aria-label="How to read this graph" className="grid gap-6 rounded-lg border p-4 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5">
-        {marks.map(([mark, meaning], i) => (
+        {marks.map(([mark, name, meaning], i) => (
           <div key={i} className="contents">
-            <dt className="flex">{mark}</dt>
+            <dt className="flex">
+              <span aria-hidden className="flex">{mark}</span>
+              <span className="sr-only">{name}</span>
+            </dt>
             <dd className="text-muted-foreground">{meaning}</dd>
           </div>
         ))}

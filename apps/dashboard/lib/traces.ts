@@ -136,6 +136,37 @@ export async function adjacentFailures(projectId: string, traceId: string): Prom
   };
 }
 
+/** One row of the "By failure" view: everything that broke in the same place, the same way. */
+export type FailureGroup = Verdict & { count: number; lastSeen: Date; newestTraceId: string };
+
+/**
+ * The project's recent failures grouped by what broke (root-cause name and code), newest first:
+ * five identical "DemoUser.create P2002" traces are one bug, so they become one row with a
+ * count, when it last happened, and a link to the newest. Looks at the latest `scan` failed
+ * traces (default 200), which bounds the work.
+ */
+export async function listFailureGroups(projectId: string, scan = 200): Promise<FailureGroup[]> {
+  const failed = await listTraces(projectId, { onlyErrors: true, limit: Math.min(scan, 100) });
+  const verdicts = await traceVerdicts(projectId, failed.map((t) => t.traceId));
+  const groups = new Map<string, FailureGroup>();
+  for (const trace of failed) {
+    const verdict = verdicts.get(trace.traceId);
+    if (!verdict) continue;
+    const key = `${verdict.name}\u0000${verdict.badge ?? ""}`;
+    const group = groups.get(key);
+    if (group) group.count += 1;
+    else groups.set(key, { ...verdict, count: 1, lastSeen: trace.startTime, newestTraceId: trace.traceId }); // list is newest first
+  }
+  return [...groups.values()].sort((a, b) => b.lastSeen.getTime() - a.lastSeen.getTime());
+}
+
+/** When each project last received a trace (its latest span start); projects with none are absent. */
+export async function lastTraceTimes(projectIds: string[]): Promise<Map<string, Date>> {
+  if (projectIds.length === 0) return new Map();
+  const rows = await prisma.span.groupBy({ by: ["projectId"], where: { projectId: { in: projectIds } }, _max: { startTime: true } });
+  return new Map(rows.filter((r) => r._max.startTime).map((r) => [r.projectId, r._max.startTime!]));
+}
+
 /**
  * How many traces failed in each project since `since` (default: the last 24 hours), for the
  * projects list ("3 failed in 24 h").

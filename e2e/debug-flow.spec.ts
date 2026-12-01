@@ -66,7 +66,7 @@ test("the walk-through steps along the failing path and replays it", async ({ pa
   const panel = page.getByTestId("walk-through");
   await expect(panel).toContainText("Step 1 of 5");
   await expect(panel).toContainText('You triggered "Submit registration" in the browser.');
-  await page.getByRole("button", { name: "Step 5", exact: true }).click();
+  await page.getByRole("button", { name: /^Step 5:/ }).click();
   await expect(panel).toContainText("P2002 (a unique constraint failed)");
   await expect(panel).toContainText("services/registration.ts"); // real SDK line number may move
   await page.getByRole("button", { name: "Replay" }).click();

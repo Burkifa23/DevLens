@@ -34,7 +34,16 @@ test("Next.js uses the DevLens SDKs: npm install, the env snippet and both setup
   expect(steps.install).toBe("npm install @devlenshq/sdk-browser @devlenshq/sdk-node");
   expect(steps.env).toContain(`NEXT_PUBLIC_DEVLENS_ENDPOINT="${ORIGIN}/api/ingest"`);
   expect(steps.env).toContain(`DEVLENS_SECRET_KEY="${SK}"`);
-  expect(steps.run).toContain("withDevLens");
+  expect(steps.files?.map((f) => f.path)).toEqual([
+    "app/devlens-init.tsx",
+    "Any component where a user action calls your API",
+    "lib/devlens.ts",
+    "lib/db.ts",
+    "app/api/…/route.ts (each route)",
+  ]);
+  // One file per block, each with its own copy: no block mixes two files.
+  for (const f of steps.files!) expect(f.code.match(/^\/\/ (app|lib)\/[\w./-]+\.tsx?$/m), f.path).toBeNull();
+  expect(steps.files!.find((f) => f.path.startsWith("app/api"))!.code).toContain("withDevLens");
 });
 
 test("zero-code languages say so; Go and Ruby say they need a few lines of code", () => {

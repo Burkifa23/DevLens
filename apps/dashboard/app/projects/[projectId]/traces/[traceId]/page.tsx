@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { notFound } from "next/navigation";
 import type { StoredSpan } from "@devlenshq/shared";
+import { CopyButton } from "@/components/copy-button";
 import { FailureVerdict } from "@/components/failure-verdict";
 import { TraceExplorer } from "@/components/trace-explorer";
 import { sourceUrl } from "@/lib/context";
@@ -78,10 +79,13 @@ export default async function TracePage({ params }: { params: Promise<{ projectI
       <header className="grid gap-2">
         <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{root.name}</h1>
         <FailureVerdict spans={spans} />
-        <p className="text-xs text-muted-foreground">
-          {failed ? "Failed" : "OK"} · {spans.length} spans · {durationMs} ms ·{" "}
-          <span className="font-mono">{traceId}</span>
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            {failed ? "Failed" : "OK"} · {spans.length} spans · {durationMs} ms
+          </span>
+          {/* The id is for pasting into tools and tickets, not for reading: a copy button, not 32 hex digits. */}
+          <CopyButton value={traceId} label="Copy trace ID" short="Trace ID" />
+        </div>
       </header>
       <TraceExplorer
         spans={spans}

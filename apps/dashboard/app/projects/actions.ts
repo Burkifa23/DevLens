@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createProject, ProjectInputError } from "@/lib/projects";
+import { createProject, ProjectInputError, rotateSecretKey, updateProjectSettings } from "@/lib/projects";
 import { createReadToken } from "@/lib/read-token";
 import { requireUserId } from "@/lib/session";
 
@@ -53,4 +53,35 @@ export async function createReadTokenAction(projectId: string): Promise<{ token?
   if (!token) return { error: "Project not found." };
   revalidatePath(`/projects/${projectId}/settings`);
   return { token };
+}
+
+/** What the settings form shows after Save: an error with what was typed, or "saved". */
+export type SettingsState = { error?: string; saved?: boolean; values?: { origins: string; repoUrl: string } };
+
+/**
+ * Save on the settings page: allowed origins (one per line) and the GitHub repository. Re-checks
+ * the session, and changes only a project the user owns (`updateProjectSettings`).
+ */
+export async function updateSettingsAction(projectId: string, _prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  const userId = await requireUserId();
+  const values = { origins: String(formData.get("origins") ?? ""), repoUrl: String(formData.get("repoUrl") ?? "") };
+  try {
+    const project = await updateProjectSettings(userId, projectId, { allowedOrigins: values.origins.split(/\r?\n/), repoUrl: values.repoUrl });
+    if (!project) return { error: "Project not found.", values };
+    revalidatePath(`/projects/${projectId}/settings`);
+    return { saved: true, values: { origins: project.allowedOrigins.join("\n"), repoUrl: project.repoUrl ?? "" } };
+  } catch (e) {
+    if (e instanceof ProjectInputError) return { error: e.message, values };
+    throw e;
+  }
+}
+
+/**
+ * "Replace secret key": a new key for a lost or leaked one. It travels back to the browser in
+ * this one response; the old key stops working immediately (lib/projects.ts `rotateSecretKey`).
+ */
+export async function rotateSecretKeyAction(projectId: string): Promise<{ secretKey?: string; error?: string }> {
+  const userId = await requireUserId();
+  const secretKey = await rotateSecretKey(userId, projectId);
+  return secretKey ? { secretKey } : { error: "Project not found." };
 }

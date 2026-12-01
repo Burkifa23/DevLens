@@ -7,7 +7,7 @@ import { newTraceIds } from "@/lib/live";
 import type { TraceSummary } from "@/lib/traces";
 import type { Verdict } from "@/lib/verdict";
 import { cn } from "cn";
-import { formatTime } from "@/lib/format";
+import { formatRelative, formatTime } from "@/lib/format";
 
 // The trace list's rows (Task 8), moved into a client component in Task 14 so rows that arrive
 // with a live refresh can be highlighted. The markup is unchanged.
@@ -113,7 +113,9 @@ export function TraceTable({
                 <WhatBroke verdict={verdicts[t.traceId]} />
               </td>
               <td className="py-3 pr-4 text-muted-foreground">
-                <time dateTime={t.startTime.toISOString()}>{formatTime(t.startTime)}</time>
+                <time dateTime={t.startTime.toISOString()} title={formatTime(t.startTime)} suppressHydrationWarning>
+                  {formatRelative(t.startTime)}
+                </time>
               </td>
               <td className="py-3 pr-4 text-right tabular-nums">{formatDuration(t.durationMs)}</td>
               <td className="py-3 text-right tabular-nums">{t.spanCount}</td>
@@ -138,8 +140,10 @@ export function TraceTable({
               {t.rootName}
             </Link>
             <WhatBroke verdict={verdicts[t.traceId]} />
-            <time dateTime={t.startTime.toISOString()} className="text-sm text-muted-foreground">
-              {formatTime(t.startTime)}
+            {/* Relative for scanning; the exact UTC time is in the title. Server and browser render a
+                moment apart, so a minute boundary may differ: the warning is suppressed for that. */}
+            <time dateTime={t.startTime.toISOString()} title={formatTime(t.startTime)} className="text-sm text-muted-foreground" suppressHydrationWarning>
+              {formatRelative(t.startTime)}
             </time>
           </li>
         ))}

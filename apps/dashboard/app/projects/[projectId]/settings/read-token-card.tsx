@@ -4,16 +4,17 @@ import { useState, useTransition } from "react";
 import { CopyButton, KeyField } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { claudeCodeCommand, mcpJsonConfig } from "@/lib/mcp-setup";
 import { createReadTokenAction } from "../../actions";
 
 /**
  * "Agent access (MCP)" card on the settings page (Task 12). Creates or replaces the project's
- * read token, then shows it once, together with the command that registers the DevLens MCP
- * server (Task 13) in Claude Code.
+ * read token, then shows it once with two ways to register the DevLens MCP server (Task 13):
+ * the Claude Code command, and the JSON config other MCP clients (Cursor, Claude Desktop,
+ * VS Code, …) accept. Both come from lib/mcp-setup.ts.
  *
- * `origin` is the dashboard address the page is being viewed on, so the command points the agent
- * at the right dashboard locally and when deployed. The clone path stays a literal placeholder:
- * the server can't know where the repository lives on the user's machine.
+ * `origin` is the dashboard address the page is being viewed on, so the setup points the agent
+ * at the right dashboard locally and when deployed.
  */
 export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: string; hasToken: boolean; origin: string }) {
   const [token, setToken] = useState<string>();
@@ -28,9 +29,8 @@ export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: stri
     });
   }
 
-  const command = token
-    ? `claude mcp add devlens --env DEVLENS_URL=${origin} --env DEVLENS_READ_TOKEN=${token} -- node <path to your DevLens clone>/packages/mcp/src/index.ts`
-    : "";
+  const command = token ? claudeCodeCommand(origin, token) : "";
+  const json = token ? mcpJsonConfig(origin, token) : "";
 
   return (
     <Card>
@@ -48,11 +48,28 @@ export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: stri
               <span className="text-sm font-medium">Read token (copy it now, it won&apos;t be shown again)</span>
               <KeyField value={token} label="Copy read token" />
             </div>
+            <p className="text-sm text-muted-foreground">
+              Works with any MCP-capable agent. Replace <code className="font-mono">&lt;path to your DevLens clone&gt;</code>{" "}
+              in either setup below.
+            </p>
             <div className="grid gap-2">
-              <span className="text-sm font-medium">Register the MCP server in Claude Code</span>
+              <span className="text-sm font-medium">Claude Code: run in your project folder</span>
               <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">{command}</pre>
               <div>
                 <CopyButton value={command} label="Copy command" />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <span className="text-sm font-medium">Cursor, Claude Desktop and other MCP clients: add to the MCP config</span>
+              <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">{json}</pre>
+              <p className="text-xs text-muted-foreground">
+                Cursor: <code className="font-mono">.cursor/mcp.json</code>. VS Code:{" "}
+                <code className="font-mono">.vscode/mcp.json</code>, with the <code className="font-mono">devlens</code> entry
+                under <code className="font-mono">&quot;servers&quot;</code> instead of{" "}
+                <code className="font-mono">&quot;mcpServers&quot;</code>.
+              </p>
+              <div>
+                <CopyButton value={json} label="Copy JSON config" />
               </div>
             </div>
           </>

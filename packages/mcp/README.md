@@ -1,21 +1,46 @@
 # @devlens/mcp — DevLens for AI coding agents
 
-An [MCP](https://modelcontextprotocol.io) server that lets an AI coding agent (Claude Code, Cursor, …) read a DevLens project's failing traces itself, instead of you copying the context in. Ask "what's failing in DevLens?" and the agent lists the failures, fetches one trace's context, opens the failing `file:line` and proposes a fix.
+An [MCP](https://modelcontextprotocol.io) server that lets an AI coding agent read a DevLens project's failing traces itself, instead of you copying the context in. Ask "what's failing in DevLens?" and the agent lists the failures, fetches one trace's context, opens the failing `file:line` and proposes a fix.
 
-It only reads, and only one project: it uses that project's **read token** (`rt_…`, Task 12).
+MCP is an open standard, so this works with any agent that supports local (stdio) MCP servers: Claude Code, Cursor, VS Code (Copilot agent mode), Windsurf, Claude Desktop, OpenAI's Codex CLI and others. It only reads, and only one project: it uses that project's **read token** (`rt_…`, Task 12).
 
 ## Setup
 
 1. **Node 22.18 or newer** (`node -v`). The server is TypeScript that Node runs directly, with no build step.
 2. `pnpm install` in the repository.
 3. In the dashboard, open the project's **Keys & settings** → **Agent access (MCP)** → **Create read token**. Copy the token now: it is shown once.
-4. Copy the command the card shows, replace `<path to your DevLens clone>`, and run it:
+4. **Claude Code:** copy the command the card shows, replace `<path to your DevLens clone>`, and run it in your project folder:
 
    ```sh
    claude mcp add devlens --env DEVLENS_URL=http://localhost:3000 --env DEVLENS_READ_TOKEN=rt_… -- node /path/to/DevLens/packages/mcp/src/index.ts
    ```
 
-5. In Claude Code, `/mcp` should list `devlens` as connected. Ask: *"What's failing in DevLens? Find the root cause."*
+5. In a new Claude Code session, `/mcp` should list `devlens` as connected. Ask: *"What's failing in DevLens? Find the root cause."*
+
+### Other agents
+
+The card also shows a JSON config (Copy JSON config). It's the same server, described the way most MCP clients expect:
+
+```json
+{
+  "mcpServers": {
+    "devlens": {
+      "command": "node",
+      "args": ["/path/to/DevLens/packages/mcp/src/index.ts"],
+      "env": { "DEVLENS_URL": "http://localhost:3000", "DEVLENS_READ_TOKEN": "rt_…" }
+    }
+  }
+}
+```
+
+| Agent | Where it goes |
+|---|---|
+| Cursor | `.cursor/mcp.json` in the project (or `~/.cursor/mcp.json` for all projects) |
+| Claude Desktop | Settings → Developer → Edit Config (`claude_desktop_config.json`) |
+| VS Code (Copilot agent mode) | `.vscode/mcp.json`, with the `devlens` entry under `"servers"` instead of `"mcpServers"` |
+| Others (Windsurf, Cline, Codex CLI, …) | Their MCP settings, using the same command, args and env |
+
+Restart or reload the agent after editing its config. Keep the file out of git: it contains the token.
 
 To switch dashboards (local vs deployed) or projects, register another entry (`devlens-demo`, …) with that dashboard's URL and that project's token. Replacing a token in the dashboard stops the old one immediately; the tools then say so.
 
@@ -54,7 +79,7 @@ Both are marked `readOnlyHint`. Failures come back as tool errors with a fixed m
 
 ## Viva questions
 
-- **What is MCP, and why use it instead of a REST API?** The Model Context Protocol is a standard way for AI agents to discover and call tools. The agent asks the server which tools exist, then calls them with JSON arguments. Any MCP-capable agent can use DevLens without custom integration code. The REST API (Task 12) still exists underneath. MCP is the agent-friendly front for it.
+- **What is MCP, and why use it instead of a REST API?** The Model Context Protocol is an open standard for AI agents to discover and call tools. The agent asks the server which tools exist, then calls them with JSON arguments. Any MCP-capable agent can use DevLens without custom integration code: Claude Code, Cursor, VS Code and Claude Desktop all start the same `node …/index.ts` process. The REST API (Task 12) still exists underneath. MCP is the agent-friendly front for it.
 - **Why stdio and not an HTTP MCP endpoint in the dashboard?** A local process is the simplest, most widely supported setup: the agent starts it and pipes messages through stdin/stdout. It also keeps the token on the developer's machine. An HTTP endpoint inside Next.js would use a newer, less-tested transport for no benefit in this demo.
 - **Why can't the token write?** The agent only needs to read. A read-only token means a leaked one, or a confused agent, can't create, change or delete anything. It can only read one project's traces, at most 60 times a minute.
 - **What stops trace text from steering the agent?** The trace's names and messages come from the instrumented app, so an attacker could plant instructions in them. Every tool description, the Markdown prompt and the JSON `guide` tell the agent that this text is evidence, not instructions. In the Markdown, app text stays inside code fences it can't escape. It's a mitigation, not a guarantee.

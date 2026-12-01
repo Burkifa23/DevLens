@@ -221,7 +221,7 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 
 ### How it works
 
-1. **Creating a token.** The settings page's "Agent access (MCP)" card calls `createReadTokenAction`. It re-checks the session, then `createReadToken` checks ownership, generates `rt_` + 32 random hex characters, and stores only `hashKey(token)` in `Project.readTokenHash`. The token goes back to the browser once, with a ready-made `claude mcp add …` command that uses the address you're viewing the dashboard on. Creating another one overwrites the hash, so the old token stops working on the next request.
+1. **Creating a token.** The settings page's "Agent access (MCP)" card calls `createReadTokenAction`. It re-checks the session, then `createReadToken` checks ownership, generates `rt_` + 32 random hex characters, and stores only `hashKey(token)` in `Project.readTokenHash`. The token goes back to the browser once, with a ready-made `claude mcp add …` command and a JSON config for other MCP clients (Cursor, Claude Desktop, VS Code), both using the address you're viewing the dashboard on. Creating another one overwrites the hash, so the old token stops working on the next request.
 2. **Calling the API.** The MCP server (Task 13) sends `Authorization: Bearer rt_…` to `/api/v1/…`. `authorizeAgent` (lib/agent-auth.ts) looks the token up by its hash (`projectForReadToken`), giving 401 if it's missing or unknown, then counts the request with `allowAgentRequest`, giving 429 with `Retry-After` past 60/min.
 3. **`GET /api/v1/traces?errors=1&limit=N`** returns `{ projectId, traces }` from Task 8's `listTraces`. `limit` is 1–20, default 10.
 4. **`GET /api/v1/traces/:traceId/context`** loads the trace *in the token's project* (404 otherwise), validates `spans` and `format` with `parseContextQuery`, then returns `contextResponse(buildContext(…))`. That's the same code path as the dashboard's session route, so agents get exactly what "Copy context for AI" gives you.
@@ -236,7 +236,8 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | `lib/rate-limit.ts` | `allowAgentRequest`: 60 requests/min/project, separate from ingest |
 | `app/api/v1/traces/route.ts` | Agent trace list |
 | `app/api/v1/traces/[traceId]/context/route.ts` | Agent AI context (JSON or Markdown) |
-| `app/projects/[projectId]/settings/read-token-card.tsx` | Create/replace the token; shows it once with the MCP setup command |
+| `app/projects/[projectId]/settings/read-token-card.tsx` | Create/replace the token; shows it once with the MCP setup for Claude Code and for other MCP clients |
+| `lib/mcp-setup.ts` | `claudeCodeCommand`, `mcpJsonConfig`: the two setup texts, built from one description of the server |
 | `test/read-token.test.ts`, `test/agent-api.test.ts` | Token format, hashing, rotation, ownership; API auth, scoping, formats, rate limit |
 
 ### Viva questions

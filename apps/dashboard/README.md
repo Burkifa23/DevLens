@@ -17,8 +17,15 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 
 1. **Sign up** (`/signup`): `signUp` validates the form with zod (valid email; password 10–72 bytes, because bcrypt ignores anything past 72 bytes), lowercases the email, and stores a bcrypt hash at cost 12. A duplicate email is caught from the database's unique constraint (Prisma error `P2002`), so two simultaneous sign-ups can't both succeed. The signup form then logs the new user straight in.
 2. **Log in** (`/login`): Auth.js's Credentials provider looks up the user and compares the password with bcrypt. Wrong email and wrong password give the same message and take the same time (unknown emails are compared against a dummy hash), so the form can't be used to discover who has an account.
-3. **Session**: Auth.js stores the session in a signed, http-only JWT cookie. No session table is needed. The user id is the JWT `sub` and is exposed as `session.user.id`.
-4. **Protecting pages**: `proxy.ts` (Next.js 16's new name for `middleware.ts`) redirects signed-out visitors of `/projects/*` to `/login`. That's only a quick first check. The real check is `requireUserId()`, which every protected page, server action and route handler must call itself.
+3. **Session**: Auth.js stores the session in a signed, http-only JWT cookie, with no session table. The user id is the JWT `sub`, exposed as `session.user.id`.
+   - **Lifetime:** 7 days, refreshed daily while in use.
+   - **Revocation:** a signed cookie can't be deleted from the server, so each one carries the user's `sessionVersion`, and the `jwt` callback checks it on every request (`sessionIsCurrent`). **Log out everywhere** (`/account`) bumps the version (`revokeSessions`), which ends every session on every device. A deleted user's cookies die the same way.
+4. **Protecting pages**: `proxy.ts` (Next.js 16's new name for `middleware.ts`) redirects signed-out visitors of `/projects/*` and `/account` to `/login`. That's only a quick first check. The real check is `requireUserId()`, which every protected page, server action and route handler must call itself.
+5. **Brute-force limit** (`lib/login-guard.ts`): failed logins are counted per email (5) and per IP (30) in a 15-minute window. Past either limit, the login form says "Too many attempts…", and even the right password waits. Only failures count, so a user who types it right is never slowed. The check runs in `verifyCredentials` (called by Auth.js's `authorize`, so a raw POST to `/api/auth/callback/credentials` is limited too) and again in the login action, so the form can say why. It's in memory, one instance only, like the ingest limiter.
+6. **GitHub login** (`lib/github-login.ts`), shown only when `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET` are set.
+   - The `signIn` callback asks GitHub for the user's emails and accepts only the **verified primary** one: an unverified address could belong to someone else and would hand them that account.
+   - The `jwt` callback links it to the DevLens account with that email, or creates one without a password (`passwordHash` is null, so password login never works for it).
+   - Errors from the GitHub round trip come back to `/login?error=…` and are shown in words.
 
 ### Key files
 
@@ -64,6 +71,8 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 | `app/projects/page.tsx` | Project list and the create form |
 | `app/projects/create-project-form.tsx` | Client form; shows the new keys once |
 | `app/projects/[projectId]/settings/page.tsx` | Keys, origins, repo link, setup snippet |
+| `components/setup-snippets.tsx` | `envSnippet` (shared with settings), SDK setup snippets, and `FirstTraceChecklist`: what a new project with no traces shows instead of an empty list |
+| `test/setup-snippets.test.ts` | Snippets name only the public key, use matching env names, guard `configure`, and install from npm |
 | `components/copy-button.tsx` | `CopyButton` and `KeyField` (monospace value + copy) |
 | `test/projects.test.ts` | Key format and hashing, ownership, origin and repo validation |
 
@@ -73,6 +82,8 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 - **Why can't the dashboard show the secret key again?** Only the hash is stored, and a hash can't be reversed. If the database leaks, the attacker gets hashes, not working keys.
 - **Why is the public key safe in browser code?** It can only submit `browser` spans, and only from the project's allowed origins (enforced in ingest, Task 4). It can't read anything. A non-browser client can fake the `Origin` header, so this limits honest browsers; it isn't authentication.
 - **Why must the repo URL match `https://github.com/owner/repo` exactly?** It is rendered as a link. A looser check could store `javascript:alert(1)`, which would run code when clicked (stored XSS).
+- **What does a brand-new project show?** Instead of an empty table, a three-step "Get your first trace" checklist: the env snippet (public key filled in, secret key only as a placeholder, because it is never shown twice), SDK setup, and "use your app". The trace list page already refreshes itself (`LiveRefresh`), so the first trace replaces the checklist within a few seconds, with no extra code.
+- **How do outside apps get the SDKs?** From npm: `npm install @devlenshq/sdk-browser @devlenshq/sdk-node`. Inside this repo the packages point at their TypeScript source, so the demo app and tests need no build; publishing builds them to JavaScript (see docs/architecture.md "Publishing the SDKs").
 - **Why does someone else's project return 404 instead of 403?** A 403 would confirm that the id exists. A 404 reveals nothing.
 - **Why normalize origins with `new URL(o).origin`?** Browsers send the `Origin` header as scheme + host + port only, lowercase, with no path or trailing slash. Storing the same form makes ingest's check an exact string match.
 
@@ -83,7 +94,7 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 `POST /api/ingest` is the only way spans get into DevLens. Both SDKs send `{ "key": "...", "spans": [...] }` as JSON with `Content-Type: text/plain`. That content type keeps the browser request a CORS "simple request", so there is no preflight `OPTIONS` round trip. `handleIngest` runs the checks cheapest first, so bad requests are rejected before they cost a database query:
 
 1. **Size**: the body is read in chunks and abandoned as soon as it passes 1 MiB → `413`. It does not trust `Content-Length`, which a client can omit or fake.
-2. **JSON + schema**: `IngestBatchSchema` from `@devlens/shared` is strict: 1–500 spans, size limits, and no unknown fields. A forged `ingestSource` field is rejected → `400`.
+2. **JSON + schema**: `IngestBatchSchema` from `@devlenshq/shared` is strict: 1–500 spans, size limits, and no unknown fields. A forged `ingestSource` field is rejected → `400`.
 3. **Key**: `pk_…` is looked up as-is, `sk_…` by its SHA-256 hash → `401` if neither matches.
 4. **Public key rules**: the `Origin` header must be one of the project's allowed origins (a missing or `"null"` Origin never matches), and every span must be `kind: "browser"` → `403`.
 5. **Rate limit**: at most 600 spans per project per minute. Duplicates count, and a rejected batch doesn't → `429`.
@@ -110,31 +121,87 @@ When the Origin was accepted, every response from step 4 on carries `Access-Cont
 - **What happens if the same batch is sent twice?** The SDKs retry once on network errors, so it does happen. The primary key `(projectId, id)` plus `skipDuplicates` stores each span once, and the first copy wins.
 - **What are the rate limiter's limits?** It's in memory, so it only works with one server instance and resets on restart. 600/minute is a demo default, not a measured capacity. The upgrade path is a shared counter in Postgres or Redis.
 
+## OpenTelemetry ingest (any backend language)
+
+### How it works
+
+1. **One more endpoint, same pipeline.** `POST /api/otlp/v1/traces` (`lib/otlp/ingest.ts`) accepts OpenTelemetry's standard OTLP/HTTP format, so a Python, Go, Java, .NET, Ruby or PHP backend sends its normal OpenTelemetry traces to DevLens. After decoding and mapping it reuses `/api/ingest`'s pieces: `readBodyBytes` (1 MiB cap), `findProjectByKey`, `allowSpans` (the same 600/min budget), `sanitizeSpan` and `toRow`.
+2. **Two formats, one shape.** `decode.ts` reads JSON (`JSON.parse`, with nanosecond times quoted first so they don't lose precision) and protobuf (`protobufjs` with the official `opentelemetry-proto` v1.5.0 descriptor, vendored as `otlp-proto.json` by `scripts/generate-otlp-proto.mjs`). Both produce `OtlpTracesRequest` (`types.ts`): hex ids (base64 and bytes converted), string times, flat attributes.
+3. **Allowlist mapping.** `mapOtlpRequest` (`map.ts`) builds each DevLens span from a few attributes, reading the old and new semantic-convention names:
+   - kind: database if `db.system(.name)`, http if an HTTP method, otherwise function; never browser;
+   - method, path (no query), status, table and operation;
+   - an error message from the exception event (first line, SQL values hidden);
+   - a source from `code.file.path` or the stack trace.
+
+   Everything else is dropped, and each result must pass `SpanSchema`.
+4. **Where it broke, in any language.** `sourceFromStacktrace` (`stack.ts`) reads Python, Java, .NET, Go, Node, Ruby and PHP stack formats. It skips library frames (by path, or by namespace for Java and .NET) and makes the path relative with the `devlens.repo_root` resource attribute. If no frame qualifies, it leaves the source out.
+5. **Hostile or odd input stays cheap and contained.**
+   - Stack traces are read only up to 64 KiB, 500 lines and 1,000 characters per line, so a 1 MiB trace can't stall the server in a regex.
+   - Out-of-range times, durations and line numbers reject one span, not the batch.
+   - gzip bodies are accepted, and limited to 1 MiB after decompression.
+   - A batch over 600 spans gets 413, because it could never fit the per-minute budget.
+6. **Answers OTel exporters understand.** It replies 200 with an `ExportTraceServiceResponse` in the request's own format, with `partialSuccess.rejectedSpans` for spans it couldn't map, and 429 with `Retry-After: 60`.
+
+7. **"Connect a backend" picker** (`components/connect-backend.tsx`, data in `lib/connect-backends.ts`). You choose your stack (Next.js, Python, Java/Kotlin, .NET, Node.js, PHP, Go, Ruby) and get the exact install line, environment variables and run command.
+   - The dashboard's address and the project's keys are filled in.
+   - Right after a project is created, the secret key is filled in too: the one moment it is known.
+   - Most languages use OpenTelemetry's zero-code tools (`opentelemetry-instrument`, the Java agent, .NET auto-instrumentation, Node's `register`, PHP's extension), so no prior OpenTelemetry setup and no code changes are needed. Go and Ruby need a few lines.
+   - The variables are `export` lines, because the zero-code tools start from a shell.
+   - It appears in four places: the new-project panel, Keys & settings, the first-trace checklist and `/docs/other-languages`. The snippets live in one place, so they can't drift.
+8. **"Works with your stack"** on the landing page lists the frontends, backend languages and databases DevLens supports, with their logos (`components/stack-logos.tsx`: Simple Icons, CC0, copied in as path data, drawn in `currentColor`).
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `lib/connect-backends.ts`, `components/connect-backend.tsx` | The backend picker: per-stack install/env/run steps, and its UI |
+| `components/stack-logos.tsx` | Logos of supported stacks (Simple Icons, CC0) |
+| `lib/otlp/ingest.ts`, `app/api/otlp/v1/traces/route.ts` | The endpoint: checks, decode, map, rate limit, insert, OTLP response |
+| `lib/otlp/decode.ts`, `lib/otlp/otlp-proto.json`, `lib/otlp/types.ts` | JSON and protobuf decoding into one normalized shape |
+| `lib/otlp/map.ts`, `lib/otlp/stack.ts` | The allowlist mapping, and source locations from stack traces |
+| `test/otlp-*.test.ts` | Stack formats, mapping, decoding and endpoint tests |
+| `test/fixtures/otlp/` | Real recordings from Python, Node and Java OpenTelemetry apps, and what they taught us |
+| `e2e/otlp.spec.ts`, `e2e/fixtures/python-otel/` | Browser SDK + a Python backend in one trace (opt-in: `DEVLENS_E2E_PYTHON=1`) |
+
+### Viva questions
+
+- **Why OpenTelemetry instead of writing an SDK per language?** It's the industry standard: official SDKs for every major language, which already record the common frameworks and database drivers, and it uses the same W3C `traceparent` header as our browser SDK. One endpoint gives us every language, and teams keep the setup they already have.
+- **Why accept protobuf as well as JSON?** Most OTel SDKs (Python's and Go's among them) only send protobuf over HTTP. JSON-only would have needed a relay service in front of DevLens, which nobody would run just to try it.
+- **Doesn't OpenTelemetry record too much?** Yes. It records SQL text, full URLs and more, so the mapping copies an allowlist and drops everything else. Recording real apps showed that even error messages carry values: SQLAlchemy appends the parameters, and H2 and MySQL quote them in the first line. Messages are cut to their first line and SQL values are hidden, and each case has a test.
+- **Why only the secret key?** OTLP comes from servers. Accepting the public key here would let anyone with it send non-browser spans, which `/api/ingest` forbids.
+- **How do browser and Python spans end up in one trace?** The browser SDK adds `traceparent` to its fetch. OpenTelemetry's server instrumentation continues any incoming W3C `traceparent` by default, so the Flask span's parent is the browser's fetch span. `e2e/otlp.spec.ts` checks this with a real browser and a real Python app.
+
 ## Trace list (Task 8)
 
 ### How it works
 
 1. **There is no Trace table.** A trace is all the spans sharing a `traceId`, so the list is computed from `Span` on every read with one grouped SQL query (`listTraces` in `lib/traces.ts`).
 2. **One row per trace.** `GROUP BY "traceId"` gives, per trace: the name of the root span (`rootName`: the span with no parent, usually the user action; the earliest span if every span has a parent), the earliest start time, the duration (last span's end minus first span's start), the span count, and `hasError` (`bool_or(status = 'error')`).
-3. **Filters run on the groups.** "Errors only" keeps traces where any span failed; the search keeps traces where any span name contains the text (`ILIKE`, so case doesn't matter). Both are `HAVING` conditions, because they are about the whole trace, not one span.
+3. **Filters run on the groups.** "Failed only" keeps traces where any span failed; the search keeps traces where any span name contains the text (`ILIKE`, so case doesn't matter). Both are `HAVING` conditions, because they are about the whole trace, not one span.
 4. **Newest first, 50 per page.** "Older" passes the last row's start time as `before`, so the next page continues from there. The limit is capped at 100 so a crafted URL can't ask for a huge page.
-5. **The page** (`app/projects/[projectId]/page.tsx`) checks the session with `requireUserId()`, then ownership with `getOwnedProject()`: another user's project is a 404, the same as a missing one. Filters and paging live in the URL (a plain GET form and links), so a filtered view can be bookmarked and works without client JavaScript. Rows are a table on wide screens and cards on phones.
-6. **`getTraceSpans`** loads one trace's spans, oldest first, as the shared `StoredSpan` shape that the graph, timeline and AI export (Tasks 9–10) use. It filters by `projectId` and `traceId` together, so one project can never read another's spans.
+5. **The page** (`app/projects/[projectId]/page.tsx`) checks the session with `requireUserId()`, then ownership with `getOwnedProject()`: another user's project is a 404, the same as a missing one. Filters and paging live in the URL (links for All / Failed only, a plain GET form for search), so a filtered view can be bookmarked and works without client JavaScript. Rows are a table on wide screens and cards on phones.
+6. **"What broke" per failed row.** After the list query, `traceVerdicts` loads the spans of just the failed rows on the page (one more query) and runs `verdictOf` (`lib/verdict.ts`) on each: the root cause's name and its Prisma code or HTTP status, the same answer the trace page header shows. So you can triage without opening every trace. Each whole row is a link (a "stretched" link: the name's `::after` covers the row).
+7. **The projects list** shows "N failed in 24 h" per project (`failedTraceCounts`: failed traces, counted once each, grouped by project), so you know which project to open.
+8. **`getTraceSpans`** loads one trace's spans, oldest first, as the shared `StoredSpan` shape that the graph, timeline and AI export (Tasks 9–10) use. It filters by `projectId` and `traceId` together, so one project can never read another's spans.
 
 ### Key files
 
 | Path | Role |
 |---|---|
-| `lib/traces.ts` | `listTraces` (grouped query, filters, paging) and `getTraceSpans` (row → `StoredSpan`) |
+| `lib/traces.ts` | `listTraces` (grouped query, filters, paging), `traceVerdicts` and `failedTraceCounts` (the list's "What broke" and the projects' failure counts), and `getTraceSpans` (row → `StoredSpan`) |
+| `lib/verdict.ts` | `verdictOf`: where a trace broke (name, code, reason, `file:line`), shared by the list and the trace header |
 | `app/projects/[projectId]/page.tsx` | The trace list page: filters, table/cards, empty state, "Older"/"Newest" |
 | `app/projects/[projectId]/error.tsx` | Error state when loading fails; never shows the error text |
-| `test/traces.test.ts` | Summary maths, filters, paging, search escaping, project isolation, `StoredSpan` mapping |
+| `test/traces.test.ts` | Summary maths, filters, paging, search escaping, project isolation, `StoredSpan` mapping, verdicts and failure counts |
+| `test/verdict.test.ts` | `verdictOf`: code vs HTTP status, no invented badge, nothing for an OK trace |
+| `lib/shortcuts.ts` | `shortcutAction` (the explorer's single-key shortcuts) and `timeTicks` (the timeline axis) |
+| `test/shortcuts.test.ts` | Shortcut keys, never while typing or with modifiers; tick steps |
 
 ### Viva questions
 
 - **Why compute traces with `GROUP BY` instead of storing a Trace table?** Spans arrive in separate batches from the browser and the server, in any order. A stored trace row would have to be updated on every batch and could disagree with its spans; grouping always reflects exactly what is stored.
 - **Is the raw SQL safe from injection?** Yes. Prisma's `$queryRaw` tagged template sends every `${value}` as a bound parameter, never as SQL text. The search text's `%`, `_` and `\` are also escaped, so searching for `%` matches a literal percent sign instead of everything.
-- **Why `HAVING` and not `WHERE` for "Errors only"?** `WHERE` filters single spans before grouping, so it would drop the OK spans and change the counts. `HAVING` filters whole traces after grouping: keep the trace if any of its spans failed.
+- **Why `HAVING` and not `WHERE` for "Failed only"?** `WHERE` filters single spans before grouping, so it would drop the OK spans and change the counts. `HAVING` filters whole traces after grouping: keep the trace if any of its spans failed.
 - **Which indexes make this fast?** `(projectId, startTime)` serves the newest-first list for one project; `(projectId, traceId)` serves `getTraceSpans`. Both start with `projectId`, because every query is scoped to one project.
 - **Why is `rootName` "the span without a parent" and not just "the earliest span"?** A browser action and its first `fetch` usually start in the same millisecond, so ordering by start time alone (ties by id) named some traces after the fetch. A parentless span is the real root. It also stays correct when browser and server clocks disagree. `traceRoot` in `lib/trace-graph.ts` applies the same rule to the explorer title.
 - **What does paging by `before` miss?** Two traces that start in the same millisecond on a page boundary could be skipped. Paging by (startTime, traceId) would fix it; for this MVP it's a documented limit.
@@ -148,19 +215,22 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 1. **Building the tree** (`spanDepths`): each span's `parentSpanId` points at its parent. The function works out every span's depth: 0 for a root, 1 for its children, and so on. A span becomes a root (depth 0) when it has no parent, when its parent never arrived (for example, the browser batch was lost when the page closed), or when following parents leads round in a loop. Parent links are untrusted claims from SDKs, so a loop must not hang the page. Every walk keeps a "visited" set and stops on a repeat.
 2. **Failure path** (`failurePath`): finds the deepest span with `status: "error"`, then walks up its parents to the root. For the duplicate registration that is click → fetch → `POST /api/register` → `RegistrationService.registerUser` → `DemoUser.create`. The deepest error is a good place to start looking, but it isn't proof of the root cause.
 3. **Collapsing** (`defaultCollapsed`): traces with more than 50 spans start with every *successful* subtree collapsed. The branch that holds the error always stays open, so a 500-span trace shows about 20 nodes instead of 500.
-4. **Graph** (`toFlow`): picks the visible spans (skipping descendants of collapsed spans, or keeping only the failure path when "focus" is on). It then asks dagre to lay them out top to bottom as 240×64 boxes, and returns React Flow `nodes` and `edges`. Each node carries `orphan` (dashed border), `onFailurePath` (red) and `hiddenChildren` (the "+N" badge).
+4. **Graph** (`toFlow`): picks the visible spans (skipping descendants of collapsed spans, or keeping only the failure path when "focus" is on). It then lays them out in **lanes**: each span goes in the Browser, Server (`http` and `function`) or Database row according to its kind (`laneOf`), and in its own column, numbered in tree order (parent before children, children by start time). It returns React Flow `nodes` and `edges`. Each node carries `orphan` (dashed border), `onFailurePath` (red), `hiddenChildren` (the "+N" badge), its `lane` and `column`, and `offsetPct`/`widthPct` for its timing bar (the same numbers as its Timeline row).
+4b. **Keyboard** (`neighbour`): given the laid-out nodes, works out where an arrow key moves focus. Left/Right go to the previous/next column; Up/Down go to the nearest node in the next non-empty lane.
 5. **Timeline** (`toWaterfall`): the same tree in depth-first order, with each bar placed as a percentage of the whole trace's duration. Bars are at least 0.5% wide, so 0 ms spans can still be seen and clicked.
-6. **AI context** (`buildContext`, server only): picks the spans to export. That is the user's selection if there is one, otherwise the failure path, otherwise every span. It sanitizes them again, then copies only allowlisted fields into the JSON. It never includes raw attributes or unselected spans, and it never invents a source location.
+6. **AI context** (`buildContext`, server only): picks the spans to export. That is the spans the user shift-clicked, if any, otherwise the failure path, otherwise every span. It sanitizes them again, then copies only allowlisted fields into the JSON. It never includes raw attributes or unselected spans, and it never invents a source location.
 7. **Source links** (`sourceUrl`): builds `https://github.com/owner/repo/blob/<commit>/<file>#L<line>`, but only when the repo URL, a full 40-character commit SHA and a safe repo-relative path all check out. Only spans sent with the secret key (`server-secret`) can get a link.
 
 ### Key files
 
 | Path | Role |
 |---|---|
-| `lib/trace-graph.ts` | `spanDepths`, `failurePath`, `defaultCollapsed`, `toFlow`, `toWaterfall`. Safe to import in client components |
+| `lib/trace-graph.ts` | `spanDepths`, `failurePath`, `defaultCollapsed`, `toFlow` (lane layout), `neighbour` (arrow keys), `toWaterfall`. Safe to import in client components |
+| `lib/span-labels.ts` | `statusChip`, `edgeLabel`, `prismaCode`, `PRISMA_MEANINGS`: node chips and edge labels, built only from real span fields |
 | `lib/context.ts` | `buildContext`, `contextMarkdown`, `CONTEXT_GUIDE`, `sourceUrl`, `InvestigationContext`. Server only |
 | `test/fixtures/traces.ts` | Registration, network failure, server-only (orphan), OK, synthetic 500-span and cyclic traces. Owned with Member 1 |
-| `test/trace-graph.test.ts` | Failure path, orphans, collapsing, focus, layout, waterfall, cycles |
+| `test/trace-graph.test.ts` | Failure path, orphans, collapsing, focus, lane layout, arrow-key neighbours, waterfall, cycles |
+| `test/span-labels.test.ts` | Chips and edge labels, including spans with missing data |
 | `test/context.test.ts` | Export shape, selection, sanitizing, provenance, source-link safety |
 
 ### Viva questions
@@ -170,7 +240,8 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why is the deepest error the "failure"?** Errors bubble up: the database throws, then the function, then the fetch is flagged. The deepest one is closest to where the problem started. It's where to look first, not proof of the cause.
 - **Why is the AI export built on the server and not in the browser?** One builder means one place that enforces authorization, sanitizing and the rule that only `server-secret` spans get source links. A browser copy could drift from it or be modified.
 - **Why does a browser span with a source never get a GitHub link?** Anyone holding the public key can send browser spans with any claimed file and line. A link would make a forged claim look like verified evidence.
-- **Why use dagre?** React Flow draws nodes where you tell it but doesn't arrange them. dagre computes a tidy top-to-bottom layout for a tree, so parents sit above their children.
+- **Why lanes and one column per span, instead of a tree layout library?** React Flow draws nodes where you tell it but doesn't arrange them. The lanes show *where* each step ran (browser, server, database), and giving every visible span its own column means two nodes can never overlap, by construction, with no layout library. Reading left to right then follows the request's journey. (Earlier versions used dagre for a top-down tree; it was removed with this layout.)
+- **Why can an edge have no label?** Labels use only the sanitized attributes (`method`, `path`, `httpStatus`, `model`, `operation`) and the Prisma code at the start of the error message. If those aren't there, a label would be a guess, and a wrong label sends a developer to the wrong place.
 
 ## Explorer (Task 10)
 
@@ -180,11 +251,18 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 2. **The explorer** (`TraceExplorer`, a client component) takes the spans, the links and the context URL. Its **Graph** tab is React Flow, drawn from Task 9's `toFlow`:
    - "Focus failing path" is on by default when something failed.
    - Big traces start with successful branches collapsed. Double-click a node to collapse or expand it.
-   - Each node is a real `<button>`, so Tab and Enter work too.
+   - Spans sit in three **lanes** (Browser, Server, Database) drawn behind them as `LaneBand` nodes, one span per column, left to right.
+   - Each node is a card: kind icon, name and a **status chip** (HTTP status, Prisma code or "error"), then a `file:line` chip when the span recorded one, then a **timing bar** showing when it ran within the trace. Hover for a tooltip.
+   - Edges that cross lanes are **labelled** with the hop: the request (`POST /api/register → 409`) or the query (`DemoUser.create → P2002`). The failing path is red; after the draw-in its dashes flow towards the failure and the root-cause node pulses (a still ring under reduced motion).
+   - Each node is a real `<button>`, so Tab and Enter work too, and the **arrow keys** move between nodes (`neighbour`), panning the graph so the focused node stays in view.
+   - "Fit to view" stops at half size (`minZoom: 0.5`), so a long trace or a phone shows readable nodes and you pan for the rest.
    - The **Timeline** tab draws the same spans as a waterfall.
-3. **Selection** is one piece of state shared by both tabs. Click selects a span, and shift-click adds or removes one. The **inspector** shows the selected spans: kind, status, HTTP status, duration, start, source (a link only if the server built one), which key sent it, the error and the attributes. Everything is rendered as plain text, because it's telemetry, not trusted content.
-4. **Export**: "Copy context for AI" and "Download JSON" both call `GET /api/projects/:projectId/traces/:traceId/context`, adding `spans=…` when something is selected. Download gets the JSON. Copy adds `format=markdown` and gets a prompt: a title, the task, the summary and the same JSON, ready to paste into an agent. Both are used unchanged. The JSON starts with a `summary` sentence (what failed, the error, `file:line`, the path) and a `guide` explaining the task and each field. If the selection leaves out the failing span, the status line warns that the export won't contain it. If the request fails (401, 404, 400 or a network error), the page shows a message and copies nothing, so a stale or partial export never reaches an agent.
-5. **The context route** checks, in order:
+   - **Explore / Walk through** (shown only when the trace failed). Walk through replaces the inspector with the `WalkThrough` panel: "Step N of M", the span's name and a plain sentence from `explainSteps` (lib/explain.ts), with Prev / Next and one dot per step. Path nodes show their step number, the current one is ringed and centred (`FollowStep`), and nodes off the path are dimmed. Clicking a path node jumps to its step. The last step is the root cause and shows its `file:line`, linked to GitHub when the server built a link.
+   - **▶ Replay** starts the walk-through at step 1 and moves on every 1.6 s (`REPLAY_STEP_MS`), stopping at the root cause. Any manual step, switching to Explore or leaving the page stops it. With reduced motion on, or when the failing path is a single step, it opens step 1 and doesn't autoplay (`replayAutoplays`).
+3. **Inspecting and exporting are separate**, and both are shared by the two tabs. A click *inspects* a span (the **inspector** opens on the root cause until you click another) and never changes the export. Shift-click *picks* spans for a custom export; picked nodes show an "Export" mark. Before, a click to read a span also narrowed the export to that span, so the AI could silently get less context than you thought. The inspector shows: kind, status, HTTP status, duration, start, source (a link only if the server built one), which key sent it, the error and the attributes. Everything is rendered as plain text, because it's telemetry, not trusted content.
+4. **Help and shortcuts.** "How to read this" (or `?`) opens a legend of every mark in the graph (lanes, the filled root cause, the red dashed path, code chips, dashed borders, `+N`, the Export mark) and the keyboard shortcuts: `J`/`K` step the walk-through (starting it if needed), `W` switches it on or off, `C` copies for the AI. `shortcutAction` in `lib/shortcuts.ts` ignores keys typed into fields and anything with Cmd, Ctrl or Alt held, so it never steals the browser's own shortcuts. The timeline has a time axis (`timeTicks`: round 1-2-5 steps, at most six) and each row shows its duration. "Newer failure" / "Older failure" above the title jump to the neighbouring failed traces (`adjacentFailures` in `lib/traces.ts`).
+5. **Export**: the Copy button names what it copies ("Copy failing path for AI", "Copy 2 spans for AI"); it and "Download JSON" both call `GET /api/projects/:projectId/traces/:traceId/context`, adding `spans=…` when spans are picked. Download gets the JSON. Copy adds `format=markdown` and gets a prompt: a title, the task, the summary and the same JSON, ready to paste into an agent. Both are used unchanged. The JSON starts with a `summary` sentence (what failed, the error, `file:line`, the path) and a `guide` explaining the task and each field. If the pick leaves out the failing span, the status line warns that the export won't contain it. If the request fails (401, 404, 400 or a network error), the page shows a message and copies nothing, so a stale or partial export never reaches an agent.
+6. **The context route** checks, in order:
    - Signed in? Otherwise JSON 401. It uses `auth()` rather than `requireUserId()`, because a fetch needs a status code, not a redirect.
    - Owns the project? Otherwise 404.
    - Load the trace. No spans means 404.
@@ -201,8 +279,12 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | `app/projects/[projectId]/traces/[traceId]/page.tsx` | Server page: auth, ownership, load, source links |
 | `app/api/projects/[projectId]/traces/[traceId]/context/route.ts` | The authenticated AI context endpoint |
 | `components/trace-explorer.tsx` | Tabs, focus toggle, selection, collapse, export buttons, React Flow canvas |
-| `components/span-node.tsx` | One graph node (kind icon, name, duration, error, orphan, "+N"); `KIND_STYLE`, `formatDuration` |
-| `components/span-inspector.tsx` | Details panel for the selected spans |
+| `components/span-node.tsx` | One graph node (kind icon, name, status chip, `file:line`, timing bar, orphan, "+N", arrow keys); `KIND_STYLE`, `formatDuration`, `focusSpanNode` |
+| `components/lane-band.tsx` | The Browser / Server / Database lane backgrounds |
+| `components/walk-through.tsx` | The Walk-through panel, `REPLAY_STEP_MS`, `prefersReducedMotion` |
+| `lib/explain.ts` | `explainSteps`: the failing path as plain sentences, built only from span fields |
+| `test/explain.test.ts` | The exact sentences, unknown Prisma codes, non-Prisma errors, no failure |
+| `components/span-inspector.tsx` | Details panel for the inspected span |
 | `components/trace-waterfall.tsx` | The Timeline tab |
 | `test/context-route.test.ts` | Ownership, selection escape, no-store, size cap, no CORS, Markdown format |
 
@@ -215,7 +297,68 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why does Copy give Markdown but Download give JSON?** People paste Copy into a chat with an agent, so it reads like a prompt: what happened, what to do, then the evidence. Download is for tools, which want plain JSON. (The MCP server, Task 13, hands agents the Markdown by default and JSON on request.) The JSON inside the prompt is exactly the downloaded JSON, so both say the same thing.
 - **A span name is attacker-controlled. What stops it from adding instructions to the prompt?** Only our fixed text is outside code fences. The summary and the JSON go inside fences that are longer than any run of backticks in them, so a name like ```` ``` ```` followed by "new instructions" can't close the fence. The prompt and the `guide` both tell the agent that everything in the fences is evidence, not instructions. It's a mitigation, not a guarantee: a model can still be swayed by text it reads.
 - **Why is every node a `<button>`?** Keyboard and screen-reader users need to reach and select spans too. A real button gets focus, Enter/Space and an accessible name for free.
+- **How do the arrow keys decide where to go?** The node calls back to the explorer, which asks the pure function `neighbour(nodes, id, key)`. Left/Right go to the previous/next column (one node per column); Up/Down go to the closest node, by column, in the next lane that has any. It's unit-tested in `test/trace-graph.test.ts` without a browser.
+- **What does the trace page show before you click anything?** The verdict under the title (`FailureVerdict`: where it broke, the error code and reason, the `file:line`), the graph with the root cause as its one filled node (an inverted slab; red only on its tag and code chip), the inspector already open on it, and "Copy failing path for AI" as the page's one filled button. Shift-clicking spans makes a custom export; a link offers "Export the failing path instead". The walk-through ends on the root cause with the next step: copy the context (or, on `/demo`, sign up).
+- **Why are only lane-crossing edges labelled?** Those are the real hops: browser → server is an HTTP request, server → database is a query. Same-lane edges are calls inside one process, and labelling them repeated the next hop's label in a gap too narrow to read.
+- **Why is the walk-through not written by an AI?** Each sentence is a template filled from span fields (kind, name, method, path, status, model, operation, Prisma code). The same trace always gives the same words, every word can be traced back to a field, and nothing can be invented. An AI summary could be wrong in ways nobody would notice, and DevLens's job is evidence.
+- **How does Replay stop cleanly?** It's one `useEffect` that sets one `setTimeout` for the next step. React runs the effect's cleanup (`clearTimeout`) whenever the step, the playing flag or the mode changes, or the explorer unmounts, so a stale timer can never fire. The global CSS rule can't stop JavaScript timers, so Replay checks `prefers-reduced-motion` itself.
 - **Why are graph and timeline selections the same state?** They're two views of the same spans. Keeping one selection means what you pick in the timeline is what the inspector shows and what the export includes.
+
+## Demo and landing (UI redesign)
+
+### How it works
+
+- **`/demo`** shows the full explorer (lanes, Explore / Walk through, Replay) on `demoTrace`, a sample of the demo app's duplicate-registration failure bundled in `lib/demo-trace.ts`. No login, no database: the page imports the spans directly and passes `demo` to `TraceExplorer`, which swaps the export buttons for a sign-up link.
+- **The landing page** (`/`) leads with "Follow a failure from the click to the database." and two paths side by side: **Try the demo** (`/demo`, no account) and **Use it on your project** (`/signup`). Under them is the real explorer (`TraceExplorer` with `demo` and `autoplay`) on the sample trace: the same graph, side panel, timeline and shortcuts as the dashboard.
+  - **Autoplay.** Its walk-through replays on a loop (`nextReplayStep`): a step every 1.6 s, then 4 s on the root cause before starting again.
+  - **Stopping.** The loop stops for good at the first interaction (a step, a card, the mode switch, a shortcut) or the **Stop** button, which WCAG 2.2.2 requires for moving content.
+  - **No mismatch on load.** It starts 0.8 s after load, so the server-rendered page and the first client render agree.
+  - **Reduced motion.** It never starts; the visitor gets the interactive graph in Explore mode instead.
+  - **Works with your stack.** Below the explorer, this section lists the supported stacks with their logos.
+  - **Current section.** Both headers mark the section you're in (`NavLink`, `isCurrent` in `lib/nav.ts`).
+- The sample copies exactly what the SDKs record for that failure (names, kinds, `method`/`path`/`httpStatus`, `model`/`operation`, the `"P2002: …"` message) and its two `file:line` values point at the real lines in `apps/demo-app`. Only the ids and timestamps are invented.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `app/demo/page.tsx` | The public demo page |
+| `app/page.tsx` | The landing page: hero, two paths, the live explorer, "Works with your stack", "How it works" |
+| `components/nav-link.tsx`, `lib/nav.ts` | Header links that mark the current section |
+| `components/lane-band.tsx` | Also `laneBands` and `styleEdges`, used by the explorer |
+| `lib/demo-trace.ts` | The bundled sample trace |
+| `test/demo-trace.test.ts` | It's valid span data, fails at `DemoUser.create`, gives 5 walk-through steps, holds no email |
+| `e2e/demo.spec.ts` (repo root) | `/demo` works signed out: one root cause, no export, walk-through reaches the source line |
+
+### Viva questions
+
+- **Why can `/demo` be public safely?** It never touches the database (the header only reads the signed session cookie to show "Log in" or "Your projects"). Its spans are a constant bundled with the app, with made-up ids and no personal data, and demo mode has no export, so no endpoint is called. Real traces stay behind `requireUserId` and `getOwnedProject` as before.
+- **Why bundle a sample instead of showing a real trace?** Real traces belong to a signed-in owner. A bundled sample also works when the database is down or asleep (free Neon/Render tiers sleep), so the demo never fails in front of an audience.
+- **Why does the landing explorer stop looping when you touch it?** Moving content that starts on its own must be stoppable (WCAG 2.2.2), and a visitor who clicks a card wants to read it, not have the story move on. So any interaction, or Stop, ends the loop for good; Replay plays it once more. Under reduced motion it never starts.
+- **How do we know the sample is honest?** A unit test checks it against the same `SpanSchema` ingest uses, and that its failing path and walk-through match the real failure. Its source lines were checked against the demo app's code.
+
+## Documentation (/docs)
+
+### How it works
+
+1. **Public, built in.** `/docs` is part of the dashboard and needs no sign-in, so someone evaluating DevLens can read it before creating an account. Six pages, in reading order: Overview, Quickstart, Reading a trace, Handing off to AI, Security and privacy, Troubleshooting.
+2. **One list drives the navigation.** `DOCS` in `lib/docs-nav.ts` is the page order; the sidebar (a sideways-scrolling row on phones), the previous/next links and the tests all read it, so adding a page is one line.
+3. **The code can't drift from the product.** The Quickstart and agent pages render the same snippets the in-app checklist and settings use (`envSnippet`, `BROWSER_INIT_SNIPPET`, `NODE_INIT_SNIPPET`, `claudeCodeCommand`, `mcpJsonConfig`), filled with the dashboard's real address. The shortcut table comes from `SHORTCUTS`.
+4. **Reading style.** Pages are plain TSX inside `DocPage` (title, lead, prev/next). `.docs-prose` in `globals.css` sets a 70-character measure, heading spacing, code, tables and lists; there is no Markdown pipeline or typography plugin to install.
+5. **Linked from where you get stuck**: both headers ("Docs"), the graph's "How to read this" panel, the first-trace checklist (Quickstart, Troubleshooting) and the agent settings (Handing off to AI).
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `lib/docs-nav.ts` | `DOCS` (page order) and `docNeighbours` (previous/next) |
+| `components/doc-page.tsx`, `components/docs-nav.tsx` | Page frame and sidebar |
+| `app/docs/**/page.tsx` | The six pages |
+| `test/docs-nav.test.ts`, `e2e/demo.spec.ts` | Navigation order; the docs read front to back signed out |
+
+## Responsive layout
+
+`e2e/responsive.spec.ts` opens every page (signed out and signed in, including a trace with deliberately long names, its timeline and its guide) at 320, 390, 768, 1024 and 1440 px and fails if any page scrolls sideways, naming the elements that stick out. It caught four real bugs when it was added: the public header at 320 px, the docs sidebar row widening the page, code-block labels, and a long file name in the failure verdict. The general fix is `grid-cols-1` (a `minmax(0, 1fr)` track) on page grids, so one long word or code line can't widen the whole column; long names wrap with `overflow-wrap: anywhere`.
 
 ## Agent access (Task 12)
 
@@ -224,7 +367,7 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 1. **Creating a token.** The settings page's "Agent access (MCP)" card calls `createReadTokenAction`. It re-checks the session, then `createReadToken` checks ownership, generates `rt_` + 32 random hex characters, and stores only `hashKey(token)` in `Project.readTokenHash`. The token goes back to the browser once, with a ready-made `claude mcp add …` command and a JSON config for other MCP clients (Cursor, Claude Desktop, VS Code), both using the address you're viewing the dashboard on. Creating another one overwrites the hash, so the old token stops working on the next request.
 2. **Calling the API.** The MCP server (Task 13) sends `Authorization: Bearer rt_…` to `/api/v1/…`. `authorizeAgent` (lib/agent-auth.ts) looks the token up by its hash (`projectForReadToken`), giving 401 if it's missing or unknown, then counts the request with `allowAgentRequest`, giving 429 with `Retry-After` past 60/min.
 3. **`GET /api/v1/traces?errors=1&limit=N`** returns `{ projectId, traces }` from Task 8's `listTraces`. `limit` is 1–20, default 10.
-4. **`GET /api/v1/traces/:traceId/context`** loads the trace *in the token's project* (404 otherwise), validates `spans` and `format` with `parseContextQuery`, then returns `contextResponse(buildContext(…))`. That's the same code path as the dashboard's session route, so agents get exactly what "Copy context for AI" gives you. It also sends an `X-DevLens-Trace-Path` header (`/projects/<id>/traces/<traceId>`), which the MCP server turns into a clickable link in the agent's answer.
+4. **`GET /api/v1/traces/:traceId/context`** loads the trace *in the token's project* (404 otherwise), validates `spans` and `format` with `parseContextQuery`, then returns `contextResponse(buildContext(…))`. That's the same code path as the dashboard's session route, so agents get exactly what the Copy button gives you. It also sends an `X-DevLens-Trace-Path` header (`/projects/<id>/traces/<traceId>`), which the MCP server turns into a clickable link in the agent's answer.
 
 ### Key files
 
@@ -286,9 +429,18 @@ Defined in `app/globals.css` and used as Tailwind classes, e.g. `text-status-err
 | `status-error` (= `destructive`, red) | A failed span. Red is used for nothing else. |
 | `status-ok` (green) | A successful span, used sparingly; most OK spans stay neutral |
 | `kind-browser` / `kind-http` / `kind-function` / `kind-database` | Span kind accents (blue, violet, teal, amber) |
+| `input` (light: gray at about 3:1 on white) | Edges of things you type into or press: inputs, text areas, outline buttons. 3:1 is the WCAG minimum for a control's boundary. |
+| `border` (very light gray) | Purely decorative dividers and card edges, which don't need to meet 3:1 |
 
 Rules:
 - The interface is black, white and gray. Color appears only where it carries meaning: errors, and the four span kinds.
 - Text links are always underlined, since color can't mark them in a monochrome UI.
 - Status and kind are never shown by color alone; pair them with an icon or text, since about 1 in 12 men has red–green color blindness.
 - Dark mode follows the operating system setting.
+- **Voice.** Headings and the wordmark use Schibsted Grotesk (`--font-heading`); body text stays Geist; mono is only for data (codes, `file:line`, ids, durations).
+- **The mark** (`components/wordmark.tsx`): a lens with a tiny trace inside, three strokes stepping down from the Browser to the Server to the Database lane in their colours. It sits top-left in both headers: `SiteHeader` (public pages) and `AppHeader` (every signed-in page, with Log out).
+- **One place is red in a graph.** Only the root cause gets a red frame, a red timing bar and a "Root cause" tag. Spans the error merely passed through keep their kind colour and show a red status chip. Kind is a tinted icon tile, never a stripe down one side.
+- **Dates** come from `lib/format.ts` only: "1 Dec 2026" and "1 Dec 2026, 04:54:51 UTC", always UTC with a spelled-out month.
+- **Browser surfaces** are themed in `globals.css`: text selection, link underline colour and offset, caret, scrollbar, tabular numerals in tables and times.
+- Status is a **chip** everywhere: a small rounded label, red-tinted for failures (`Failed`, `P2002`, `409` on a failing span) and gray otherwise, on graph nodes and in the trace table alike.
+- `buttonVariants()` merges its classes with `cn` (tailwind-merge), so a link styled as an outline button really gets the outline colour instead of the base `border-transparent` (`test/button-variants.test.ts`).

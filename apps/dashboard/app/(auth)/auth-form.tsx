@@ -12,7 +12,7 @@ import type { FormState } from "./actions";
  * Email + password form used by both /login and /signup.
  *
  * `useActionState` runs the server action and keeps its returned error, so the
- * form shows "Invalid email or password" etc. without a page reload, and the
+ * form shows "That email and password don't match an account…" etc. without a page reload, and the
  * button is disabled while the request is in flight.
  */
 export function AuthForm({

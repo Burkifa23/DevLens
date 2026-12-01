@@ -27,6 +27,10 @@ services:
         sync: false
       - key: AUTH_SECRET
         generateValue: true
+      - key: AUTH_GITHUB_ID # optional: "Continue with GitHub" (an OAuth app's client id)
+        sync: false
+      - key: AUTH_GITHUB_SECRET
+        sync: false
       - key: SEED_PASSWORD # password for demo@devlens.test, used only when you run the seed
         sync: false
       - key: DEMO_ORIGIN # the demo service's URL, e.g. https://devlens-demo.onrender.com

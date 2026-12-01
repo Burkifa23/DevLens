@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { defaultCollapsed, failurePath, toFlow, toWaterfall, traceRoot } from "../lib/trace-graph";
+import {
+  COLUMN_GAP, LANE_HEIGHT, NODE_HEIGHT, NODE_WIDTH, defaultCollapsed, failurePath, neighbour, toFlow, toWaterfall, traceRoot,
+} from "../lib/trace-graph";
 import { cyclicTrace, networkFailTrace, okTrace, registrationTrace, serverOnlyTrace, syntheticTrace } from "./fixtures/traces";
 
 // The plan's Task 9 tests, unchanged.
@@ -86,12 +88,55 @@ describe("trace graph (edge cases)", () => {
     expect(toFlow(okTrace, { collapsed: new Set(), focusFailure: true }).nodes).toHaveLength(okTrace.length);
   });
 
-  test("nodes are laid out top to bottom at 240x64", () => {
+  test("edges link each visible span to its parent, at the lane node size", () => {
     const { nodes, edges } = toFlow(registrationTrace, { collapsed: new Set(), focusFailure: false });
     expect(edges.map((e) => [e.source, e.target])).toEqual(
       registrationTrace.slice(1).map((s) => [s.parentSpanId, s.id]));
-    for (let i = 1; i < nodes.length; i++) expect(nodes[i].position.y).toBeGreaterThan(nodes[i - 1].position.y);
-    expect(nodes.every((n) => n.type === "span" && n.width === 240 && n.height === 64)).toBe(true);
+    expect(nodes.every((n) => n.type === "span" && n.width === NODE_WIDTH && n.height === NODE_HEIGHT)).toBe(true);
+  });
+
+  test("lanes follow span kind and columns follow tree order", () => {
+    const { nodes } = toFlow(registrationTrace, { collapsed: new Set(), focusFailure: false });
+    expect(nodes.map((n) => [n.data.lane, n.data.column])).toEqual([
+      ["browser", 0], ["browser", 1], ["server", 2], ["server", 3], ["database", 4],
+    ]);
+    expect(nodes[4].position).toEqual({ x: 4 * (NODE_WIDTH + COLUMN_GAP), y: 2 * LANE_HEIGHT + (LANE_HEIGHT - NODE_HEIGHT) / 2 });
+  });
+
+  test("server-only trace draws in Server/Database lanes only", () => {
+    const { nodes } = toFlow(serverOnlyTrace, { collapsed: new Set(), focusFailure: false });
+    expect(nodes.every((n) => n.data.lane !== "browser")).toBe(true);
+    expect(new Set(nodes.map((n) => `${n.position.x},${n.position.y}`)).size).toBe(nodes.length); // no overlap
+  });
+
+  test("collapsed descendants take no columns", () => {
+    const { nodes } = toFlow(registrationTrace, { collapsed: new Set([registrationTrace[2].id]), focusFailure: false });
+    expect(nodes.map((n) => n.data.column)).toEqual([0, 1, 2]);
+  });
+
+  test("orphans keep a column and no position is shared", () => {
+    const { nodes } = toFlow(serverOnlyTrace, { collapsed: new Set(), focusFailure: false });
+    expect(nodes.map((n) => n.data.column)).toEqual([0, 1, 2]);
+    expect(nodes[0].data.orphan).toBe(true);
+  });
+
+  test("timing fractions match the waterfall", () => {
+    const { nodes } = toFlow(registrationTrace, { collapsed: new Set(), focusFailure: false });
+    const rows = toWaterfall(registrationTrace);
+    for (const n of nodes) {
+      const row = rows.find((r) => r.span.id === n.id)!;
+      expect([n.data.offsetPct, n.data.widthPct]).toEqual([row.offsetPct, row.widthPct]);
+    }
+  });
+
+  test("neighbour moves by column and across lanes", () => {
+    const { nodes } = toFlow(registrationTrace, { collapsed: new Set(), focusFailure: false });
+    const ids = nodes.map((n) => n.id);
+    expect(neighbour(nodes, ids[1], "ArrowRight")).toBe(ids[2]);
+    expect(neighbour(nodes, ids[0], "ArrowLeft")).toBeNull();
+    expect(neighbour(nodes, ids[1], "ArrowDown")).toBe(ids[2]); // nearest server node
+    expect(neighbour(nodes, ids[4], "ArrowDown")).toBeNull();
+    expect(neighbour(nodes, ids[4], "ArrowUp")).toBe(ids[3]);
   });
 
   test("a zero-length trace still gives visible bars", () => {

@@ -1,4 +1,4 @@
-import type { Span } from "@devlens/shared";
+import type { Span } from "@devlenshq/shared";
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
 import { handleIngest } from "@/lib/ingest";
@@ -120,4 +120,11 @@ test("CORS: allowed origin is echoed with Vary, never a wildcard", async () => {
   expect(evil.headers.get("access-control-allow-origin")).toBeNull();
   const server = await handleIngest(post({ key: sk, spans: [span] }));
   expect(server.headers.get("access-control-allow-origin")).toBeNull();
+});
+
+test("a duration or line number too big for the database is a 400, not a 500", async () => {
+  const tooLong = await handleIngest(post({ key: sk, spans: [{ ...span, id: spanId(), durationMs: 2 ** 31 }] }));
+  expect(tooLong.status).toBe(400);
+  const badLine = await handleIngest(post({ key: sk, spans: [{ ...span, id: spanId(), source: { file: "a.ts", line: 2 ** 31 } }] }));
+  expect(badLine.status).toBe(400);
 });

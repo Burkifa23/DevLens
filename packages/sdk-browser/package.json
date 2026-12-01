@@ -1,18 +1,38 @@
 {
-  "name": "@devlens/sdk-browser",
+  "name": "@devlenshq/sdk-browser",
   "version": "0.1.0",
-  "private": true,
+  "description": "DevLens browser SDK: records user actions and their fetch calls as spans, adds traceparent, and sends them to your DevLens dashboard.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Burkifa23/DevLens.git",
+    "directory": "packages/sdk-browser"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint src"
   },
   "dependencies": {
-    "@devlens/shared": "workspace:*"
+    "@devlenshq/shared": "workspace:*"
   },
   "devDependencies": {
     "jsdom": "^26.1.0",

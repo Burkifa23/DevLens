@@ -1,23 +1,23 @@
 import { expect, test } from "vitest";
-import { claudeCodeCommand, mcpJsonConfig, MCP_ENTRY } from "@/lib/mcp-setup";
+import { claudeCodeCommand, mcpJsonConfig, MCP_PACKAGE } from "@/lib/mcp-setup";
 
 const ORIGIN = "https://devlens.example.com";
 const TOKEN = `rt_${"a".repeat(32)}`;
 
-test("Claude Code command registers the server with both env variables", () => {
+test("Claude Code command runs the published server with npx and both env variables", () => {
   expect(claudeCodeCommand(ORIGIN, TOKEN)).toBe(
-    `claude mcp add devlens --env DEVLENS_URL=${ORIGIN} --env DEVLENS_READ_TOKEN=${TOKEN} -- node ${MCP_ENTRY}`,
+    `claude mcp add devlens --env DEVLENS_URL=${ORIGIN} --env DEVLENS_READ_TOKEN=${TOKEN} -- npx -y @devlenshq/mcp`,
   );
 });
 
 test("JSON config is valid and describes the same server for other MCP clients", () => {
   expect(JSON.parse(mcpJsonConfig(ORIGIN, TOKEN))).toEqual({
     mcpServers: {
-      devlens: { command: "node", args: [MCP_ENTRY], env: { DEVLENS_URL: ORIGIN, DEVLENS_READ_TOKEN: TOKEN } },
+      devlens: { command: "npx", args: ["-y", "@devlenshq/mcp"], env: { DEVLENS_URL: ORIGIN, DEVLENS_READ_TOKEN: TOKEN } },
     },
   });
 });
 
-test("the entry path is a visible placeholder for the user's clone", () => {
-  expect(MCP_ENTRY).toBe("<path to your DevLens clone>/packages/mcp/src/index.ts");
+test("the server is the published npm package, so no clone is needed", () => {
+  expect(MCP_PACKAGE).toBe("@devlenshq/mcp");
 });

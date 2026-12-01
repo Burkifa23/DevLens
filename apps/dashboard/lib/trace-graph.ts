@@ -9,13 +9,30 @@
  * So every traversal here guards against a missing parent (the span becomes a root, flagged
  * as an orphan) and against cycles (the loop is cut, so nothing can hang the page).
  */
-import dagre from "@dagrejs/dagre";
 import type { Edge, Node } from "@xyflow/react";
-import type { StoredSpan } from "@devlens/shared";
+import type { SpanKind, StoredSpan } from "@devlenshq/shared";
 
-/** Width and height of one span node in the graph, in pixels; dagre lays nodes out at this size. */
+/** Width and height of one span node in the graph, in pixels. */
 export const NODE_WIDTH = 240;
-export const NODE_HEIGHT = 64;
+export const NODE_HEIGHT = 88;
+/** Horizontal space between two columns of the lane layout, in pixels. */
+export const COLUMN_GAP = 56;
+/** Height of one lane (Browser, Server or Database), in pixels; nodes sit centred in it. */
+export const LANE_HEIGHT = 136;
+
+/**
+ * The three horizontal lanes of the graph, top to bottom. A lane groups spans by where they
+ * ran, so a trace reads like the request's journey: browser → server → database.
+ */
+export type Lane = "browser" | "server" | "database";
+export const LANES: readonly Lane[] = ["browser", "server", "database"];
+
+/** The lane a span kind is drawn in: `http` and `function` spans both ran on the server. */
+export function laneOf(kind: SpanKind): Lane {
+  if (kind === "browser") return "browser";
+  if (kind === "database") return "database";
+  return "server";
+}
 
 /** Traces with more spans than this start with their successful subtrees collapsed. */
 const COLLAPSE_THRESHOLD = 50;
@@ -29,12 +46,19 @@ const MIN_BAR_PCT = 0.5;
  *   with a dashed border instead of being dropped.
  * - `onFailurePath`: the span is on the root→error chain, so it is highlighted red.
  * - `hiddenChildren`: number of descendants hidden by collapsing, shown as a "+N" badge.
+ * - `lane` / `column`: where the node sits in the lane layout (see `toFlow`).
+ * - `offsetPct` / `widthPct`: the span's start and length as percentages of the whole trace,
+ *   for the node's timing bar (the same numbers as its Timeline row).
  */
 export type SpanNodeData = {
   span: StoredSpan;
   orphan: boolean;
   onFailurePath: boolean;
   hiddenChildren: number;
+  lane: Lane;
+  column: number;
+  offsetPct: number;
+  widthPct: number;
 };
 
 /**
@@ -204,8 +228,28 @@ export function defaultCollapsed(spans: StoredSpan[]): Set<string> {
 }
 
 /**
- * Converts spans into React Flow nodes and edges, laid out top to bottom with dagre
- * (each node is 240×64).
+ * Where each span's bar sits on the trace's time axis, as percentages: offset from the earliest
+ * span, and width (at least 0.5, so 0 ms spans stay visible). Shared by the graph's timing bars
+ * and the Timeline rows so the two views always agree.
+ */
+function timing(spans: StoredSpan[]): (span: StoredSpan) => { offsetPct: number; widthPct: number } {
+  const traceStart = Math.min(...spans.map(startOf));
+  const traceEnd = Math.max(...spans.map((s) => startOf(s) + s.durationMs));
+  const total = traceEnd - traceStart || 1; // a 0 ms trace would otherwise divide by zero
+  return (span) => ({
+    offsetPct: ((startOf(span) - traceStart) / total) * 100,
+    widthPct: Math.max(MIN_BAR_PCT, (span.durationMs / total) * 100),
+  });
+}
+
+/**
+ * Converts spans into React Flow nodes and edges in the lane layout:
+ *
+ * - Row: the span's lane (`laneOf`), Browser on top, then Server, then Database.
+ * - Column: the span's position in tree order (parent before children, children by start
+ *   time), counting only the spans that are visible. Every span gets its own column, so two
+ *   nodes can never overlap, and the graph reads left to right as click → request → handler
+ *   → query. Hiding spans (collapse, focus) closes the gaps instead of leaving holes.
  *
  * - A span whose parent can't be used (missing from the set, or part of a parent loop)
  *   becomes a root with `orphan: true`.
@@ -241,20 +285,17 @@ export function toFlow(
     }
   }
 
-  const graph = new dagre.graphlib.Graph();
-  graph.setGraph({ rankdir: "TB", nodesep: 24, ranksep: 48 });
-  graph.setDefaultEdgeLabel(() => ({}));
-  for (const span of visible) graph.setNode(span.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
-  for (const edge of edges) graph.setEdge(edge.source, edge.target);
-  dagre.layout(graph);
-
-  const nodes = visible.map((span): Node<SpanNodeData> => {
-    const { x, y } = graph.node(span.id); // dagre gives the centre; React Flow wants the top-left
+  const barOf = timing(spans);
+  const nodes = visible.map((span, column): Node<SpanNodeData> => {
     const collapsed = opts.collapsed.has(span.id);
+    const lane = laneOf(span.kind);
     return {
       id: span.id,
       type: "span",
-      position: { x: x - NODE_WIDTH / 2, y: y - NODE_HEIGHT / 2 },
+      position: {
+        x: column * (NODE_WIDTH + COLUMN_GAP),
+        y: LANES.indexOf(lane) * LANE_HEIGHT + (LANE_HEIGHT - NODE_HEIGHT) / 2,
+      },
       width: NODE_WIDTH,
       height: NODE_HEIGHT,
       data: {
@@ -262,10 +303,46 @@ export function toFlow(
         orphan: span.parentSpanId !== undefined && tree.depths.get(span.id) === 0,
         onFailurePath: onPath.has(span.id),
         hiddenChildren: collapsed ? subtreeSize.get(span.id)! - 1 : 0,
+        lane,
+        column,
+        ...barOf(span),
       },
     };
   });
   return { nodes, edges };
+}
+
+/**
+ * Which node the arrow keys move focus to from `fromId`, or `null` when there is none that way.
+ *
+ * - Left / Right: the node in the previous / next column (each column holds exactly one node).
+ * - Up / Down: a node in the lane above / below, the one in the nearest column (ties go to
+ *   the earlier column). Empty lanes are skipped, so Down from Browser can reach Database.
+ *
+ * A pure function of the laid-out nodes, so keyboard behaviour is unit-tested without a browser.
+ */
+export function neighbour(
+  nodes: Node<SpanNodeData>[],
+  fromId: string,
+  key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown",
+): string | null {
+  const from = nodes.find((n) => n.id === fromId);
+  if (!from) return null;
+  const { column, lane } = from.data;
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    const target = column + (key === "ArrowRight" ? 1 : -1);
+    return nodes.find((n) => n.data.column === target)?.id ?? null;
+  }
+  const step = key === "ArrowDown" ? 1 : -1;
+  for (let l = LANES.indexOf(lane) + step; l >= 0 && l < LANES.length; l += step) {
+    const inLane = nodes.filter((n) => n.data.lane === LANES[l]);
+    if (inLane.length === 0) continue;
+    const distance = (n: Node<SpanNodeData>) => Math.abs(n.data.column - column);
+    return inLane.reduce((best, n) =>
+      distance(n) < distance(best) || (distance(n) === distance(best) && n.data.column < best.data.column) ? n : best,
+    ).id;
+  }
+  return null;
 }
 
 /**
@@ -280,18 +357,9 @@ export function toFlow(
 export function toWaterfall(spans: StoredSpan[]): WaterfallRow[] {
   if (spans.length === 0) return [];
   const tree = buildTree(spans);
-  const traceStart = Math.min(...spans.map(startOf));
-  const traceEnd = Math.max(...spans.map((s) => startOf(s) + s.durationMs));
-  const total = traceEnd - traceStart || 1; // a 0 ms trace would otherwise divide by zero
+  const barOf = timing(spans);
 
   const rows: WaterfallRow[] = [];
-  walk(tree, (span) =>
-    rows.push({
-      span,
-      depth: tree.depths.get(span.id)!,
-      offsetPct: ((startOf(span) - traceStart) / total) * 100,
-      widthPct: Math.max(MIN_BAR_PCT, (span.durationMs / total) * 100),
-    }),
-  );
+  walk(tree, (span) => rows.push({ span, depth: tree.depths.get(span.id)!, ...barOf(span) }));
   return rows;
 }

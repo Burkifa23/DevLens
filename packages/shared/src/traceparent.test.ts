@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { formatTraceparent, newSpanId, newTraceId, parseTraceparent } from "./traceparent";
+import { formatTraceparent, newSpanId, newTraceId, parseTraceparent } from "./traceparent.ts";
 
 test("round-trips", () => {
   const t = newTraceId(), s = newSpanId();

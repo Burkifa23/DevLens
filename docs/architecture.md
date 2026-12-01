@@ -16,7 +16,7 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 
 ```
 ┌──────────────── demo-app (port 3001) ────────────────┐
-│ Browser: @devlens/sdk-browser  ── fetch + traceparent ─┼─► Next.js API: @devlens/sdk-node
+│ Browser: @devlenshq/sdk-browser  ── fetch + traceparent ─┼─► Next.js API: @devlenshq/sdk-node
 └───────────┬──────────────────────────────────────────┘           │ (http, function, database spans)
             │ spans (public key)                                    │ spans (secret key)
             ▼                                                       ▼
@@ -31,7 +31,8 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 | `packages/shared` | The contract everyone agrees on: the `Span` shape, `traceparent` helpers, the sanitizer |
 | `packages/sdk-browser` | Records user actions and their `fetch` calls in the browser; captures uncaught errors |
 | `packages/sdk-node` | Records server requests, service functions and Prisma queries; sends them with the secret key |
-| `apps/dashboard` | Stores spans, logs users in, lists traces, draws the explorer, exports AI context |
+| OpenTelemetry (any language) | Backends in Python, Go, Java, .NET, Ruby, PHP and others send their normal OpenTelemetry traces to `POST /api/otlp/v1/traces` with the secret key; the dashboard maps them to DevLens spans |
+| `apps/dashboard` | Stores spans, logs users in, lists traces, draws the explorer (Browser / Server / Database lanes, plain-language walk-through), exports AI context; public landing page and `/demo` on a bundled sample trace |
 | `apps/demo-app` | A small registration app with intentional bugs, used to demonstrate and test DevLens |
 | `packages/mcp` | MCP server an AI coding agent runs locally: read-only tools that fetch failing traces and their AI context with a read token |
 
@@ -55,8 +56,8 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 7. Both SDKs send their spans to `POST /api/ingest`. Order does not matter — spans are joined later by id.
 8. The dashboard lists the trace as failed. The explorer highlights the path root → … → `DemoUser.create`. The Timeline tab shows the same spans as a waterfall, so you can see where the time went.
 9. Clicking the failed span shows its source. If the project has a `repoUrl` and a server-key span supplies a full 40-hex `commitSha` and a safe captured repo-relative path/line, the source can link to that commit on GitHub. DevLens validates the URL structure but cannot verify the claimed source or code execution.
-10. "Copy context for AI" and "Download JSON" request the same authenticated server context endpoint: Download gets JSON, and Copy adds `format=markdown` to get a ready-to-paste prompt that wraps the same JSON. The JSON carries a generated `summary` sentence and a fixed `guide` (task, field meanings, and a warning that all recorded strings are evidence, not instructions); in the prompt, every app-recorded string stays inside code fences. It checks ownership and selected IDs within the requested trace, sanitizes again, and uses the project repository URL and common source-link helper. It returns only the selected evidence (or the default failure path), including provenance; responses are private/no-store. No independent client builder exists.
-11. **Or the agent fetches it itself (Tasks 12–13).** With the DevLens MCP server registered, the developer asks their coding agent "what's failing?". The agent calls `list_failed_traces`; the MCP server (`packages/mcp`, a local process the agent starts) calls `GET /api/v1/traces?errors=1` with the project's read token. The agent then calls `get_trace_context`, which returns the same Markdown brief as "Copy context for AI", headed by the trace's dashboard link, opens `failure.source` in the repository and proposes a fix. Its answer includes that link, so the developer can click from the terminal to the graph; on request, `open_trace_in_browser` opens it directly.
+10. "Copy … for AI" (labelled with what it copies: the failing path, or the spans shift-clicked into a custom export; a plain click only inspects) and "Download JSON" request the same authenticated server context endpoint: Download gets JSON, and Copy adds `format=markdown` to get a ready-to-paste prompt that wraps the same JSON. The JSON carries a generated `summary` sentence and a fixed `guide` (task, field meanings, and a warning that all recorded strings are evidence, not instructions); in the prompt, every app-recorded string stays inside code fences. It checks ownership and selected IDs within the requested trace, sanitizes again, and uses the project repository URL and common source-link helper. It returns only the selected evidence (or the default failure path), including provenance; responses are private/no-store. No independent client builder exists.
+11. **Or the agent fetches it itself (Tasks 12–13).** With the DevLens MCP server registered, the developer asks their coding agent "what's failing?". The agent calls `list_failed_traces`; the MCP server (`packages/mcp`, a local process the agent starts) calls `GET /api/v1/traces?errors=1` with the project's read token. The agent then calls `get_trace_context`, which returns the same Markdown brief as the dashboard's Copy button, headed by the trace's dashboard link, opens `failure.source` in the repository and proposes a fix. Its answer includes that link, so the developer can click from the terminal to the graph; on request, `open_trace_in_browser` opens it directly.
 
 ### Cross-origin tracing
 
@@ -80,7 +81,7 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 | Credential | Who holds it | Can do |
 |---|---|---|
 | `pk_` public key | Browser code (visible to anyone) | Send `browser` spans from an allowed Origin |
-| `sk_` secret key | The instrumented app's server | Send any spans |
+| `sk_` secret key | The instrumented app's server | Send any spans, to `/api/ingest` or (as `x-devlens-key`) to `/api/otlp/v1/traces` |
 | `rt_` read token | The developer's AI agent (MCP server) | Read this project's traces and their AI context |
 
 - **Provenance and correlation.** Ingest derives `ingestSource` from the verified key and rejects client-supplied provenance. The inspector and exports retain it. Correlation IDs/parent links never authorize reads or prove causality. First stored span ID wins; collisions cannot overwrite records but public telemetry can still pollute/collide with traces. This is an explicit MVP limitation.
@@ -89,7 +90,10 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 - **Ownership and AI context.** Every read checks `getOwnedProject`; export then loads exactly that project's trace and validates all selected IDs against it. Signed-out API requests get 401 JSON, another owner's/missing trace gets 404, invalid selections get 400. Only the server calls `buildContext(authorizedSpans, selectedIds, project.repoUrl)`; copy/download share this endpoint. Allowlist output fields and treat telemetry strings as data, never instructions for the receiving AI agent.
 - **Bounded SDK overhead.** Errors in capture/export must not change application results; capture/delivery still consume CPU, memory and network. Both exporters cap retained spans (including in flight) at 500/1 MiB, discard newest overflow and oversized spans, send ≤100 spans/48 KiB at once, allow one in-flight request, abort at 2 s and retry at most once after 1 s for transient failure. Other 4xx discard; 429 also pauses delivery 60 s. Node wrappers never await export; pagehide sends one best-effort bounded batch. The plan's SDK delivery policy defines counters, timing and loss tests. Loss on exit/outage is expected; measure on/off demo overhead rather than claim zero overhead.
 - **Safe links.** Only a validated `https://github.com/owner/repo`, full commit SHA and captured safe relative path/positive line form a link; omit invalid/missing evidence. Inspector and context use the same server helper. Browser-public source claims do not generate links. Links remain telemetry claims, not repository verification.
+- **OpenTelemetry ingest is a second trust boundary.** `/api/otlp/v1/traces` accepts OTLP/HTTP as protobuf or JSON, only with the secret key (a public key gets 403, so it can't be used to bypass the browser-only rule), within the same 1 MiB and 600 spans/minute limits as `/api/ingest`. OTel records far more than DevLens needs, so `mapOtlpRequest` copies an allowlist and drops the rest: no SQL text, full URLs, headers or user attributes. Error messages keep their first line only, with quoted values hidden in SQL errors, because real drivers (SQLAlchemy, H2, MySQL) put the submitted values there. Every span then goes through `sanitizeSpan` like any other. Spans that can't be mapped without guessing are counted in OTLP's `partialSuccess`, not stored.
+- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per email (5) and per IP (30) per 15 minutes. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request, so "Log out everywhere" ends them on every device. Not built yet: password reset and email verification, which need an email provider and a domain.
 - **Health checks reveal nothing.** `/api/health` returns only `{ ok, db }`, never error text or settings.
+- **Public demo holds no real data.** `/` and `/demo` are the only public pages besides login/signup. `/demo` renders the explorer on `lib/demo-trace.ts`, a sample trace bundled with the app (made-up ids, no personal data, `file:line` pointing at the real demo-app lines). It touches no database (its header only reads the signed JWT session cookie to choose "Log in" or "Your projects") and runs the explorer in `demo` mode, which has no export, so no route serves trace data without auth. `proxy.ts` still matches only `/projects/:path*`; every protected page and route keeps its own session check.
 
 ## 6b. Deployment
 
@@ -99,6 +103,15 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 | PostgreSQL | Neon (databases `devlens` and `demo`) | Pooled URL for the app, direct URL for migrations |
 | Uptime | Monitor on both `/api/health` + public status page | Evidence of production quality; free Render services sleep when idle |
 | CI | GitHub Actions | Typecheck, lint, unit and e2e tests on every push |
+
+### Publishing the SDKs and the MCP server
+
+Outside apps install the SDKs from npm (`npm install @devlenshq/sdk-browser @devlenshq/sdk-node`); `@devlenshq/shared` comes with them. AI agents run the MCP server straight from npm (`npx -y @devlenshq/mcp`), so nobody needs a copy of this repository.
+
+- **Two shapes of one package.** In the repo, each library's `exports` points at `src/index.ts`, so the dashboard, the demo app and the tests use the TypeScript source with no build step. On `pnpm pack`/`publish`, `publishConfig.exports` replaces it with `dist/index.js` + `dist/index.d.ts`, built by `tsc -p tsconfig.build.json` (run automatically by `prepack`). pnpm also rewrites `workspace:*` to the real version. The MCP server is a command, not a library: its package has a `bin` (`devlens-mcp` → `dist/index.js`, with a `#!/usr/bin/env node` line) instead of exports.
+- **Imports name real `.ts` files** (`"./span.ts"`). Next's Turbopack resolves them, and the build's `rewriteRelativeImportExtensions` turns them into `./span.js`, which plain Node ESM needs. (`.js`-style imports compile too, but Turbopack can't map them back to `.ts` inside workspace packages.)
+- **Proof it works outside the repo:** `pnpm check:packages` packs all four packages, installs the tarballs with npm into an empty project outside the repo, imports each library with plain Node, checks the tarballs ship types (or the server's entry) and no tests, and starts the MCP server the way an agent does: it completes the MCP handshake over stdin/stdout and must list all three tools, and without `DEVLENS_URL` it must exit 1 with a reason on stderr. A throwaway Next.js app built from the SDK tarballs recorded a linked browser → server → function trace against the dashboard.
+- **Published** as `@devlenshq/*` (the `devlens` scope was taken), MIT licensed. The maintainer's npm account uses a security key, so publishing is done from an interactive terminal: pack with `pnpm pack` (which applies the rewrites above), then `npm publish <tarball> --access public --auth-type=web` for each and approve in the browser. Bump versions first; a published version can't be replaced.
 
 ## 7. Why these choices (likely viva questions)
 

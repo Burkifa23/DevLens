@@ -3,39 +3,52 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { AlertCircle, Braces, Database, Globe, Server } from "lucide-react";
 import { createContext, useContext } from "react";
-import type { SpanKind } from "@devlens/shared";
+import type { SpanKind } from "@devlenshq/shared";
+import { statusChip } from "@/lib/span-labels";
 import type { SpanNodeData } from "@/lib/trace-graph";
 import { cn } from "cn";
 
 /** The React Flow node type this component renders (registered as `nodeTypes={{ span: SpanNode }}`). */
 export type SpanFlowNode = Node<SpanNodeData, "span">;
 
+/** The keys that move focus between nodes (see `neighbour` in lib/trace-graph.ts). */
+export type ArrowKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
+const ARROW_KEYS = new Set<string>(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
 /**
  * What every span node needs from the explorer, passed through React context instead of node
- * data so the node data keeps the exact `SpanNodeData` shape Task 9 produces.
- * - `failureSpanId`: the end of the failure path. Only that node gets `data-testid="span-node-error"`,
- *   so the end-to-end test (Task 11) finds exactly one failure node.
- * - `select(id, additive)`: click selects one span; shift-click adds or removes it.
+ * data so the node data keeps the exact `SpanNodeData` shape `toFlow` produces.
+ * - `failureSpanId`: the end of the failure path (the root cause). Only that node gets
+ *   `data-testid="span-node-error"`, so the end-to-end tests find exactly one failure node.
+ * - `select(id, additive)`: click inspects the span; shift-click also adds it to, or removes it
+ *   from, the custom export.
  * - `toggleCollapse(id)`: double-click collapses or expands the span's children.
- * - `drawDelays`: during the first draw only (Task 14), when each node starts appearing, in ms;
+ * - `move(fromId, key)`: an arrow key was pressed on a node; the explorer moves focus.
+ * - `drawDelays`: during the first draw only, when each node starts appearing, in ms;
  *   null afterwards, so collapsing or expanding later never replays the animation.
+ * - `walk`: in Walk-through mode, the step number of each span on the failing path and the
+ *   current step's span; null in Explore mode.
+ * - `picked`: the spans shift-clicked into the custom export (empty: the default export).
  */
 export const SpanNodeActions = createContext<{
   failureSpanId: string | undefined;
   select: (id: string, additive: boolean) => void;
   toggleCollapse: (id: string) => void;
+  move: (fromId: string, key: ArrowKey) => void;
   drawDelays: Map<string, number> | null;
-}>({ failureSpanId: undefined, select: () => {}, toggleCollapse: () => {}, drawDelays: null });
+  walk: { currentId: string | null; stepOf: Map<string, number> } | null;
+  picked: Set<string>;
+}>({ failureSpanId: undefined, select: () => {}, toggleCollapse: () => {}, move: () => {}, drawDelays: null, walk: null, picked: new Set() });
 
 /**
  * One icon and accent color per span kind. Full class names are written out so Tailwind can
  * find them. The icon carries the meaning too, so color is never the only signal.
  */
-export const KIND_STYLE: Record<SpanKind, { icon: typeof Globe; label: string; text: string; border: string; bar: string }> = {
-  browser: { icon: Globe, label: "Browser", text: "text-kind-browser", border: "border-l-kind-browser", bar: "bg-kind-browser" },
-  http: { icon: Server, label: "HTTP", text: "text-kind-http", border: "border-l-kind-http", bar: "bg-kind-http" },
-  function: { icon: Braces, label: "Function", text: "text-kind-function", border: "border-l-kind-function", bar: "bg-kind-function" },
-  database: { icon: Database, label: "Database", text: "text-kind-database", border: "border-l-kind-database", bar: "bg-kind-database" },
+export const KIND_STYLE: Record<SpanKind, { icon: typeof Globe; label: string; text: string; tile: string; bar: string }> = {
+  browser: { icon: Globe, label: "Browser", text: "text-kind-browser", tile: "bg-kind-browser/12 text-kind-browser", bar: "bg-kind-browser" },
+  http: { icon: Server, label: "HTTP", text: "text-kind-http", tile: "bg-kind-http/12 text-kind-http", bar: "bg-kind-http" },
+  function: { icon: Braces, label: "Function", text: "text-kind-function", tile: "bg-kind-function/12 text-kind-function", bar: "bg-kind-function" },
+  database: { icon: Database, label: "Database", text: "text-kind-database", tile: "bg-kind-database/12 text-kind-database", bar: "bg-kind-database" },
 };
 
 /** Formats a duration for display: whole milliseconds under a second, else seconds. */
@@ -44,23 +57,43 @@ export function formatDuration(ms: number): string {
 }
 
 /**
- * A span in the trace graph: kind icon, name and duration.
+ * Moves keyboard focus to the node button of span `id`, if it is on the page. `preventScroll`,
+ * because the browser's scroll-into-view would scroll React Flow's clipped container and shift
+ * the drawing; the explorer pans the graph itself instead.
+ */
+export function focusSpanNode(id: string): void {
+  document.querySelector<HTMLElement>(`[data-span-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+}
+
+/**
+ * A span in the trace graph, as a card:
+ * - top row: kind icon, name, and a status chip (`statusChip`: HTTP status, Prisma code or "error");
+ * - a `file:line` chip, only when the span recorded a source location;
+ * - a timing bar showing when the span ran within the whole trace.
  *
- * - Red border and an error icon (with "failed" for screen readers) when the span failed.
- * - Dashed border when it is an orphan, meaning its parent never arrived (or the parent link
- *   was unusable), so it is drawn as a root.
- * - A "+N" badge when N descendants are hidden by collapsing.
- * - A thicker ring when selected.
+ * Other signals: the root cause is the one filled node (an inverted slab, with a red "Root
+ * cause" tag and code chip), so it stands out without more colour; spans on the failing path get
+ * a darker frame; dashed border when it is an orphan (its parent never arrived); a "+N" badge
+ * when N descendants are collapsed; a ring on the span shown in the side panel; an "Export"
+ * mark on spans shift-clicked into a custom export. The root cause pulses three times once the
+ * graph has drawn (a still ring under reduced motion).
+ * In Walk-through mode, spans on the failing path show their step number, the current step is
+ * ringed, and everything else is dimmed.
  *
- * The whole node is a real `<button>`, so it can be reached with Tab and activated with
- * Enter or Space (Shift+Enter adds to the selection), not just clicked with a mouse.
+ * The whole node is a real `<button>`: Tab reaches it, Enter or Space inspects it (Shift also
+ * picks it for export), and the arrow keys move to the neighbouring node.
  */
 export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
-  const { span, orphan, onFailurePath, hiddenChildren } = data;
-  const { failureSpanId, select, toggleCollapse, drawDelays } = useContext(SpanNodeActions);
+  const { span, orphan, onFailurePath, hiddenChildren, offsetPct, widthPct } = data;
+  const { failureSpanId, select, toggleCollapse, move, drawDelays, walk, picked } = useContext(SpanNodeActions);
+  const inExport = picked.has(span.id);
   const kind = KIND_STYLE[span.kind];
   const Icon = kind.icon;
   const failed = span.status === "error";
+  const chip = statusChip(span);
+  const rootCause = span.id === failureSpanId;
+  const step = walk?.stepOf.get(span.id);
+  const current = walk !== null && walk.currentId === span.id;
   // First draw: fade in at this depth's delay; a failed node's red border arrives after it appears.
   const delay = drawDelays?.get(span.id);
   const drawStyle =
@@ -69,48 +102,117 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
       : {
           animation:
             `devlens-node-in 200ms ease-out ${delay}ms backwards` +
-            (failed ? `, devlens-fail-border 400ms ease-out ${delay + 200}ms backwards` : ""),
+            (rootCause ? `, devlens-fail-fill 400ms ease-out ${delay + 200}ms backwards` : ""),
         };
+  const summary = `${kind.label} · ${formatDuration(span.durationMs)}${chip ? ` · ${chip}` : ""}`;
 
   return (
     <>
-      {/* Handles are where edges attach: parents connect from the bottom, children from the top. */}
-      <Handle type="target" position={Position.Top} isConnectable={false} className="opacity-0!" />
+      {/* Handles are where edges attach: the graph reads left to right, so parents connect from
+          the right side and children from the left. */}
+      <Handle type="target" position={Position.Left} isConnectable={false} className="opacity-0!" />
       <button
         type="button"
-        data-testid={span.id === failureSpanId ? "span-node-error" : "span-node"}
-        aria-pressed={selected}
-        aria-label={`${kind.label} span ${span.name}, ${formatDuration(span.durationMs)}${failed ? ", failed" : ""}${orphan ? ", parent missing" : ""}${hiddenChildren > 0 ? `, ${hiddenChildren} hidden` : ""}`}
-        title={span.name}
+        data-testid={rootCause ? "span-node-error" : "span-node"}
+        data-span-id={span.id}
+        aria-current={selected ? "true" : undefined}
+        title={`${span.name}\n${summary}`}
         onClick={(e) => select(span.id, e.shiftKey)}
         onDoubleClick={() => toggleCollapse(span.id)}
+        onKeyDown={(e) => {
+          if (!ARROW_KEYS.has(e.key)) return;
+          e.preventDefault(); // keep the canvas from scrolling
+          move(span.id, e.key as ArrowKey);
+        }}
         style={drawStyle}
         className={cn(
-          "nodrag relative flex h-16 w-60 items-center gap-2 rounded-lg border border-l-4 bg-card px-3 text-left text-card-foreground shadow-sm outline-none",
+          "nodrag relative grid h-[88px] w-60 content-center gap-1.5 rounded-xl border bg-card px-3 text-left text-card-foreground shadow-sm outline-none transition-opacity",
           "focus-visible:ring-3 focus-visible:ring-ring/50",
-          kind.border,
-          failed ? "border-status-error" : "border-border",
+          // The root cause is the only filled node: an inverted slab (black in light mode, white in
+          // dark). Spans the error merely passed through keep an outline (their red chip still
+          // says they failed), so the eye lands on one place.
+          rootCause
+            ? "border-foreground bg-foreground text-background shadow-[0_8px_20px_-8px_rgb(0_0_0/0.45)]"
+            : onFailurePath
+              ? "border-foreground/35"
+              : "border-border",
           orphan && "border-dashed",
-          onFailurePath && !failed && "border-foreground/40",
-          selected && "ring-2 ring-primary",
+          selected && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-background",
+          rootCause && drawDelays === null && "devlens-root-cause",
+          walk !== null && step === undefined && "opacity-25",
+          current && "ring-2 ring-foreground",
         )}
       >
-        <Icon aria-hidden className={cn("size-4 shrink-0", kind.text)} />
-        <span className="grid min-w-0 flex-1">
-          <span className="truncate text-sm font-medium">{span.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {kind.label} · {formatDuration(span.durationMs)}
-            {orphan && " · parent missing"}
+        <span className="flex min-w-0 items-center gap-2">
+          {/* The kind shows as a tinted icon tile (Browser blue, Server violet/teal, Database amber). */}
+          <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-md", rootCause ? "bg-background/15" : kind.tile)}>
+            <Icon className="size-3.5" />
           </span>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{span.name}</span>
+          {chip && (
+            <span
+              className={cn(
+                "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs leading-none",
+                // On the slab the code chip is solid red: the one place red sits on the root cause.
+                rootCause ? "bg-status-error text-white" : failed ? "bg-status-error/15 text-status-error" : "bg-muted text-muted-foreground",
+              )}
+            >
+              {chip}
+            </span>
+          )}
         </span>
-        {failed && <AlertCircle aria-hidden className="size-4 shrink-0 text-status-error" />}
+        <span className={cn("flex min-w-0 items-center gap-1.5 text-xs", rootCause ? "text-background/75" : "text-muted-foreground")}>
+          <span className="shrink-0">{formatDuration(span.durationMs)}</span>
+          {span.source && (
+            <span className={cn("min-w-0 truncate rounded-md px-1.5 py-0.5 font-mono text-xs leading-none", rootCause ? "bg-background/15" : "bg-muted")}>
+              {span.source.file.split("/").pop()}:{span.source.line}
+            </span>
+          )}
+          {orphan && <span className="shrink-0">· parent missing</span>}
+        </span>
+        <span aria-hidden className={cn("relative block h-1 overflow-hidden rounded-full", rootCause ? "bg-background/20" : "bg-muted")}>
+          <span
+            className={cn("absolute inset-y-0 rounded-full", rootCause ? "bg-background" : kind.bar)}
+            style={{ left: `${offsetPct}%`, width: `${widthPct}%` }}
+          />
+        </span>
+        {step !== undefined && (
+          <span
+            aria-hidden
+            className={cn(
+              "absolute -right-2.5 -top-2.5 grid size-6 place-items-center rounded-full border text-[11px] font-bold",
+              current ? "border-foreground bg-foreground text-background" : "bg-background text-muted-foreground",
+            )}
+          >
+            {step}
+          </span>
+        )}
+        {/* The button's accessible name is its visible text (so speech input can say "click
+            DemoUser.create", WCAG 2.5.3) plus this, for what is shown only by colour or icon. */}
+        <span className="sr-only">
+          {` (${kind.label} span${failed ? ", failed" : ""}${rootCause ? ", root cause" : ""}${hiddenChildren > 0 ? `, ${hiddenChildren} hidden` : ""}${step ? `, step ${step}` : ""}${inExport ? ", picked for export" : ""})`}
+        </span>
+        {rootCause && (
+          <span
+            aria-hidden
+            className="absolute -top-2.5 left-3 rounded-full bg-status-error px-2 py-0.5 text-[11px] font-semibold leading-none text-white dark:text-background"
+          >
+            Root cause
+          </span>
+        )}
+        {failed && !chip && <AlertCircle aria-hidden className={cn("absolute right-2 top-2 size-4", rootCause ? "text-background" : "text-status-error")} />}
+        {inExport && (
+          <span aria-hidden className="absolute -bottom-2.5 left-3 rounded-full border border-foreground bg-background px-1.5 text-xs font-medium text-foreground">
+            Export
+          </span>
+        )}
         {hiddenChildren > 0 && (
           <span aria-hidden className="absolute -bottom-2.5 right-2 rounded-full border bg-background px-1.5 text-xs font-medium">
             +{hiddenChildren}
           </span>
         )}
       </button>
-      <Handle type="source" position={Position.Bottom} isConnectable={false} className="opacity-0!" />
+      <Handle type="source" position={Position.Right} isConnectable={false} className="opacity-0!" />
     </>
   );
 }

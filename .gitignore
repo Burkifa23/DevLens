@@ -14,3 +14,9 @@ generated/
 # Local, per-session agent plans (not shared with the team)
 /plans/
 e2e/.state.json
+
+# Python e2e fixture (OpenTelemetry ingest): local venv and generated browser bundle
+e2e/fixtures/python-otel/.venv/
+e2e/fixtures/python-otel/static/sdk.js
+e2e/fixtures/python-otel/static/config.js
+__pycache__/

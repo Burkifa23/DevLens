@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { GET as listGET } from "@/app/api/v1/traces/route";
 import { GET as contextGET } from "@/app/api/v1/traces/[traceId]/context/route";
 import { buildContext, contextMarkdown } from "@/lib/context";

@@ -1,13 +1,21 @@
-# @devlens/sdk-node
+# @devlenshq/sdk-node
 
 The server half of DevLens instrumentation. It records each wrapped request (`http` span), each service function you wrap (`function` span) and each Prisma query (`database` span), links them to the browser's trace through the W3C `traceparent` header, and sends them to the dashboard's ingest endpoint with the project's **secret** key.
+
+## Install
+
+```sh
+npm install @devlenshq/sdk-node
+```
+
+`@devlenshq/shared` (the span contract) is installed with it. Inside this repository the package is used straight from `src/` as a workspace dependency; the npm copy is built JavaScript with type declarations (see "Publishing the SDKs and the MCP server" in docs/architecture.md).
 
 ## Usage
 
 ```ts
 // lib/devlens.ts: import this once from server code
 import path from "node:path";
-import { configure } from "@devlens/sdk-node";
+import { configure } from "@devlenshq/sdk-node";
 
 configure({
   endpoint: process.env.DEVLENS_ENDPOINT!,       // e.g. http://localhost:3000/api/ingest
@@ -19,11 +27,11 @@ configure({
 
 ```ts
 // lib/db.ts
-import { instrumentPrisma } from "@devlens/sdk-node";
+import { instrumentPrisma } from "@devlenshq/sdk-node";
 export const prisma = instrumentPrisma(new PrismaClient({ adapter }));
 
 // app/api/register/route.ts
-import { span, withDevLens } from "@devlens/sdk-node";
+import { span, withDevLens } from "@devlenshq/sdk-node";
 export const runtime = "nodejs"; // AsyncLocalStorage needs the Node runtime, not Edge
 
 export const POST = withDevLens("POST /api/register", async (req) => {
@@ -74,7 +82,7 @@ Use **static** names (`"POST /api/register"`, not `` `register ${email}` ``): na
 | `src/*.test.ts` | Vitest tests (fake `fetch`, fake timers, a stub Prisma client) |
 | `apps/dashboard/test/sdk-integration.test.ts` | Both SDKs against the real ingest endpoint and Postgres (run with the dashboard tests) |
 
-Run `pnpm --filter @devlens/sdk-node test`.
+Run `pnpm --filter @devlenshq/sdk-node test`.
 
 ## Viva questions
 

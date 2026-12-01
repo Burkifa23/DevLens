@@ -8,6 +8,7 @@ export const state = JSON.parse(readFileSync("e2e/.state.json", "utf8")) as {
   demo: string;
   fixtureApp: string;
   fixtureApi: string;
+  pythonApp: string;
   email: string;
   password: string;
   projectId: string;

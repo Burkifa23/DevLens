@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { sanitizeSpan } from "./sanitize";
-import type { StoredSpan } from "./span";
-import { validSpan } from "./test-fixtures";
+import { sanitizeSpan } from "./sanitize.ts";
+import type { StoredSpan } from "./span.ts";
+import { validSpan } from "./test-fixtures.ts";
 
 test("drops sensitive attribute keys", () => {
   const s = sanitizeSpan({ ...validSpan, attributes: { authorization: "Bearer x", password: "p", cookie: "c", httpStatus: 409 } });

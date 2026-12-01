@@ -1,12 +1,14 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, ExternalLink } from "lucide-react";
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { Button } from "@/components/ui/button";
+import { PathText } from "@/components/path-text";
+import { formatTime } from "@/lib/format";
 import { formatDuration, KIND_STYLE } from "@/components/span-node";
 
 /**
- * Side panel showing the selected span(s): name, kind, status, duration, error, source,
+ * Side panel showing the inspected span (the root cause until another is clicked): name, kind, status, duration, error, source,
  * provenance and attributes.
  *
  * Everything shown is telemetry sent by SDKs, so it is rendered as plain text (React escapes
@@ -21,7 +23,7 @@ export function SpanInspector({
   collapsed,
   onToggleCollapse,
 }: {
-  /** The selected spans, root first. */
+  /** The span(s) to show, root first: in practice the one being inspected. */
   spans: StoredSpan[];
   /** Span id → validated GitHub URL, built on the server. */
   sourceLinks: Record<string, string>;
@@ -33,8 +35,9 @@ export function SpanInspector({
   if (spans.length === 0) {
     return (
       <aside data-testid="inspector" aria-label="Span details" className="rounded-lg border p-4 text-sm text-muted-foreground">
-        Select a span to see its details. Shift-click (or Shift+Enter) selects several; the export then includes only
-        those.
+        Click a span to see its details.
+        {/* Shift-click needs a keyboard, so this part is left out on touch screens. */}
+        <span className="pointer-coarse:hidden"> Shift-click (or Shift+Enter) picks spans for a custom export.</span>
       </aside>
     );
   }
@@ -103,19 +106,21 @@ function SpanDetails({
         <dd>{formatDuration(span.durationMs)}</dd>
 
         <dt className="text-muted-foreground">Started</dt>
-        <dd className="font-mono text-xs">{span.startTime}</dd>
+        <dd className="text-xs">
+          <time dateTime={span.startTime}>{formatTime(span.startTime)}</time>
+        </dd>
 
         <dt className="text-muted-foreground">Source</dt>
-        <dd className="min-w-0 font-mono text-xs break-all">
+        <dd className="min-w-0 font-mono text-xs">
           {source === undefined ? (
             <span className="font-sans text-sm text-muted-foreground">Not captured</span>
           ) : sourceLink ? (
             <a href={sourceLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
-              {source} <ExternalLink aria-hidden className="size-3" />
+              <PathText path={source} /> <ExternalLink aria-hidden className="size-3 shrink-0" />
               <span className="sr-only">(opens GitHub in a new tab)</span>
             </a>
           ) : (
-            source
+            <PathText path={source} />
           )}
         </dd>
 

@@ -1,5 +1,6 @@
-import type { IngestSource, SpanKind, SpanStatus, StoredSpan } from "@devlens/shared";
+import type { IngestSource, SpanKind, SpanStatus, StoredSpan } from "@devlenshq/shared";
 import { prisma } from "@/lib/db";
+import { verdictOf, type Verdict } from "@/lib/verdict";
 
 /**
  * One row of the trace list. Computed from the trace's spans on every read:
@@ -77,17 +78,91 @@ export async function listTraces(projectId: string, opts: ListTracesOptions): Pr
  *
  * Filtering by `projectId` as well as `traceId` is what stops one project from
  * reading another project's spans, even if both used the same trace id.
- * The `as` casts are safe because ingest validated `kind`, `status` and
- * `ingestSource` before storing them. Optional fields that are NULL in the
- * database are left out rather than set to undefined.
  */
 export async function getTraceSpans(projectId: string, traceId: string): Promise<StoredSpan[]> {
   const rows = await prisma.span.findMany({
     where: { projectId, traceId },
     orderBy: [{ startTime: "asc" }, { id: "asc" }],
   });
+  return rows.map(toStoredSpan);
+}
 
-  return rows.map((r) => ({
+/**
+ * Where each of these traces broke (`verdictOf`), for the trace list's "What broke" column.
+ * Traces that didn't fail, or that aren't in this project, are simply absent from the map.
+ * One query for the whole page: pass only the failed rows' ids to keep it small.
+ */
+export async function traceVerdicts(projectId: string, traceIds: string[]): Promise<Map<string, Verdict>> {
+  if (traceIds.length === 0) return new Map();
+  const rows = await prisma.span.findMany({
+    where: { projectId, traceId: { in: traceIds } },
+    orderBy: [{ startTime: "asc" }, { id: "asc" }],
+  });
+  const byTrace = Map.groupBy(rows.map(toStoredSpan), (s) => s.traceId);
+  const verdicts = new Map<string, Verdict>();
+  for (const [traceId, spans] of byTrace) {
+    const verdict = verdictOf(spans);
+    if (verdict) verdicts.set(traceId, verdict);
+  }
+  return verdicts;
+}
+
+/**
+ * The failed traces just newer and just older than `traceId` in the same project, by start time,
+ * for the trace page's "Newer failure" / "Older failure" links: you can go through failures one
+ * after another without returning to the list. Null when there is none in that direction, and
+ * both null when the trace isn't in this project.
+ */
+export async function adjacentFailures(projectId: string, traceId: string): Promise<{ newer: string | null; older: string | null }> {
+  const rows = await prisma.$queryRaw<Array<{ direction: "newer" | "older"; traceId: string }>>`
+    WITH failed AS (
+      SELECT "traceId", min("startTime") AS start
+      FROM "Span"
+      WHERE "projectId" = ${projectId}
+      GROUP BY "traceId"
+      HAVING bool_or("status" = 'error')
+    ),
+    this AS (
+      SELECT min("startTime") AS start FROM "Span" WHERE "projectId" = ${projectId} AND "traceId" = ${traceId}
+    )
+    (SELECT 'newer' AS direction, f."traceId" FROM failed f, this
+      WHERE (f.start, f."traceId") > (this.start, ${traceId}::text) ORDER BY f.start, f."traceId" LIMIT 1)
+    UNION ALL
+    (SELECT 'older' AS direction, f."traceId" FROM failed f, this
+      WHERE (f.start, f."traceId") < (this.start, ${traceId}::text) ORDER BY f.start DESC, f."traceId" DESC LIMIT 1)`;
+  return {
+    newer: rows.find((r) => r.direction === "newer")?.traceId ?? null,
+    older: rows.find((r) => r.direction === "older")?.traceId ?? null,
+  };
+}
+
+/**
+ * How many traces failed in each project since `since` (default: the last 24 hours), for the
+ * projects list ("3 failed in 24 h").
+ * A trace counts once however many of its spans failed, and by the time its failing span started.
+ * Projects with no failures are absent from the map. Callers pass only the user's own projects.
+ */
+export async function failedTraceCounts(
+  projectIds: string[],
+  since: Date = new Date(Date.now() - 24 * 60 * 60 * 1000),
+): Promise<Map<string, number>> {
+  if (projectIds.length === 0) return new Map();
+  const rows = await prisma.span.groupBy({
+    by: ["projectId", "traceId"],
+    where: { projectId: { in: projectIds }, status: "error", startTime: { gte: since } },
+  });
+  const counts = new Map<string, number>();
+  for (const { projectId } of rows) counts.set(projectId, (counts.get(projectId) ?? 0) + 1);
+  return counts;
+}
+
+/**
+ * A database row as the shared `StoredSpan` shape. The `as` casts are safe because ingest
+ * validated `kind`, `status` and `ingestSource` before storing them. Optional fields that are
+ * NULL in the database are left out rather than set to undefined.
+ */
+function toStoredSpan(r: Awaited<ReturnType<typeof prisma.span.findMany>>[number]): StoredSpan {
+  return {
     id: r.id,
     traceId: r.traceId,
     ...(r.parentSpanId !== null && { parentSpanId: r.parentSpanId }),
@@ -100,5 +175,5 @@ export async function getTraceSpans(projectId: string, traceId: string): Promise
     ...(r.sourceFile !== null && r.sourceLine !== null && { source: { file: r.sourceFile, line: r.sourceLine } }),
     attributes: r.attributes as StoredSpan["attributes"],
     ingestSource: r.ingestSource as IngestSource,
-  }));
+  };
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { track } from "@devlens/sdk-browser";
+import { track } from "@devlenshq/sdk-browser";
 
 /** POSTs a registration with the traced `fetch` that `track` passes in. */
 function postRegistration(fetch: typeof window.fetch, email: string, name: string) {

@@ -8,7 +8,7 @@ test("signUp stores a bcrypt hash, never the password", async () => {
   await signUp(form({ email: "a@b.co", password: "correct horse 1" }));
   const u = await prisma.user.findUniqueOrThrow({ where: { email: "a@b.co" } });
   expect(u.passwordHash).not.toContain("correct horse");
-  expect(await bcrypt.compare("correct horse 1", u.passwordHash)).toBe(true);
+  expect(await bcrypt.compare("correct horse 1", u.passwordHash!)).toBe(true);
 });
 
 test("signUp rejects duplicate email and passwords < 10 chars", async () => {

@@ -1,5 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { instrumentPrisma } from "@devlens/sdk-node";
+import { instrumentPrisma } from "@devlenshq/sdk-node";
 import { PrismaClient } from "@/generated/prisma/client";
 
 const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof createClient> };

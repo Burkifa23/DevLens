@@ -68,7 +68,7 @@ The project comes from the token, never from the URL or query.
 
 ### A1. MCP package (`packages/mcp`)
 
-- New workspace package `@devlens/mcp`, deps `@modelcontextprotocol/sdk` (^1.32) and `zod`. Reads `DEVLENS_URL` and `DEVLENS_READ_TOKEN` from the environment and exits with a clear stderr message if either is missing.
+- New workspace package `@devlenshq/mcp`, deps `@modelcontextprotocol/sdk` (^1.32) and `zod`. Reads `DEVLENS_URL` and `DEVLENS_READ_TOKEN` from the environment and exits with a clear stderr message if either is missing.
 - Tools (all read-only, annotated `readOnlyHint: true`):
   - `list_failed_traces({ limit?: 1–20 = 5 })` → text: one line per trace (root name, trace id, time, duration, span count), or "No failing traces."
   - `get_trace_context({ traceId: 32-hex, format?: "markdown" | "json" = "markdown" })` → the API response text unchanged.

@@ -1,10 +1,10 @@
 /**
  * SDK overhead (Task 11 Step 1b): the same request handler with and without DevLens.
- * Run with `pnpm --filter @devlens/sdk-node bench`. Delivery is stubbed, so this measures the
+ * Run with `pnpm --filter @devlenshq/sdk-node bench`. Delivery is stubbed, so this measures the
  * SDK's own work per request (spans, context, stack capture, queueing), not network time.
  */
 import { bench, describe } from "vitest";
-import { configure, span, withDevLens } from "./index";
+import { configure, span, withDevLens } from "./index.ts";
 
 configure({ endpoint: "http://ingest.test/api/ingest", secretKey: "sk_bench", fetch: (async () => new Response(null, { status: 202 })) as typeof fetch });
 

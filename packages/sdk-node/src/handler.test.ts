@@ -1,9 +1,9 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, expect, test } from "vitest";
-import { formatTraceparent, IngestBatchSchema, type IngestBatch, type Span } from "@devlens/shared";
-import { flush } from "./context";
-import { configure, span, withDevLens } from "./index";
+import { formatTraceparent, IngestBatchSchema, type IngestBatch, type Span } from "@devlenshq/shared";
+import { flush } from "./context.ts";
+import { configure, span, withDevLens } from "./index.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const T = "4bf92f3577b34da6a3ce929d0e0e4736";

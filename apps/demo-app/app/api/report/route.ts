@@ -1,5 +1,5 @@
 import "@/lib/devlens";
-import { withDevLens } from "@devlens/sdk-node";
+import { withDevLens } from "@devlenshq/sdk-node";
 import { generateReport } from "@/services/report";
 
 // AsyncLocalStorage, which links spans to their request, needs the Node runtime, not Edge.

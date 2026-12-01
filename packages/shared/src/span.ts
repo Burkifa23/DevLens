@@ -42,11 +42,12 @@ export const SpanSchema = z.strictObject({
   name: z.string().min(1).max(200),
   kind: SpanKindSchema,
   startTime: z.iso.datetime({ offset: true }),
-  durationMs: z.number().int().nonnegative(),
+  // The database stores durations and line numbers as 32-bit integers.
+  durationMs: z.number().int().nonnegative().max(2_147_483_647),
   status: SpanStatusSchema,
   errorMessage: z.string().max(8000).optional(),
   source: z
-    .strictObject({ file: z.string().min(1).max(500), line: z.number().int().positive() })
+    .strictObject({ file: z.string().min(1).max(500), line: z.number().int().positive().max(2_147_483_647) })
     .optional(),
   attributes: z
     .record(z.string().min(1).max(64), AttributeValueSchema)

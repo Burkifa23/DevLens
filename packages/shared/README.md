@@ -1,4 +1,4 @@
-# @devlens/shared
+# @devlenshq/shared
 
 The trace contract that every other DevLens package agrees on. The browser SDK, the Node SDK, the ingest endpoint and the explorer all import their types and rules from here, so they cannot drift apart.
 
@@ -18,7 +18,7 @@ The trace contract that every other DevLens package agrees on. The browser SDK, 
 | `src/index.ts` | Public exports of the package |
 | `src/*.test.ts` | Vitest tests; `test-fixtures.ts` holds the sample span they share |
 
-Run the tests with `pnpm --filter @devlens/shared test`.
+Run the tests with `pnpm --filter @devlenshq/shared test`.
 
 ## Viva questions
 

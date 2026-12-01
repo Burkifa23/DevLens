@@ -12,9 +12,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@devlens/sdk-browser": "workspace:*",
-    "@devlens/sdk-node": "workspace:*",
-    "@devlens/shared": "workspace:*",
+    "@devlenshq/sdk-browser": "workspace:*",
+    "@devlenshq/sdk-node": "workspace:*",
+    "@devlenshq/shared": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "next": "16.4.6",

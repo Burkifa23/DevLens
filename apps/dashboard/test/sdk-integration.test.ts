@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createExporter as createBrowserExporter, init, track } from "@devlens/sdk-browser";
-import { configure, createExporter, instrumentPrisma, withDevLens } from "@devlens/sdk-node";
-import { newSpanId, newTraceId, type Span } from "@devlens/shared";
+import { createExporter as createBrowserExporter, init, track } from "@devlenshq/sdk-browser";
+import { configure, createExporter, instrumentPrisma, withDevLens } from "@devlenshq/sdk-node";
+import { newSpanId, newTraceId, type Span } from "@devlenshq/shared";
 import { prisma } from "@/lib/db";
 import { handleIngest } from "@/lib/ingest";
 import { createProject } from "@/lib/projects";

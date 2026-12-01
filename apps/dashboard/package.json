@@ -14,8 +14,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@dagrejs/dagre": "^1.1.8",
-    "@devlens/shared": "workspace:*",
+    "@devlenshq/shared": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@xyflow/react": "^13.0.3",
@@ -25,6 +24,7 @@
     "lucide-react": "^1.78.0",
     "next": "16.4.6",
     "next-auth": "5.0.0-beta.32",
+    "protobufjs": "7.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "shadcn": "^4.23.0",
@@ -32,8 +32,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@devlens/sdk-browser": "workspace:*",
-    "@devlens/sdk-node": "workspace:*",
+    "@devlenshq/sdk-browser": "workspace:*",
+    "@devlenshq/sdk-node": "workspace:*",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22",
     "@types/react": "^19",

@@ -2,6 +2,7 @@
 
 import { CircleAlert, KeyRound } from "lucide-react";
 import Link from "next/link";
+import { ConnectBackend } from "@/components/connect-backend";
 import { useActionState } from "react";
 import { KeyField } from "@/components/copy-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -13,7 +14,8 @@ import { createProjectAction, type CreateProjectState } from "./actions";
 
 /**
  * Create-project form. After a successful submit it shows both keys; the
- * secret key is shown only here, once, with a warning to copy it now.
+ * secret key is shown only here, once, with a warning to copy it now, and the
+ * "Connect a backend" picker with that key already filled in.
  */
 export function CreateProjectForm() {
   const [state, formAction, pending] = useActionState<CreateProjectState, FormData>(createProjectAction, {});
@@ -40,11 +42,20 @@ export function CreateProjectForm() {
           </AlertDescription>
         </Alert>
       )}
+      {state.created && (
+        // Now is the one moment the secret key is known, so the setup can include it.
+        <section aria-labelledby="connect-new" className="grid gap-3">
+          <h3 id="connect-new" className="font-semibold">Connect a backend</h3>
+          <ConnectBackend
+            keys={{ origin: window.location.origin, publicKey: state.created.publicKey, secretKey: state.created.secretKey }}
+          />
+        </section>
+      )}
 
       <form action={formAction} className="grid gap-4">
         <div className="grid gap-2">
           <Label htmlFor="name">Project name</Label>
-          <Input id="name" name="name" required maxLength={100} placeholder="Demo app" defaultValue={state.values?.name} />
+          <Input id="name" name="name" autoComplete="off" required maxLength={100} defaultValue={state.values?.name} />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="origins">Allowed origins</Label>
@@ -53,11 +64,12 @@ export function CreateProjectForm() {
             name="origins"
             defaultValue={state.values?.origins}
             rows={3}
-            placeholder={"http://localhost:3001\nhttps://demo.example.com"}
             aria-describedby="origins-hint"
           />
           <p id="origins-hint" className="text-sm text-muted-foreground">
-            One per line. Only browsers on these sites can send spans with the public key.
+            The addresses your app runs on, one per line, for example{" "}
+            <code className="font-mono text-xs">http://localhost:3000</code>. Only browsers on these sites can send spans
+            with the public key.
           </p>
         </div>
         <div className="grid gap-2">

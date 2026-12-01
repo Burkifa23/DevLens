@@ -1,0 +1,60 @@
+import { expect, test } from "vitest";
+import { BACKENDS, connectSteps } from "@/lib/connect-backends";
+
+const ORIGIN = "https://devlens.example.com";
+const PK = "pk_0123456789abcdef0123456789abcdef";
+const SK = "sk_" + "a".repeat(32);
+
+test("every backend is listed once, Next.js first (the DevLens SDK), then the OpenTelemetry ones", () => {
+  const ids = BACKENDS.map((b) => b.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids[0]).toBe("nextjs");
+  expect(ids).toEqual(expect.arrayContaining(["node", "python", "java", "dotnet", "go", "php", "ruby"]));
+});
+
+test("OpenTelemetry backends send traces to this dashboard's OTLP endpoint, with the secret key", () => {
+  for (const b of BACKENDS.filter((x) => x.id !== "nextjs")) {
+    const { env } = connectSteps(b.id, { origin: ORIGIN, publicKey: PK, secretKey: SK });
+    expect(env, b.id).toContain(`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="${ORIGIN}/api/otlp/v1/traces"`);
+    expect(env, b.id).toContain(`OTEL_EXPORTER_OTLP_TRACES_HEADERS="x-devlens-key=${SK}"`);
+    expect(env, b.id).toContain('OTEL_EXPORTER_OTLP_TRACES_PROTOCOL="http/protobuf"');
+    // Metrics and logs would otherwise be sent to a default collector that isn't there.
+    expect(env, b.id).toContain('OTEL_METRICS_EXPORTER="none"');
+    expect(env, b.id).not.toContain(PK); // the public key is for browsers only
+  }
+});
+
+test("without the secret key (it is shown once), a clear placeholder is used, never a guess", () => {
+  const { env } = connectSteps("python", { origin: ORIGIN, publicKey: PK });
+  expect(env).toContain('x-devlens-key=<your sk_ secret key>"');
+});
+
+test("Next.js uses the DevLens SDKs: npm install, the env snippet and both setup snippets", () => {
+  const steps = connectSteps("nextjs", { origin: ORIGIN, publicKey: PK, secretKey: SK });
+  expect(steps.install).toBe("npm install @devlenshq/sdk-browser @devlenshq/sdk-node");
+  expect(steps.env).toContain(`NEXT_PUBLIC_DEVLENS_ENDPOINT="${ORIGIN}/api/ingest"`);
+  expect(steps.env).toContain(`DEVLENS_SECRET_KEY="${SK}"`);
+  expect(steps.run).toContain("withDevLens");
+});
+
+test("zero-code languages say so; Go and Ruby say they need a few lines of code", () => {
+  expect(connectSteps("python", { origin: ORIGIN, publicKey: PK }).run).toContain("opentelemetry-instrument");
+  expect(connectSteps("java", { origin: ORIGIN, publicKey: PK }).run).toContain("-javaagent:opentelemetry-javaagent.jar");
+  expect(connectSteps("node", { origin: ORIGIN, publicKey: PK }).run).toContain("--require @opentelemetry/auto-instrumentations-node/register");
+  for (const id of ["python", "java", "dotnet", "node", "php"] as const) expect(BACKENDS.find((b) => b.id === id)!.zeroCode, id).toBe(true);
+  for (const id of ["go", "ruby"] as const) expect(BACKENDS.find((b) => b.id === id)!.zeroCode, id).toBe(false);
+});
+
+test("OpenTelemetry variables are exported, so the app started from the same shell sees them", () => {
+  const { env } = connectSteps("python", { origin: ORIGIN, publicKey: PK });
+  for (const line of env.split("\n").filter((l) => !l.startsWith("#"))) expect(line).toMatch(/^export OTEL_[A-Z_]+=".*"$/);
+});
+
+test("OpenTelemetry stacks also get the browser step: the browser SDK with the public key and this dashboard", () => {
+  const steps = connectSteps("python", { origin: ORIGIN, publicKey: PK, secretKey: SK });
+  expect(steps.browser?.install).toBe("npm install @devlenshq/sdk-browser");
+  expect(steps.browser?.code).toContain(`endpoint: "${ORIGIN}/api/ingest"`);
+  expect(steps.browser?.code).toContain(`publicKey: "${PK}"`);
+  expect(steps.browser?.code).not.toContain(SK); // never the secret key in browser code
+  expect(connectSteps("nextjs", { origin: ORIGIN, publicKey: PK }).browser).toBeUndefined(); // already in its setup
+});

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { IngestBatchSchema, SpanSchema } from "./span";
-import { validSpan } from "./test-fixtures";
+import { IngestBatchSchema, SpanSchema } from "./span.ts";
+import { validSpan } from "./test-fixtures.ts";
 
 test("accepts a valid span", () => {
   expect(SpanSchema.safeParse(validSpan).success).toBe(true);

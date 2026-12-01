@@ -1,4 +1,4 @@
-import { parseTraceparent, type Span } from "@devlens/shared";
+import { parseTraceparent, type Span } from "@devlenshq/shared";
 import {
   contextOf,
   endSpan,
@@ -9,8 +9,8 @@ import {
   startSpan,
   type ActiveSpan,
   type SpanContext,
-} from "./context";
-import { sourceFromStack } from "./stack";
+} from "./context.ts";
+import { sourceFromStack } from "./stack.ts";
 
 /**
  * Wraps a Next.js route handler so each request becomes an `http` span.

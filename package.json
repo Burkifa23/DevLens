@@ -9,7 +9,8 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint && eslint e2e playwright.config.ts",
-    "e2e": "pnpm --filter dashboard exec tsx ../../e2e/prepare.ts && playwright test"
+    "e2e": "pnpm --filter dashboard exec tsx ../../e2e/prepare.ts && playwright test",
+    "check:packages": "pnpm -r --filter \"./packages/{shared,sdk-browser,sdk-node}\" build && node scripts/check-packages.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

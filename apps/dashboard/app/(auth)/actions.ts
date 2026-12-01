@@ -1,11 +1,13 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { AuthError } from "next-auth";
+import { AuthError, CredentialsSignin } from "next-auth";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { signIn } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { clientIp, loginAllowed } from "@/lib/login-guard";
 
 /** What the login/signup forms show after a submit: nothing, or one error message. */
 export type FormState = {
@@ -55,9 +57,15 @@ export async function signUp(formData: FormData): Promise<FormState> {
  * Login form action. On success Auth.js sets the session cookie and redirects
  * to /projects (the redirect is thrown, so it must not be caught here). Any
  * credential failure gets the same message, so the form never reveals whether
- * an email is registered.
+ * an email is registered; too many failures (lib/login-guard.ts) get their own.
  */
 export async function logIn(_prev: FormState, formData: FormData): Promise<FormState> {
+  // Checked here as well as in `authorize`, so the form can say why: Auth.js reports every
+  // credentials failure to us the same way.
+  const typed = String(formData.get("email") ?? "");
+  if (!loginAllowed(typed.trim().toLowerCase(), clientIp(await headers()))) {
+    return { error: "Too many attempts for this account. Wait 15 minutes, then try again.", email: typed };
+  }
   try {
     await signIn("credentials", {
       email: formData.get("email"),
@@ -66,7 +74,11 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
     });
     return {};
   } catch (e) {
-    if (e instanceof AuthError) return { error: "Invalid email or password", email: String(formData.get("email") ?? "") };
+    const email = String(formData.get("email") ?? "");
+    if (e instanceof CredentialsSignin && e.code === "rate_limited") {
+      return { error: "Too many attempts for this account. Wait 15 minutes, then try again.", email };
+    }
+    if (e instanceof AuthError) return { error: "That email and password don't match an account. Check them and try again, or sign up.", email };
     throw e;
   }
 }

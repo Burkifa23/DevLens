@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
 
 // Variable names match the theme in globals.css (--font-sans, --font-geist-mono).
 const sans = Geist({ variable: "--font-sans", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Headings and the wordmark: a compact grotesk with more character than Geist, so the
+// minimal UI still has a recognisable voice (globals.css maps it to --font-heading).
+const display = Schibsted_Grotesk({ variable: "--font-display", subsets: ["latin"], weight: ["600", "700"] });
 
 export const metadata: Metadata = {
   title: { default: "DevLens", template: "%s · DevLens" },
@@ -14,7 +17,7 @@ export const metadata: Metadata = {
 /** Root layout shared by every dashboard page. */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} h-full antialiased`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${display.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

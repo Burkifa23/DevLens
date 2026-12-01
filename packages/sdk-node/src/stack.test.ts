@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import { setRepoRoot, sourceFromStack } from "./stack";
+import { setRepoRoot, sourceFromStack } from "./stack.ts";
 
 afterEach(() => setRepoRoot(process.cwd()));
 

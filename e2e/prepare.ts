@@ -4,8 +4,8 @@
  *
  * 1. Points everything at the dashboard's `*_test` database (the same guard as the unit tests),
  *    applies migrations and wipes it.
- * 2. Creates a login user and a "Demo" project whose allowed origins are the e2e demo (port 3101)
- *    and the cross-origin fixture page (port 3102).
+ * 2. Creates a login user and a "Demo" project whose allowed origins are the e2e demo (port 3101),
+ *    the cross-origin fixture page (port 3102) and the Python OpenTelemetry fixture (port 3104).
  * 3. Writes e2e/.state.json (gitignored): the keys and login the Playwright config and tests need.
  *
  * Ports 3100/3101, not 3000/3001, so e2e never reuses a developer's running dev servers, which
@@ -23,6 +23,7 @@ export const E2E = {
   demo: "http://localhost:3101",
   fixtureApp: "http://localhost:3102", // cross-origin fixture page (e2e/fixtures/server.mts)
   fixtureApi: "http://localhost:3103",
+  pythonApp: "http://localhost:3104", // the OpenTelemetry Python fixture (e2e/otlp.spec.ts)
   email: "e2e@devlens.test",
   password: "e2e-password-not-a-secret",
 };
@@ -47,7 +48,7 @@ async function main() {
     const user = await prisma.user.create({
       data: { email: E2E.email, passwordHash: await bcrypt.hash(E2E.password, 4) }, // low cost: test-only account
     });
-    const { project, secretKey } = await createProject(user.id, "Demo", [E2E.demo, E2E.fixtureApp], "https://github.com/Burkifa23/DevLens");
+    const { project, secretKey } = await createProject(user.id, "Demo", [E2E.demo, E2E.fixtureApp, E2E.pythonApp], "https://github.com/Burkifa23/DevLens");
     // A second project for the ingest-limit measurement, so its burst can't use up Demo's budget.
     const load = await createProject(user.id, "Load", []);
     writeFileSync(

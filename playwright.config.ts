@@ -58,5 +58,18 @@ export default defineConfig({
       reuseExistingServer: false,
       env: { DEVLENS_ENDPOINT: `${state.dashboard}/api/ingest`, DEVLENS_PUBLIC_KEY: state.publicKey },
     },
+    // Opt-in (needs Python 3.12+): a Flask backend instrumented with OpenTelemetry, sending to the
+    // dashboard's OTLP endpoint, behind a page running the browser SDK (e2e/otlp.spec.ts).
+    ...(process.env.DEVLENS_E2E_PYTHON === "1"
+      ? [
+          {
+            command: "node e2e/fixtures/python-otel/start.mts",
+            url: "http://localhost:3104/health",
+            timeout: 300_000, // the first run creates a venv and installs requirements.txt
+            reuseExistingServer: false,
+            env: { DEVLENS_DASHBOARD: state.dashboard, DEVLENS_PUBLIC_KEY: state.publicKey, DEVLENS_SECRET_KEY: state.secretKey },
+          },
+        ]
+      : []),
   ],
 });

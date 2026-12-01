@@ -70,7 +70,7 @@ Approach: try each language's frame pattern line by line, in order of appearance
 
 Paths use `/` separators. Return `undefined` when no frame qualifies.
 
-- [ ] **Step 1: Write the failing tests.** One test per format, each with a realistic two-frame trace where the first frame is library code and the second is app code:
+- [x] **Step 1: Write the failing tests.** One test per format, each with a realistic two-frame trace where the first frame is library code and the second is app code:
 
 ```ts
 test("python: skips site-packages, returns the app frame", () => {
@@ -100,10 +100,10 @@ test("garbage and empty input give undefined", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-stack.test.ts`. Expected: FAIL, "Cannot find module '@/lib/otlp/stack'".
-- [ ] **Step 3: Implement** `sourceFromStacktrace` in `lib/otlp/stack.ts`. Python takes the *last* qualifying frame (innermost last); every other format takes the *first* qualifying frame (innermost first).
-- [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(otlp): source locations from Python, Java, .NET, Go, Node, Ruby and PHP stack traces`.
+- [x] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-stack.test.ts`. Expected: FAIL, "Cannot find module '@/lib/otlp/stack'".
+- [x] **Step 3: Implement** `sourceFromStacktrace` in `lib/otlp/stack.ts`. Python takes the *last* qualifying frame (innermost last); every other format takes the *first* qualifying frame (innermost first).
+- [x] **Step 4: Run** the same command. Expected: PASS.
+- [x] **Step 5: Commit** `feat(otlp): source locations from Python, Java, .NET, Go, Node, Ruby and PHP stack traces`.
 
 ---
 
@@ -144,7 +144,7 @@ Mapping rules: follow the spec's table exactly. A few decisions the table leaves
 - `devlens.repo_root` from the resource is passed to `sourceFromStacktrace` and used to make `code.file.path` relative.
 - Every result goes through `SpanSchema.safeParse`; a failure is counted as rejected.
 
-- [ ] **Step 1: Write the failing tests** (build inputs with a small `otlpSpan(overrides)` helper in the test):
+- [x] **Step 1: Write the failing tests** (build inputs with a small `otlpSpan(overrides)` helper in the test):
 
 ```ts
 test("server HTTP span → http kind with method, path (no query) and status", () => {
@@ -181,10 +181,10 @@ test("invalid ids are counted as rejected, the rest of the batch survives", () =
 });
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-map.test.ts`. Expected: FAIL, module not found.
-- [ ] **Step 3: Implement** `types.ts` and `mapOtlpRequest` in `map.ts`, with one private `attr(attrs, ...keys)` helper that returns the first key present.
-- [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(otlp): map OpenTelemetry spans to DevLens spans through an allowlist`.
+- [x] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-map.test.ts`. Expected: FAIL, module not found.
+- [x] **Step 3: Implement** `types.ts` and `mapOtlpRequest` in `map.ts`, with one private `attr(attrs, ...keys)` helper that returns the first key present.
+- [x] **Step 4: Run** the same command. Expected: PASS.
+- [x] **Step 5: Commit** `feat(otlp): map OpenTelemetry spans to DevLens spans through an allowlist`.
 
 ---
 
@@ -217,7 +217,7 @@ Both decoders normalize to `OtlpTracesRequest`:
 - **Attribute values:** `AnyValue` is flattened to string, number, boolean or `null`. Arrays and maps become `null`, so the mapping drops them.
 - **Times:** become strings.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
 
 ```ts
 test("JSON with hex ids decodes to the normalized shape", …);
@@ -232,10 +232,10 @@ test("malformed JSON and garbage bytes throw OtlpDecodeError", …);
 test("encodeExportResponse(0, '') is empty bytes; (3, 'x') decodes back to partialSuccess { rejectedSpans: 3 }", …);
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-decode.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Add the dependency** (`pnpm --filter dashboard add protobufjs`), write and run the generator (`node scripts/generate-otlp-proto.mjs`), then implement `decode.ts`.
-- [ ] **Step 4: Run** the same command. Expected: PASS. JSON numbers above 2^53 lose precision in `JSON.parse`, so the JSON decoder must read the time fields from the raw text: replace them with strings before parsing, using a regex on `"(start|end)TimeUnixNano":\s*(\d+)`. Document why in TSDoc.
-- [ ] **Step 5: Commit** `feat(otlp): decode OTLP/JSON and OTLP/protobuf (protobufjs, vendored v1.5.0 descriptor)`.
+- [x] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-decode.test.ts`. Expected: FAIL.
+- [x] **Step 3: Add the dependency** (`pnpm --filter dashboard add protobufjs`), write and run the generator (`node scripts/generate-otlp-proto.mjs`), then implement `decode.ts`.
+- [x] **Step 4: Run** the same command. Expected: PASS. JSON numbers above 2^53 lose precision in `JSON.parse`, so the JSON decoder must read the time fields from the raw text: replace them with strings before parsing, using a regex on `"(start|end)TimeUnixNano":\s*(\d+)`. Document why in TSDoc.
+- [x] **Step 5: Commit** `feat(otlp): decode OTLP/JSON and OTLP/protobuf (protobufjs, vendored v1.5.0 descriptor)`.
 
 ---
 
@@ -271,7 +271,7 @@ The 200 body matches the request's format:
 
 Errors are JSON `{ error }`, as `/api/ingest` sends them.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
 
 ```ts
 test("a JSON batch from the secret key is stored as server-secret spans", …);
@@ -284,10 +284,10 @@ test("re-sending a batch stores nothing new (duplicates skipped)", …);
 test("/api/ingest still behaves exactly as before", () => { /* the existing ingest tests must still pass */ });
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-ingest.test.ts test/ingest.test.ts`. Expected: the new tests FAIL, the old ones PASS.
-- [ ] **Step 3: Implement** the `lib/ingest.ts` exports, `handleOtlpIngest` and the route (`export const runtime = "nodejs"`; a comment that `proxy.ts` doesn't cover it, as for `/api/ingest`).
-- [ ] **Step 4: Run** the same command. Expected: all PASS.
-- [ ] **Step 5: Commit** `feat(otlp): POST /api/otlp/v1/traces, shared limits and provenance`.
+- [x] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-ingest.test.ts test/ingest.test.ts`. Expected: the new tests FAIL, the old ones PASS.
+- [x] **Step 3: Implement** the `lib/ingest.ts` exports, `handleOtlpIngest` and the route (`export const runtime = "nodejs"`; a comment that `proxy.ts` doesn't cover it, as for `/api/ingest`).
+- [x] **Step 4: Run** the same command. Expected: all PASS.
+- [x] **Step 5: Commit** `feat(otlp): POST /api/otlp/v1/traces, shared limits and provenance`.
 
 ---
 
@@ -309,16 +309,16 @@ test("/api/ingest still behaves exactly as before", () => { /* the existing inge
 
 Set the exporter's `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to the capture server, and set `OTEL_RESOURCE_ATTRIBUTES=devlens.repo_root=<app dir>`. The tiny apps are not committed; the README holds their source as code blocks.
 
-- [ ] **Step 1: Record the four fixtures.** Then write the failing test: for each fixture, `mapOtlpRequest(decodeOtlpProtobuf(bytes))` must
+- [x] **Step 1: Record the four fixtures.** Then write the failing test: for each fixture, `mapOtlpRequest(decodeOtlpProtobuf(bytes))` must
   - contain one `http` span and one `database` span;
   - have the database span `status: "error"` with the driver's unique-constraint message;
   - have a `source` whose file ends with the app's own file name;
   - have no `rejected`;
   - contain no SQL text anywhere in the output (`not.toMatch(/INSERT INTO/i)`).
-- [ ] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-fixtures.test.ts`. Expected: it may FAIL on real-world gaps, such as semantic-convention names or stack formats Task 1 didn't anticipate.
-- [ ] **Step 3: Fix** `map.ts` / `stack.ts` for each gap, adding a unit test to Task 1's or Task 2's file first. Record each gap in the fixtures README.
-- [ ] **Step 4: Run** the full dashboard suite (`pnpm --filter dashboard test`). Expected: PASS.
-- [ ] **Step 5: Commit** `test(otlp): real Python, Go, Java and Node exporter fixtures`.
+- [x] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/otlp-fixtures.test.ts`. Expected: it may FAIL on real-world gaps, such as semantic-convention names or stack formats Task 1 didn't anticipate.
+- [x] **Step 3: Fix** `map.ts` / `stack.ts` for each gap, adding a unit test to Task 1's or Task 2's file first. Record each gap in the fixtures README.
+- [x] **Step 4: Run** the full dashboard suite (`pnpm --filter dashboard test`). Expected: PASS.
+- [x] **Step 5: Commit** `test(otlp): real Python, Go, Java and Node exporter fixtures`.
 
 ---
 
@@ -336,14 +336,14 @@ The Python app:
 - has OpenTelemetry auto-instrumentation for Flask and SQLAlchemy, exporting `http/protobuf` to the dashboard with the e2e secret key;
 - serves a page that calls the browser SDK's `init` and `track("Register twice", …)`, posting the same email twice.
 
-- [ ] **Step 1: Write the failing test.** `test.skip(!process.env.DEVLENS_E2E_PYTHON, "needs Python 3.12 + requirements.txt")`, so CI without Python stays green and says why. It clicks the button, logs in, opens the newest failed trace, and asserts:
+- [x] **Step 1: Write the failing test.** `test.skip(!process.env.DEVLENS_E2E_PYTHON, "needs Python 3.12 + requirements.txt")`, so CI without Python stays green and says why. It clicks the button, logs in, opens the newest failed trace, and asserts:
   - the graph has nodes in the Browser, Server and Database lanes, in **one** trace;
   - `span-node-error` contains `users`;
   - the verdict names `app.py`.
-- [ ] **Step 2: Run** `DEVLENS_E2E_PYTHON=1 <e2e runner> e2e/otlp.spec.ts`. Expected: FAIL until the app exists.
-- [ ] **Step 3: Write** the Python app and the config changes.
-- [ ] **Step 4: Run** the same command. Expected: PASS. Then run the full e2e suite without the flag. Expected: all PASS, with `otlp.spec.ts` skipped and its reason shown.
-- [ ] **Step 5: Commit** `test(e2e): browser SDK + OpenTelemetry Python backend in one trace`.
+- [x] **Step 2: Run** `DEVLENS_E2E_PYTHON=1 <e2e runner> e2e/otlp.spec.ts`. Expected: FAIL until the app exists.
+- [x] **Step 3: Write** the Python app and the config changes.
+- [x] **Step 4: Run** the same command. Expected: PASS. Then run the full e2e suite without the flag. Expected: all PASS, with `otlp.spec.ts` skipped and its reason shown.
+- [x] **Step 5: Commit** `test(e2e): browser SDK + OpenTelemetry Python backend in one trace`.
 
 ---
 
@@ -368,7 +368,7 @@ The page contains:
 - the mapping table in plain words, and what is never stored;
 - how to silence noisy instrumentations.
 
-- [ ] **Step 1: Update the docs-nav test** with the new order, then run it. Expected: FAIL.
-- [ ] **Step 2: Write** the page and the other doc changes.
-- [ ] **Step 3: Run** `pnpm --filter dashboard test`, and the e2e `demo.spec.ts` and `responsive.spec.ts`. Expected: PASS, with the new page fitting at 320–1440 px.
-- [ ] **Step 4: Commit** `docs(otlp): other languages page, architecture and README`.
+- [x] **Step 1: Update the docs-nav test** with the new order, then run it. Expected: FAIL.
+- [x] **Step 2: Write** the page and the other doc changes.
+- [x] **Step 3: Run** `pnpm --filter dashboard test`, and the e2e `demo.spec.ts` and `responsive.spec.ts`. Expected: PASS, with the new page fitting at 320–1440 px.
+- [x] **Step 4: Commit** `docs(otlp): other languages page, architecture and README`.

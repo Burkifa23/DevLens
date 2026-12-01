@@ -10,12 +10,20 @@
 /** One frame as read from a stack line: its file, its line number, and the function or method if shown. */
 type Frame = { file: string; line: number; method?: string };
 
+/** The largest line number the database stores (Postgres `integer`). */
+const MAX_LINE = 2_147_483_647;
+/** How much of a stack trace is read, and the longest line considered. Real frames are short; this
+ * bounds the regex work, so one hostile 1 MiB trace can't stall the dashboard. */
+const MAX_STACK_CHARS = 64 * 1024;
+const MAX_STACK_LINES = 500;
+const MAX_LINE_CHARS = 1000;
+
 /** Frame patterns, one per stack-trace format. Each returns the frame on a line, or null. */
 const PATTERNS: Array<(line: string) => Frame | null> = [
   // Python:  File "/srv/app/x.py", line 42, in register_user
   (l) => match(l, /^\s*File "(.+?)", line (\d+)(?:, in (.+))?$/, 1, 2, 3),
   // .NET:  at Acme.Registration.Register() in /src/Acme/Registration.cs:line 31
-  (l) => match(l, /^\s*at (.+?)(?:\(.*\))? in (.+):line (\d+)\s*$/, 2, 3, 1),
+  (l) => match(l, /^\s*at ([^()]+?)(?:\([^)]*\))? in (.+):line (\d+)\s*$/, 2, 3, 1),
   // Java:  at com.acme.RegistrationService.register(RegistrationService.java:57)
   (l) => match(l, /^\s*at ([\w$.<>]+)\(([\w$.-]+\.\w+):(\d+)\)\s*$/, 2, 3, 1),
   // Node:  at registerUser (/app/src/register.ts:14:11)   or   at /app/src/register.ts:14:11
@@ -33,7 +41,7 @@ function match(line: string, re: RegExp, fileGroup: number, lineGroup: number, m
   const m = re.exec(line);
   if (!m) return null;
   const n = Number(m[lineGroup]);
-  if (!Number.isInteger(n) || n <= 0) return null;
+  if (!Number.isInteger(n) || n <= 0 || n > MAX_LINE) return null;
   return { file: m[fileGroup]!, line: n, method: methodGroup ? m[methodGroup] : undefined };
 }
 
@@ -93,13 +101,17 @@ function isSafe(file: string): boolean {
  *   attribute). An absolute path without a matching `repoRoot` is dropped, never guessed.
  * - Python prints the innermost call last, every other language first, so for Python the last
  *   qualifying frame is the one closest to the failure.
+ * - Only the first 64 KiB / 500 lines are read, and lines over 1000 characters are skipped, so the
+ *   work is bounded whatever an exporter sends.
  */
 export function sourceFromStacktrace(stacktrace: string, repoRoot?: string): { file: string; line: number } | undefined {
-  const lines = stacktrace.split(/\r?\n/);
+  const lines = stacktrace.slice(0, MAX_STACK_CHARS).split(/\r?\n/, MAX_STACK_LINES);
   const python = lines.some((l) => /^Traceback \(most recent call last\):/.test(l) || /^\s*File ".+", line \d+/.test(l));
   const candidates: Array<{ file: string; line: number }> = [];
   for (const line of lines) {
-    const frame = PATTERNS.map((p) => p(line)).find((f) => f !== null);
+    if (line.length > MAX_LINE_CHARS) continue;
+    let frame: Frame | null = null;
+    for (const pattern of PATTERNS) if ((frame = pattern(line))) break;
     if (!frame) continue;
     if (LIBRARY_PATH.test(frame.file.replaceAll("\\", "/"))) continue;
     if (frame.method && LIBRARY_NAMESPACE.test(frame.method)) continue;

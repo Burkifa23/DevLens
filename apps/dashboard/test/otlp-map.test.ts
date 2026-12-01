@@ -277,3 +277,53 @@ test("quoted values in SQL error messages are hidden; ordinary quoted names else
   expect(spans[2]!.errorMessage).toBe("KeyError: 'email'");
   expect(JSON.stringify(spans)).not.toMatch(/alice|Alice Smith/);
 });
+
+test("a hostile 1 MiB SQL error message is handled quickly", () => {
+  const message = "SQL '" + "\\'".repeat(500_000);
+  const started = performance.now();
+  mapOtlpRequest(req([otlpSpan({ attributes: { "db.system": "sqlite" }, status: { code: 2, message } })]));
+  expect(performance.now() - started).toBeLessThan(200);
+});
+
+test("out-of-range numbers reject only that span: absurd times, durations over 2^31 ms, line numbers over 2^31-1", () => {
+  const ok = otlpSpan({ spanId: "00f067aa0ba902c1" });
+  const result = mapOtlpRequest(
+    req([
+      ok,
+      otlpSpan({ spanId: "00f067aa0ba902c2", startTimeUnixNano: "99999999999999999999999", endTimeUnixNano: "99999999999999999999999" }),
+      otlpSpan({ spanId: "00f067aa0ba902c3", startTimeUnixNano: "1000000", endTimeUnixNano: plus(0) }),
+    ]),
+  );
+  expect(result).toMatchObject({ rejected: 2, spans: [{ id: "00f067aa0ba902c1" }] });
+  // A line number too big for the database: the source is dropped, the span kept.
+  const big = mapOtlpRequest(req([otlpSpan({ attributes: { "code.filepath": "app/x.py", "code.lineno": 2 ** 31 } })]));
+  expect(big.spans[0]!.source).toBeUndefined();
+});
+
+test("a bare file name (no directory, e.g. a Java frame) is shown but never becomes a GitHub link", () => {
+  const sha = "c".repeat(40);
+  const stacktrace = "x\n\tat com.acme.RegistrationService.register(RegistrationService.java:57)";
+  const { spans } = mapOtlpRequest(
+    req(
+      [
+        otlpSpan({ status: { code: 2, message: "boom" }, events: [{ name: "exception", attributes: { "exception.stacktrace": stacktrace } }] }),
+        otlpSpan({ spanId: "00f067aa0ba902b8", status: { code: 2, message: "boom" }, attributes: { "code.filepath": "/srv/app/svc/x.py", "code.lineno": 4 } }),
+      ],
+      { "devlens.commit_sha": sha, "devlens.repo_root": "/srv/app" },
+    ),
+  );
+  expect(spans[0]).toMatchObject({ source: { file: "RegistrationService.java", line: 57 } });
+  expect(spans[0]!.attributes.commitSha).toBeUndefined(); // no commit, so no link can be built
+  expect(spans[1]).toMatchObject({ source: { file: "svc/x.py", line: 4 }, attributes: { commitSha: sha } });
+});
+
+test("database span names that hold a statement are replaced by operation and table", () => {
+  const { spans } = mapOtlpRequest(
+    req([
+      otlpSpan({ name: "INSERT INTO users (email) VALUES ('a@b.c')", attributes: { "db.system": "mysql", "db.statement": "INSERT INTO users (email) VALUES ('a@b.c')" } }),
+      otlpSpan({ spanId: "00f067aa0ba902b8", name: "SELECT shop", attributes: { "db.system": "postgresql", "db.operation.name": "SELECT", "db.collection.name": "orders" } }),
+    ]),
+  );
+  expect(spans.map((s) => s.name)).toEqual(["INSERT users", "SELECT orders"]);
+  expect(JSON.stringify(spans)).not.toContain("a@b.c");
+});

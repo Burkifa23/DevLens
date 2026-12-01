@@ -89,3 +89,10 @@ test("node ES modules: file:// URLs in frames are read as paths", () => {
   // Percent-encoded characters (a space in a folder name) are decoded.
   expect(sourceFromStacktrace("    at f (file:///srv/my%20app/x.js:3:1)", "/srv/my app")).toEqual({ file: "x.js", line: 3 });
 });
+
+test("a hostile 1 MiB single-line stack trace is handled quickly (no regex blow-up)", () => {
+  const lines = ["   at a" + "( in )".repeat(150_000), "    at " + "a (".repeat(300_000), "x".repeat(1_000_000)];
+  const started = performance.now();
+  for (const l of lines) sourceFromStacktrace(l, "/srv/app");
+  expect(performance.now() - started).toBeLessThan(200);
+});

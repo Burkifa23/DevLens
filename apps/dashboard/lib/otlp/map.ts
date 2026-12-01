@@ -72,6 +72,9 @@ function attributesOf(span: OtlpSpan, commitSha: string | undefined): Span["attr
  */
 const firstLine = (text: string | undefined): string | undefined => str(text?.split(/\r?\n/)[0]?.trim());
 
+/** The longest error message stored (the span schema's limit). */
+const MAX_MESSAGE = 8000;
+
 /** Messages that are SQL errors, whose quoted parts are values (H2: VALUES ( 'a@b.c' ), MySQL: Duplicate entry 'a@b.c'). */
 const SQL_ERROR = /\b(SQL|VALUES|Duplicate entry|constraint)\b/i;
 
@@ -87,21 +90,23 @@ function hideSqlValues(message: string | undefined, database: boolean): string |
 
 /** "Type: message" from the first exception event, else the status message (first lines only), else nothing. */
 function errorMessageOf(span: OtlpSpan): string | undefined {
+  // Cut to the stored maximum *before* any regex runs, so the work is bounded.
+  const capped = (v: OtlpValue | undefined) => str(v)?.slice(0, MAX_MESSAGE);
   const exception = span.events.find((e) => e.name === "exception");
   if (exception) {
-    const type = firstLine(str(exception.attributes["exception.type"]));
-    const message = firstLine(str(exception.attributes["exception.message"]));
+    const type = firstLine(capped(exception.attributes["exception.type"]));
+    const message = firstLine(capped(exception.attributes["exception.message"]));
     const text = type && message ? `${type}: ${message}` : (message ?? type);
     if (text) return text;
   }
-  return firstLine(span.status.message);
+  return firstLine(capped(span.status.message));
 }
 
 /** `code.file.path`/`code.line.number` (or the older `code.filepath`/`code.lineno`), else the exception's stack trace. */
 function sourceOf(span: OtlpSpan, repoRoot: string | undefined): Span["source"] {
   const file = str(attr(span.attributes, "code.file.path", "code.filepath"));
   const line = int(attr(span.attributes, "code.line.number", "code.lineno"));
-  if (file && line !== undefined && line > 0) {
+  if (file && line !== undefined && line > 0 && line <= MAX_INT) {
     // Reuse the stack parser's path rules by handing it a one-frame Python-style trace.
     const located = sourceFromStacktrace(`  File "${file}", line ${line}, in f`, repoRoot);
     if (located) return located;
@@ -113,6 +118,9 @@ function sourceOf(span: OtlpSpan, repoRoot: string | undefined): Span["source"] 
 /** Nanoseconds per millisecond, and zero, as BigInt (the dashboard targets ES2017, so no `1n` literals). */
 const NS_PER_MS = BigInt(1_000_000);
 const ZERO = BigInt(0);
+/** Limits that keep a span storable: JS Date's range, and Postgres `integer` for the duration and line. */
+const MAX_DATE_MS = BigInt(8_640_000_000_000_000);
+const MAX_INT = 2_147_483_647;
 
 /** ISO time of a nanosecond timestamp, at millisecond precision (exact: BigInt, no float rounding). */
 const isoOfNanos = (nanos: bigint): string => new Date(Number(nanos / NS_PER_MS)).toISOString();
@@ -128,6 +136,9 @@ function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string
     return null;
   }
   if (start <= ZERO || end < start) return null;
+  // Out-of-range numbers reject only this span; otherwise toISOString or the database insert
+  // would throw and lose the whole batch.
+  if (start / NS_PER_MS > MAX_DATE_MS || (end - start) / NS_PER_MS > BigInt(MAX_INT)) return null;
 
   const failed = span.status.code === STATUS_CODE_ERROR;
   const errorMessage = failed ? hideSqlValues(errorMessageOf(span), kindOf(span) === "database")?.slice(0, 8000) : undefined;
@@ -135,19 +146,30 @@ function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string
     ? sourceOf(span, repoRoot)
     : undefined;
   const parent = span.parentSpanId && !/^0+$/.test(span.parentSpanId) ? span.parentSpanId : undefined;
+  const kind = kindOf(span);
+  const attributes = attributesOf(span, commitSha);
+  // A bare file name (a Java or .NET frame has no directory) is shown, but a GitHub link built
+  // from it would point at the repository root and 404, so this span gets no commit to link with.
+  if (source && !source.file.includes("/")) delete attributes.commitSha;
+  // Older conventions allow the statement itself as a database span's name, values included:
+  // name it by operation and table instead.
+  const name =
+    kind === "database" && DML.test(span.name)
+      ? [attributes.operation, attributes.model].filter(Boolean).join(" ") || "database query"
+      : span.name;
 
   const candidate = {
     id: span.spanId,
     traceId: span.traceId,
     ...(parent && { parentSpanId: parent }),
-    name: span.name.slice(0, 200),
-    kind: kindOf(span),
+    name: name.slice(0, 200),
+    kind,
     startTime: isoOfNanos(start),
     durationMs: Number((end - start) / NS_PER_MS),
     status: failed ? "error" : "ok",
     ...(errorMessage && { errorMessage }),
     ...(source && { source }),
-    attributes: attributesOf(span, commitSha),
+    attributes,
   };
   const parsed = SpanSchema.safeParse(candidate);
   return parsed.success ? parsed.data : null;

@@ -240,6 +240,7 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 ### How it works
 
 - **`/demo`** shows the full explorer (lanes, Explore / Walk through, Replay) on `demoTrace`, a sample of the demo app's duplicate-registration failure bundled in `lib/demo-trace.ts`. No login, no database: the page imports the spans directly and passes `demo` to `TraceExplorer`, which swaps the export buttons for a sign-up link.
+- **The landing page** (`/`) leads with "Follow a failure from the click to the database." and two paths side by side: **Try the demo** (`/demo`, no account) and **Use it on your project** (`/signup`). Under them, `TracePreview` plays the same sample trace's walk-through once (a step every 1.6 s, the sentence as a caption), ending on the root cause. It reuses the explorer's own pieces (`toFlow`, `SpanNode`, `laneBands`, `styleEdges`, `explainSteps`), and the graph is `inert`, so keyboard and screen-reader users skip it and get the caption. With reduced motion it shows the final step at once. Signed-in users see "Your projects" instead.
 - The sample copies exactly what the SDKs record for that failure (names, kinds, `method`/`path`/`httpStatus`, `model`/`operation`, the `"P2002: …"` message) and its two `file:line` values point at the real lines in `apps/demo-app`. Only the ids and timestamps are invented.
 
 ### Key files
@@ -247,6 +248,9 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | Path | Role |
 |---|---|
 | `app/demo/page.tsx` | The public demo page |
+| `app/page.tsx` | The landing page: hero, two paths, preview, "How it works" |
+| `components/trace-preview.tsx` | The autoplaying, read-only lane graph on the landing page |
+| `components/lane-band.tsx` | Also `laneBands` and `styleEdges`, shared by the explorer and the preview |
 | `lib/demo-trace.ts` | The bundled sample trace |
 | `test/demo-trace.test.ts` | It's valid span data, fails at `DemoUser.create`, gives 5 walk-through steps, holds no email |
 | `e2e/demo.spec.ts` (repo root) | `/demo` works signed out: one root cause, no export, walk-through reaches the source line |
@@ -255,6 +259,7 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 
 - **Why can `/demo` be public safely?** It never reads a session or the database. Its spans are a constant bundled with the app, with made-up ids and no personal data, and demo mode has no export, so no endpoint is called. Real traces stay behind `requireUserId` and `getOwnedProject` as before.
 - **Why bundle a sample instead of showing a real trace?** Real traces belong to a signed-in owner. A bundled sample also works when the database is down or asleep (free Neon/Render tiers sleep), so the demo never fails in front of an audience.
+- **Why is the landing graph `inert`?** It's a picture of what DevLens does, not a control. Without `inert`, keyboard users would tab through five node buttons that do nothing. The caption beside it is announced as it changes, so screen-reader users still get the story.
 - **How do we know the sample is honest?** A unit test checks it against the same `SpanSchema` ingest uses, and that its failing path and walk-through match the real failure. Its source lines were checked against the demo app's code.
 
 ## Agent access (Task 12)

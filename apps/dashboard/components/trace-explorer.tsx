@@ -8,44 +8,19 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { StoredSpan } from "@devlens/shared";
 import { Button } from "@/components/ui/button";
 import { SpanInspector } from "@/components/span-inspector";
-import { LaneBand, type LaneFlowNode } from "@/components/lane-band";
+import { LaneBand, laneBands, styleEdges } from "@/components/lane-band";
 import { focusSpanNode, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowNode } from "@/components/span-node";
 import { TraceWaterfall } from "@/components/trace-waterfall";
 import { prefersReducedMotion, REPLAY_STEP_MS, WalkThrough } from "@/components/walk-through";
 import { explainSteps } from "@/lib/explain";
 import { drawDelayMs } from "@/lib/live";
-import { edgeLabel } from "@/lib/span-labels";
 import {
-  COLUMN_GAP, defaultCollapsed, failurePath, LANE_HEIGHT, LANES, laneOf, neighbour, NODE_HEIGHT, NODE_WIDTH, spanDepths, toFlow,
+  defaultCollapsed, failurePath, neighbour, NODE_HEIGHT, NODE_WIDTH, spanDepths, toFlow,
 } from "@/lib/trace-graph";
 import { cn } from "cn";
 
 // Defined once, outside the component: React Flow warns if nodeTypes is a new object each render.
 const nodeTypes = { span: SpanNode, lane: LaneBand };
-
-/** How far lane bands reach past the first and last column, in pixels. */
-const LANE_PAD = 32;
-
-/**
- * One background band per lane (Browser, Server, Database), wide enough for `columns` columns.
- * Bands are React Flow nodes so they pan and zoom with the graph; they sit behind the spans
- * and let pointer events through.
- */
-function laneBands(columns: number): LaneFlowNode[] {
-  const width = Math.max(1, columns) * (NODE_WIDTH + COLUMN_GAP) - COLUMN_GAP + 2 * LANE_PAD;
-  return LANES.map((lane, i) => ({
-    id: `lane-${lane}`,
-    type: "lane",
-    position: { x: -LANE_PAD, y: i * LANE_HEIGHT },
-    width,
-    height: LANE_HEIGHT,
-    data: { lane },
-    zIndex: -1,
-    selectable: false,
-    focusable: false,
-    style: { pointerEvents: "none" },
-  }));
-}
 
 /**
  * How long the first-draw animation styles stay on (Task 14): the longest draw is an 800 ms delay,
@@ -260,40 +235,7 @@ export function TraceExplorer({
     () => (drawIn ? new Map(spans.map((s) => [s.id, drawDelayMs(depths.get(s.id) ?? 0)])) : null),
     [drawIn, spans, depths],
   );
-  const edges: Edge[] = useMemo(
-    () =>
-      flow.edges.map((e) => {
-        const failing = onPath.has(e.source) && onPath.has(e.target);
-        // During the first draw an edge fades in with its child node; a failing edge turns red after.
-        const delay = drawDelays?.get(e.target);
-        const animation =
-          delay === undefined
-            ? undefined
-            : `devlens-fade-in 200ms ease-out ${delay}ms backwards` +
-              (failing ? `, devlens-fail-stroke 400ms ease-out ${delay + 200}ms backwards` : "");
-        const style = { ...(failing && { stroke: "var(--status-error)", strokeWidth: 2 }), ...(animation && { animation }) };
-        // Only edges that cross lanes get a label: those are the real hops (browser → server is
-        // the HTTP request, server → database is the query). Same-lane edges are in-process calls,
-        // and their label would repeat the next hop's in a gap too narrow to read.
-        const crossesLane = laneOf(spanById.get(e.source)!.kind) !== laneOf(spanById.get(e.target)!.kind);
-        const label = (crossesLane && edgeLabel(spanById.get(e.target)!)) || undefined;
-        return {
-          ...e,
-          type: "smoothstep",
-          style,
-          label,
-          // The label fades in with its edge, so it never appears before the nodes it joins.
-          labelStyle: { fontFamily: "var(--font-mono, ui-monospace, monospace)", fontSize: 11, ...(delay !== undefined && { animation: `devlens-fade-in 200ms ease-out ${delay}ms backwards` }) },
-          labelBgStyle: delay !== undefined ? { animation: `devlens-fade-in 200ms ease-out ${delay}ms backwards` } : undefined,
-          labelBgPadding: [4, 2] as [number, number],
-          labelBgBorderRadius: 4,
-          // After the draw-in, the failing path's dashes flow towards the failure (React Flow's
-          // built-in "animated" edge; the global reduced-motion rule stops it).
-          animated: failing && !drawDelays,
-        };
-      }),
-    [flow.edges, onPath, drawDelays, spanById],
-  );
+  const edges: Edge[] = useMemo(() => styleEdges(flow.edges, spanById, onPath, drawDelays), [flow.edges, onPath, drawDelays, spanById]);
 
   // A selection without the failing span exports little; the status line says so.
   const missingFailure =

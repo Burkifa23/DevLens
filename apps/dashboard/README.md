@@ -190,6 +190,8 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
    - Each node is a real `<button>`, so Tab and Enter work too, and the **arrow keys** move between nodes (`neighbour`).
    - "Fit to view" stops at half size (`minZoom: 0.5`), so a long trace or a phone shows readable nodes and you pan for the rest.
    - The **Timeline** tab draws the same spans as a waterfall.
+   - **Explore / Walk through** (shown only when the trace failed). Walk through replaces the inspector with the `WalkThrough` panel: "Step N of M", the span's name and a plain sentence from `explainSteps` (lib/explain.ts), with Prev / Next and one dot per step. Path nodes show their step number, the current one is ringed and centred (`FollowStep`), and nodes off the path are dimmed. Clicking a path node jumps to its step. The last step is the root cause and shows its `file:line`, linked to GitHub when the server built a link.
+   - **▶ Replay** starts the walk-through at step 1 and moves on every 1.6 s (`REPLAY_STEP_MS`), stopping at the root cause. Any manual step, switching to Explore or leaving the page stops it. With reduced motion on, it opens step 1 and doesn't autoplay.
 3. **Selection** is one piece of state shared by both tabs. Click selects a span, and shift-click adds or removes one. The **inspector** shows the selected spans: kind, status, HTTP status, duration, start, source (a link only if the server built one), which key sent it, the error and the attributes. Everything is rendered as plain text, because it's telemetry, not trusted content.
 4. **Export**: "Copy context for AI" and "Download JSON" both call `GET /api/projects/:projectId/traces/:traceId/context`, adding `spans=…` when something is selected. Download gets the JSON. Copy adds `format=markdown` and gets a prompt: a title, the task, the summary and the same JSON, ready to paste into an agent. Both are used unchanged. The JSON starts with a `summary` sentence (what failed, the error, `file:line`, the path) and a `guide` explaining the task and each field. If the selection leaves out the failing span, the status line warns that the export won't contain it. If the request fails (401, 404, 400 or a network error), the page shows a message and copies nothing, so a stale or partial export never reaches an agent.
 5. **The context route** checks, in order:
@@ -211,6 +213,9 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | `components/trace-explorer.tsx` | Tabs, focus toggle, selection, collapse, export buttons, React Flow canvas |
 | `components/span-node.tsx` | One graph node (kind icon, name, status chip, `file:line`, timing bar, orphan, "+N", arrow keys); `KIND_STYLE`, `formatDuration`, `focusSpanNode` |
 | `components/lane-band.tsx` | The Browser / Server / Database lane backgrounds |
+| `components/walk-through.tsx` | The Walk-through panel, `REPLAY_STEP_MS`, `prefersReducedMotion` |
+| `lib/explain.ts` | `explainSteps`: the failing path as plain sentences, built only from span fields |
+| `test/explain.test.ts` | The exact sentences, unknown Prisma codes, non-Prisma errors, no failure |
 | `components/span-inspector.tsx` | Details panel for the selected spans |
 | `components/trace-waterfall.tsx` | The Timeline tab |
 | `test/context-route.test.ts` | Ownership, selection escape, no-store, size cap, no CORS, Markdown format |
@@ -226,6 +231,8 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why is every node a `<button>`?** Keyboard and screen-reader users need to reach and select spans too. A real button gets focus, Enter/Space and an accessible name for free.
 - **How do the arrow keys decide where to go?** The node calls back to the explorer, which asks the pure function `neighbour(nodes, id, key)`. Left/Right go to the previous/next column (one node per column); Up/Down go to the closest node, by column, in the next lane that has any. It's unit-tested in `test/trace-graph.test.ts` without a browser.
 - **Why are only lane-crossing edges labelled?** Those are the real hops: browser → server is an HTTP request, server → database is a query. Same-lane edges are calls inside one process, and labelling them repeated the next hop's label in a gap too narrow to read.
+- **Why is the walk-through not written by an AI?** Each sentence is a template filled from span fields (kind, name, method, path, status, model, operation, Prisma code). The same trace always gives the same words, every word can be traced back to a field, and nothing can be invented. An AI summary could be wrong in ways nobody would notice, and DevLens's job is evidence.
+- **How does Replay stop cleanly?** It's one `useEffect` that sets one `setTimeout` for the next step. React runs the effect's cleanup (`clearTimeout`) whenever the step, the playing flag or the mode changes, or the explorer unmounts, so a stale timer can never fire. The global CSS rule can't stop JavaScript timers, so Replay checks `prefers-reduced-motion` itself.
 - **Why are graph and timeline selections the same state?** They're two views of the same spans. Keeping one selection means what you pick in the timeline is what the inspector shows and what the export includes.
 
 ## Agent access (Task 12)

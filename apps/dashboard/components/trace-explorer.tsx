@@ -2,7 +2,7 @@
 
 import "@xyflow/react/dist/style.css";
 import { Background, Controls, MiniMap, ReactFlow, useNodesInitialized, useReactFlow, type Edge, type Node } from "@xyflow/react";
-import { Copy, Download } from "lucide-react";
+import { Copy, Download, Play, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { StoredSpan } from "@devlens/shared";
 import { Button } from "@/components/ui/button";
@@ -10,10 +10,12 @@ import { SpanInspector } from "@/components/span-inspector";
 import { LaneBand, type LaneFlowNode } from "@/components/lane-band";
 import { focusSpanNode, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowNode } from "@/components/span-node";
 import { TraceWaterfall } from "@/components/trace-waterfall";
+import { prefersReducedMotion, REPLAY_STEP_MS, WalkThrough } from "@/components/walk-through";
+import { explainSteps } from "@/lib/explain";
 import { drawDelayMs } from "@/lib/live";
 import { edgeLabel } from "@/lib/span-labels";
 import {
-  COLUMN_GAP, defaultCollapsed, failurePath, LANE_HEIGHT, LANES, laneOf, neighbour, NODE_WIDTH, spanDepths, toFlow,
+  COLUMN_GAP, defaultCollapsed, failurePath, LANE_HEIGHT, LANES, laneOf, neighbour, NODE_HEIGHT, NODE_WIDTH, spanDepths, toFlow,
 } from "@/lib/trace-graph";
 import { cn } from "cn";
 
@@ -88,6 +90,23 @@ function RefitOnResize({ target }: { target: RefObject<HTMLElement | null> }) {
   return null;
 }
 
+/**
+ * In Walk-through mode, keeps the current step's node in view: pans (without zooming) so it is
+ * centred, smoothly unless the user asked for reduced motion. Must render inside <ReactFlow>.
+ */
+function FollowStep({ nodeId }: { nodeId: string | null }) {
+  const { getNode, getZoom, setCenter } = useReactFlow();
+  useEffect(() => {
+    const node = nodeId ? getNode(nodeId) : undefined;
+    if (!node) return;
+    void setCenter(node.position.x + NODE_WIDTH / 2, node.position.y + NODE_HEIGHT / 2, {
+      zoom: getZoom(),
+      duration: prefersReducedMotion() ? 0 : 400,
+    });
+  }, [nodeId, getNode, getZoom, setCenter]);
+  return null;
+}
+
 /** What each failed context request means for the user. */
 const EXPORT_ERRORS: Record<number, string> = {
   401: "Your session has expired. Sign in again, then retry.",
@@ -135,6 +154,12 @@ export function TraceExplorer({
   const [collapsed, setCollapsed] = useState(() => defaultCollapsed(spans));
   const [selected, setSelected] = useState<string[]>([]);
   const [tab, setTab] = useState<"graph" | "timeline">("graph");
+  // Walk-through (only offered when something failed): which step is shown, and whether Replay
+  // is stepping through on its own.
+  const steps = useMemo(() => explainSteps(spans), [spans]);
+  const [mode, setMode] = useState<"explore" | "walk">("explore");
+  const [stepIndex, setStepIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
   // Task 14 draw-in: on for the first second after the explorer opens, then off for good.
   const [drawIn, setDrawIn] = useState(true);
@@ -144,9 +169,56 @@ export function TraceExplorer({
   }, []);
   const canvasRef = useRef<HTMLElement>(null);
 
+  // Replay: one timer per step. The cleanup clears it whenever the step changes, Replay stops,
+  // the mode changes or the explorer unmounts, so a timer can never fire on stale state.
+  useEffect(() => {
+    if (!playing || stepIndex >= steps.length - 1) return;
+    const timer = setTimeout(() => {
+      const next = stepIndex + 1;
+      setStepIndex(next);
+      if (next === steps.length - 1) setPlaying(false); // reached the root cause: Replay is done
+    }, REPLAY_STEP_MS);
+    return () => clearTimeout(timer);
+  }, [playing, stepIndex, steps.length]);
+
+  function showMode(next: "explore" | "walk") {
+    setMode(next);
+    setPlaying(false);
+    if (next === "walk") setTab("graph"); // the walk-through highlights nodes in the graph
+  }
+
+  /** Jumps to a step by hand, which also stops Replay. */
+  function goToStep(i: number) {
+    setPlaying(false);
+    setStepIndex(Math.max(0, Math.min(steps.length - 1, i)));
+  }
+
+  /** Replay: start the walk-through from step 1; autoplay unless reduced motion is on. */
+  function replay() {
+    if (playing) return setPlaying(false);
+    setMode("walk");
+    setTab("graph");
+    setStepIndex(0);
+    setPlaying(!prefersReducedMotion());
+  }
+
+  const walk = useMemo(
+    () =>
+      mode === "walk" && steps.length > 0
+        ? { currentId: steps[stepIndex].spanId, stepOf: new Map(steps.map((st, i) => [st.spanId, i + 1])) }
+        : null,
+    [mode, steps, stepIndex],
+  );
+
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
   function select(id: string, additive: boolean) {
+    // In Walk-through mode a click on a step's node jumps to that step instead of selecting.
+    if (walk) {
+      const step = walk.stepOf.get(id);
+      if (step !== undefined) goToStep(step - 1);
+      return;
+    }
     setSelected((current) => {
       if (!additive) return current.length === 1 && current[0] === id ? [] : [id];
       return current.includes(id) ? current.filter((s) => s !== id) : [...current, id];
@@ -303,6 +375,31 @@ export function TraceExplorer({
           ))}
         </div>
 
+        {steps.length > 0 && (
+          <div className="flex items-center gap-2">
+            <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg border p-0.5">
+              {(["explore", "walk"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m}
+                  onClick={() => showMode(m)}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    mode === m ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                  )}
+                >
+                  {m === "explore" ? "Explore" : "Walk through"}
+                </button>
+              ))}
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={replay} aria-label={playing ? "Stop replay" : "Replay"}>
+              {playing ? <Square aria-hidden /> : <Play aria-hidden />} {playing ? "Stop" : "Replay"}
+            </Button>
+          </div>
+        )}
+
         <label className={cn("flex items-center gap-2 text-sm", !hasError && "text-muted-foreground")}>
           <input
             type="checkbox"
@@ -353,7 +450,7 @@ export function TraceExplorer({
               aria-labelledby="tab-graph"
               className="h-96 overflow-hidden rounded-lg border [color-scheme:light_dark]"
             >
-              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, drawDelays, walk: null }}>
+              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, drawDelays, walk }}>
                 <ReactFlow
                   // Remount when focus changes so the view re-fits the new set of nodes.
                   key={String(focusFailure)}
@@ -377,6 +474,7 @@ export function TraceExplorer({
                   onNodeClick={() => {}}
                 >
                   <RefitOnResize target={canvasRef} />
+                  {walk && <FollowStep nodeId={walk.currentId} />}
                   <Background />
                   <Controls showInteractive={false} />
                   <MiniMap
@@ -384,6 +482,8 @@ export function TraceExplorer({
                     // failure usually ends bottom right (last column, Database lane) and browser spans
                     // come first, so the top-right corner is the emptiest.
                     position="top-right"
+                    // Small: the lane canvas is short, and a big minimap would hide nodes.
+                    style={{ width: 120, height: 80 }}
                     className="hidden md:block"
                     pannable
                     zoomable
@@ -406,13 +506,17 @@ export function TraceExplorer({
           )}
         </div>
 
-        <SpanInspector
-          spans={selectedSpans}
-          sourceLinks={sourceLinks}
-          collapsible={collapsible}
-          collapsed={collapsed}
-          onToggleCollapse={toggleCollapse}
-        />
+        {walk ? (
+          <WalkThrough steps={steps} index={stepIndex} onIndex={goToStep} sourceLinks={sourceLinks} />
+        ) : (
+          <SpanInspector
+            spans={selectedSpans}
+            sourceLinks={sourceLinks}
+            collapsible={collapsible}
+            collapsed={collapsed}
+            onToggleCollapse={toggleCollapse}
+          />
+        )}
       </div>
     </div>
   );

@@ -49,8 +49,8 @@ All features work, but the explorer is a plain top-down tree and the landing pag
 
 Built only from span fields, by a small pure helper (unit-tested):
 
-- Into an `http` span: `method path → httpStatus` from the sanitized attributes, using whichever exist (e.g. `POST /api/orders → 409`).
-- Into a `database` span: `model.operation` from the attributes, plus the Prisma code on failure (e.g. `Order.create → P2002`). The SDK stores no code attribute; `prismaMessage` prefixes it to `errorMessage` (`"P2002: …"`), so the helper reads it with `/^(P\d{4}):/` and shows nothing if absent.
+- Into an `http` span: `method path → httpStatus` from the sanitized attributes, using whichever exist (e.g. `POST /api/register → 409`).
+- Into a `database` span: `model.operation` from the attributes, plus the Prisma code on failure (e.g. `DemoUser.create → P2002`). The SDK stores no code attribute; `prismaMessage` prefixes it to `errorMessage` (`"P2002: …"`), so the helper reads it with `/^(P\d{4}):/` and shows nothing if absent.
 - Otherwise no label.
 
 Available attributes are fixed by the sanitizer allowlist (`method`, `path`, `httpStatus`, `model`, `operation`, `commitSha`); labels use nothing else.
@@ -70,7 +70,7 @@ Failing-path edges are red; outside reduced motion they get a flowing dash.
 ## 2. Explore / Walk through
 
 - A segmented control **Explore | Walk through** next to Graph / Timeline (Walk through only when the trace failed).
-- `explainSteps(spans): Step[]` in `lib/explain.ts`, a pure function over the failure path. Each step has the span id, a title and one or two plain sentences from span fields, e.g. "The browser sent POST /api/orders.", "The server ran createOrder.", "The database rejected Order.create with P2002 (unique constraint failed)." A small table maps known Prisma codes to short meanings; unknown codes are shown as-is.
+- `explainSteps(spans): Step[]` in `lib/explain.ts`, a pure function over the failure path. Each step has the span id, a title and one or two plain sentences from span fields, e.g. "The browser sent POST /api/register and got 409 back.", "The server ran RegistrationService.registerUser, which failed.", "The database rejected DemoUser.create with P2002 (a unique constraint failed)." A small table maps known Prisma codes to short meanings; unknown codes are shown as-is.
 - Walk-through panel (replaces the inspector in this mode): step N of M, sentence, Prev / Next, dots; nodes off the path are dimmed; the current node is highlighted and scrolled into view. The last step shows `file:line` and the GitHub link when one exists.
 - **▶ Replay**: walk-through on autoplay (~1.6 s per step), stoppable. Under reduced motion Replay does not autoplay; it opens the walk-through at step 1.
 - Explore mode: selection, inspector and export exactly as now.
@@ -79,7 +79,7 @@ Failing-path edges are red; outside reduced motion they get a flowing dash.
 
 ### `/demo`
 
-- `lib/demo-trace.ts`: ~6 `StoredSpan`s modelled on the demo app's duplicate-order failure (click → POST → `createOrder` → Prisma `Order.create` → P2002). Fake ids, no secrets, no PII, plausible `file:line`.
+- `lib/demo-trace.ts`: ~6 `StoredSpan`s modelled on the demo app's duplicate-registration failure (click → `POST /api/register` → `RegistrationService.registerUser` → Prisma `DemoUser.create` → P2002). Fake ids, no secrets, no PII, plausible `file:line`.
 - `app/demo/page.tsx` renders `TraceExplorer` with `demo` mode: export buttons replaced by "Sign up to export this for your AI agent"; `sourceLinks` empty (the `file:line` chip still shows).
 - Public: `proxy.ts` matches only `/projects/:path*`, so no change is needed. No database access. This is the viva fallback if the database is down.
 
@@ -104,7 +104,7 @@ Projects, trace table, settings and auth adopt the mockup's tokens (lane colours
 ## Testing
 
 - Unit (Vitest): lane assignment and columns, overlap-free positions, edge labels (with and without data), `explainSteps` (normal failure, unknown error code, no failure, orphans), demo fixture passes the shared span schema.
-- Component: arrow-key navigation, walk-through Prev/Next and last step link, Replay respects reduced motion, demo mode hides export.
+- Keyboard navigation logic is a pure `neighbour()` function, unit-tested. Vitest runs in `node` with no DOM library and no new dependencies are allowed, so UI behaviour (arrow keys, walk-through Prev/Next and last-step link, Replay, demo mode hiding export) is tested in Playwright.
 - e2e (Playwright): existing suite green; new test that `/demo` loads signed out, shows one `span-node-error`, and walks to the last step.
 
 ## Documentation

@@ -65,7 +65,6 @@ function isSafe(file: string): boolean {
     !file.startsWith("/") &&
     !/^[a-z][a-z0-9+.-]*:/i.test(file) &&
     !file.split("/").includes("..") &&
-    // eslint-disable-next-line no-control-regex -- matching control characters is the point
     !/[\u0000-\u001f\u007f]/.test(file)
   );
 }

@@ -31,7 +31,7 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 | `packages/shared` | The contract everyone agrees on: the `Span` shape, `traceparent` helpers, the sanitizer |
 | `packages/sdk-browser` | Records user actions and their `fetch` calls in the browser; captures uncaught errors |
 | `packages/sdk-node` | Records server requests, service functions and Prisma queries; sends them with the secret key |
-| `apps/dashboard` | Stores spans, logs users in, lists traces, draws the explorer, exports AI context |
+| `apps/dashboard` | Stores spans, logs users in, lists traces, draws the explorer (Browser / Server / Database lanes, plain-language walk-through), exports AI context; public landing page and `/demo` on a bundled sample trace |
 | `apps/demo-app` | A small registration app with intentional bugs, used to demonstrate and test DevLens |
 | `packages/mcp` | MCP server an AI coding agent runs locally: read-only tools that fetch failing traces and their AI context with a read token |
 
@@ -90,6 +90,7 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 - **Bounded SDK overhead.** Errors in capture/export must not change application results; capture/delivery still consume CPU, memory and network. Both exporters cap retained spans (including in flight) at 500/1 MiB, discard newest overflow and oversized spans, send ≤100 spans/48 KiB at once, allow one in-flight request, abort at 2 s and retry at most once after 1 s for transient failure. Other 4xx discard; 429 also pauses delivery 60 s. Node wrappers never await export; pagehide sends one best-effort bounded batch. The plan's SDK delivery policy defines counters, timing and loss tests. Loss on exit/outage is expected; measure on/off demo overhead rather than claim zero overhead.
 - **Safe links.** Only a validated `https://github.com/owner/repo`, full commit SHA and captured safe relative path/positive line form a link; omit invalid/missing evidence. Inspector and context use the same server helper. Browser-public source claims do not generate links. Links remain telemetry claims, not repository verification.
 - **Health checks reveal nothing.** `/api/health` returns only `{ ok, db }`, never error text or settings.
+- **Public demo holds no real data.** `/` and `/demo` are the only public pages besides login/signup. `/demo` renders the explorer on `lib/demo-trace.ts`, a sample trace bundled with the app (made-up ids, no personal data, `file:line` pointing at the real demo-app lines). It reads no session and no database and runs the explorer in `demo` mode, which has no export, so no route serves trace data without auth. `proxy.ts` still matches only `/projects/:path*`; every protected page and route keeps its own session check.
 
 ## 6b. Deployment
 

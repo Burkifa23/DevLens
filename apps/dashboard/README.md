@@ -235,6 +235,28 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **How does Replay stop cleanly?** It's one `useEffect` that sets one `setTimeout` for the next step. React runs the effect's cleanup (`clearTimeout`) whenever the step, the playing flag or the mode changes, or the explorer unmounts, so a stale timer can never fire. The global CSS rule can't stop JavaScript timers, so Replay checks `prefers-reduced-motion` itself.
 - **Why are graph and timeline selections the same state?** They're two views of the same spans. Keeping one selection means what you pick in the timeline is what the inspector shows and what the export includes.
 
+## Demo and landing (UI redesign)
+
+### How it works
+
+- **`/demo`** shows the full explorer (lanes, Explore / Walk through, Replay) on `demoTrace`, a sample of the demo app's duplicate-registration failure bundled in `lib/demo-trace.ts`. No login, no database: the page imports the spans directly and passes `demo` to `TraceExplorer`, which swaps the export buttons for a sign-up link.
+- The sample copies exactly what the SDKs record for that failure (names, kinds, `method`/`path`/`httpStatus`, `model`/`operation`, the `"P2002: …"` message) and its two `file:line` values point at the real lines in `apps/demo-app`. Only the ids and timestamps are invented.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `app/demo/page.tsx` | The public demo page |
+| `lib/demo-trace.ts` | The bundled sample trace |
+| `test/demo-trace.test.ts` | It's valid span data, fails at `DemoUser.create`, gives 5 walk-through steps, holds no email |
+| `e2e/demo.spec.ts` (repo root) | `/demo` works signed out: one root cause, no export, walk-through reaches the source line |
+
+### Viva questions
+
+- **Why can `/demo` be public safely?** It never reads a session or the database. Its spans are a constant bundled with the app, with made-up ids and no personal data, and demo mode has no export, so no endpoint is called. Real traces stay behind `requireUserId` and `getOwnedProject` as before.
+- **Why bundle a sample instead of showing a real trace?** Real traces belong to a signed-in owner. A bundled sample also works when the database is down or asleep (free Neon/Render tiers sleep), so the demo never fails in front of an audience.
+- **How do we know the sample is honest?** A unit test checks it against the same `SpanSchema` ingest uses, and that its failing path and walk-through match the real failure. Its source lines were checked against the demo app's code.
+
 ## Agent access (Task 12)
 
 ### How it works

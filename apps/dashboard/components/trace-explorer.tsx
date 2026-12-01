@@ -3,6 +3,7 @@
 import "@xyflow/react/dist/style.css";
 import { Background, Controls, MiniMap, ReactFlow, useNodesInitialized, useReactFlow, type Edge, type Node } from "@xyflow/react";
 import { Copy, Download, Play, Square } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { StoredSpan } from "@devlens/shared";
 import { Button } from "@/components/ui/button";
@@ -132,15 +133,19 @@ const EXPORT_ERRORS: Record<number, string> = {
  * @param spans all spans of one trace the server has already authorized
  * @param sourceLinks span id → GitHub URL, built and validated on the server
  * @param contextUrl this trace's `/api/projects/:projectId/traces/:traceId/context` URL
+ * @param demo the public `/demo` sample: no export (there is no stored trace to export and no
+ *   session), just a sign-up link in its place. `contextUrl` is unused.
  */
 export function TraceExplorer({
   spans,
   sourceLinks,
   contextUrl,
+  demo = false,
 }: {
   spans: StoredSpan[];
   sourceLinks: Record<string, string>;
   contextUrl: string;
+  demo?: boolean;
 }) {
   const hasError = useMemo(() => failurePath(spans).length > 0, [spans]);
   const failureSpanId = useMemo(() => failurePath(spans).at(-1)?.id, [spans]);
@@ -411,16 +416,26 @@ export function TraceExplorer({
           Focus failing path
         </label>
 
-        <div className="flex flex-wrap items-center gap-2 md:ml-auto">
-          <Button type="button" variant="outline" size="sm" onClick={copyContext} disabled={pending}>
-            <Copy aria-hidden /> Copy context for AI
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={downloadContext} disabled={pending}>
-            <Download aria-hidden /> Download JSON
-          </Button>
-        </div>
+        {!demo && (
+          <div className="flex flex-wrap items-center gap-2 md:ml-auto">
+            <Button type="button" variant="outline" size="sm" onClick={copyContext} disabled={pending}>
+              <Copy aria-hidden /> Copy context for AI
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={downloadContext} disabled={pending}>
+              <Download aria-hidden /> Download JSON
+            </Button>
+          </div>
+        )}
       </div>
 
+      {demo ? (
+        <p className="min-h-5 text-sm text-muted-foreground">
+          <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">
+            Sign up
+          </Link>{" "}
+          to export a failure like this for your AI agent.
+        </p>
+      ) : (
       <p
         role="status"
         aria-live="polite"
@@ -436,6 +451,7 @@ export function TraceExplorer({
                 ? "Export will include the failing path."
                 : "Export will include every span."))}
       </p>
+      )}
 
       {/* Side by side from md up; below md the inspector stacks under the canvas. */}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]">

@@ -454,5 +454,5 @@ Apply the mockup's surface treatment (card radius 12px, chip style, muted lane-l
 - Modify: `docs/superpowers/plans/2026-12-01-ui-redesign.md` (tick boxes)
 
 - [x] **Step 1: Run everything** from the repo root: `npx pnpm typecheck && npx pnpm lint && npx pnpm test && npx pnpm e2e` — Expected: all PASS; paste the summary lines into the hand-off.
-- [ ] **Step 2:** Run `/code-review` on `feat/ui-redesign` against `developer`; fix confirmed findings.
-- [ ] **Step 3:** Write the teammate inspection summary (what changed, how to try `/demo` and Walk through, what to check) as the PR description draft for `feat/ui-redesign` → `developer`. Merging and the Render deploy wait for the human.
+- [x] **Step 2:** Run `/code-review` on `feat/ui-redesign` against `developer`; fix confirmed findings.
+- [x] **Step 3:** Write the teammate inspection summary (what changed, how to try `/demo` and Walk through, what to check) as the PR description draft for `feat/ui-redesign` → `developer`. Merging and the Render deploy wait for the human.

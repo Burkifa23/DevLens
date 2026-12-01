@@ -72,6 +72,17 @@ export function ConnectBackend({ keys, initial = "nextjs" }: { keys: ConnectKeys
           <h3 className="text-sm font-semibold">{backend === "nextjs" || !chosen.zeroCode ? "3. Add the setup code" : "3. Start your app"}</h3>
           <CodeBlock code={steps.run} label={backend === "nextjs" || !chosen.zeroCode ? `Setup code (${chosen.label})` : `Start (${chosen.label})`} />
         </li>
+        {steps.browser && (
+          <li className="grid min-w-0 gap-2">
+            <h3 className="text-sm font-semibold">4. Record the browser (recommended)</h3>
+            <p className="text-sm text-muted-foreground">
+              So the click that started a request joins its trace. Works with any frontend; add your site to the
+              project&apos;s allowed origins.
+            </p>
+            <CodeBlock code={steps.browser.install} label="Install (browser)" />
+            <CodeBlock code={steps.browser.code} label="Browser setup" />
+          </li>
+        )}
       </ol>
     </div>
   );

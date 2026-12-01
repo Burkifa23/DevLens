@@ -49,3 +49,12 @@ test("OpenTelemetry variables are exported, so the app started from the same she
   const { env } = connectSteps("python", { origin: ORIGIN, publicKey: PK });
   for (const line of env.split("\n").filter((l) => !l.startsWith("#"))) expect(line).toMatch(/^export OTEL_[A-Z_]+=".*"$/);
 });
+
+test("OpenTelemetry stacks also get the browser step: the browser SDK with the public key and this dashboard", () => {
+  const steps = connectSteps("python", { origin: ORIGIN, publicKey: PK, secretKey: SK });
+  expect(steps.browser?.install).toBe("npm install @devlenshq/sdk-browser");
+  expect(steps.browser?.code).toContain(`endpoint: "${ORIGIN}/api/ingest"`);
+  expect(steps.browser?.code).toContain(`publicKey: "${PK}"`);
+  expect(steps.browser?.code).not.toContain(SK); // never the secret key in browser code
+  expect(connectSteps("nextjs", { origin: ORIGIN, publicKey: PK }).browser).toBeUndefined(); // already in its setup
+});

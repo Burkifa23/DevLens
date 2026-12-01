@@ -11,7 +11,7 @@ export default function DocsOverview() {
     <DocPage
       href="/docs"
       title="DevLens documentation"
-      lead="DevLens follows one user action from the browser, through your Next.js server, to the database. When something fails, it shows where, in plain words, and hands that evidence to your AI coding agent."
+      lead="DevLens follows one user action from the browser, through your server, to the database. When something fails, it shows where, in plain words, and hands that evidence to your AI coding agent."
     >
       <H2 id="what-you-get">What you get</H2>
       <p>
@@ -39,14 +39,16 @@ export default function DocsOverview() {
           requests so the server knows which trace they belong to.
         </li>
         <li>
-          <strong>On the server</strong>, <code>@devlenshq/sdk-node</code> picks up that header, records the request,
-          the functions you wrap with <code>span</code> and every Prisma query, and notes the file and line where an
-          error was thrown.
+          <strong>On the server</strong>, the request continues the same trace. A Next.js app uses{" "}
+          <code>@devlenshq/sdk-node</code>: it records the request, the functions you wrap with <code>span</code> and
+          every Prisma query. Any other backend (Python, Java, .NET, Go, PHP, Ruby, Node) uses{" "}
+          <Link href="/docs/other-languages">OpenTelemetry</Link>, which records its requests, functions and database
+          queries, mostly with no code changes. Either way, the file and line where an error was thrown are noted.
         </li>
         <li>
-          <strong>Both SDKs</strong> send their spans to the dashboard in small batches, in the background. They never
-          slow down or change what your app returns: if DevLens is unreachable, spans are dropped and your app carries
-          on.
+          <strong>Both sides</strong> send their steps to the dashboard in small batches, in the background. They
+          never slow down or change what your app returns: if DevLens is unreachable, steps are dropped and your app
+          carries on.
         </li>
         <li>
           <strong>The dashboard</strong> joins the spans by trace, works out the failing path, and keeps them per

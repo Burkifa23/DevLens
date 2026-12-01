@@ -19,8 +19,11 @@ export const BACKENDS = [
 
 export type BackendId = (typeof BACKENDS)[number]["id"];
 
-/** The three things to do for one backend: install, environment, run (or the code to add). */
-export type ConnectSteps = { install: string; env: string; run: string; note?: string };
+/**
+ * The things to do for one backend: install, environment, run (or the code to add), and for
+ * OpenTelemetry stacks the browser SDK, so the click that started a request joins the trace.
+ */
+export type ConnectSteps = { install: string; env: string; run: string; note?: string; browser?: { install: string; code: string } };
 
 /** The keys and address to fill in. The secret key is known only right after creating the project. */
 export type ConnectKeys = { origin: string; publicKey: string; secretKey?: string };
@@ -50,8 +53,30 @@ function otelEnv({ origin, secretKey }: ConnectKeys, extra: string[] = []): stri
   ].join("\n");
 }
 
+/**
+ * The browser SDK for a frontend in front of an OpenTelemetry backend: any web app, any bundler.
+ * The public key is safe in browser code; the secret key never goes here.
+ */
+function browserStep({ origin, publicKey }: ConnectKeys): { install: string; code: string } {
+  return {
+    install: "npm install @devlenshq/sdk-browser",
+    code: `import { init, track } from "@devlenshq/sdk-browser";
+
+// Once, when your frontend starts:
+init({ endpoint: "${origin}/api/ingest", publicKey: "${publicKey}" });
+
+// Wrap each user action that calls your API, and use the fetch it hands you:
+const res = await track("Submit registration", (fetch) => fetch("/api/register", { method: "POST", body }));`,
+  };
+}
+
 /** The install, environment and run steps for `backend`, with the dashboard address and keys filled in. */
 export function connectSteps(backend: BackendId, keys: ConnectKeys): ConnectSteps {
+  const steps = otelSteps(backend, keys);
+  return backend === "nextjs" ? steps : { ...steps, browser: browserStep(keys) };
+}
+
+function otelSteps(backend: BackendId, keys: ConnectKeys): ConnectSteps {
   switch (backend) {
     case "nextjs":
       return {

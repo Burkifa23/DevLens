@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { auth } from "@/auth";
 import { StackLogo, type StackSlug } from "@/components/stack-logos";
-import { TracePreview } from "@/components/trace-preview";
+import { TraceExplorer } from "@/components/trace-explorer";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { demoTrace } from "@/lib/demo-trace";
@@ -23,8 +23,9 @@ const HOW_IT_WORKS = [
 ];
 
 /**
- * Home page. The hero says what DevLens does and shows it: a sample failing trace (the same one
- * as /demo) plays its walk-through once. Signed-out visitors get two paths side by side:
+ * Home page. The hero says what DevLens does and shows it: the real explorer on a sample failing
+ * trace (the same one as /demo), fully interactive, with its walk-through replaying on a loop
+ * until the visitor clicks anything or presses Stop (never under reduced motion). Signed-out visitors get two paths side by side:
  * "Try the demo" (no account) and "Use it on your project" (sign up). Signed-in users get a
  * link to their projects and a log-out button instead.
  */
@@ -61,7 +62,9 @@ export default async function Home() {
               )}
             </div>
           </div>
-          <TracePreview spans={demoTrace} />
+          {/* The real explorer on the sample trace: click, inspect, switch views. Its walk-through
+              plays on a loop until the visitor interacts or presses Stop. */}
+          <TraceExplorer spans={demoTrace} sourceLinks={{}} contextUrl="" demo autoplay />
         </section>
 
         <WorksWith />

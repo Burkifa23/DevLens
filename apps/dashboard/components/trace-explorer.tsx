@@ -13,7 +13,9 @@ import { SpanInspector } from "@/components/span-inspector";
 import { LaneBand, laneBands, styleEdges } from "@/components/lane-band";
 import { focusSpanNode, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowNode } from "@/components/span-node";
 import { TraceWaterfall } from "@/components/trace-waterfall";
-import { prefersReducedMotion, REPLAY_STEP_MS, replayAutoplays, WalkThrough } from "@/components/walk-through";
+import {
+  nextReplayStep, prefersReducedMotion, REPLAY_HOLD_MS, REPLAY_STEP_MS, replayAutoplays, WalkThrough,
+} from "@/components/walk-through";
 import { explainSteps } from "@/lib/explain";
 import { SHORTCUTS, shortcutAction } from "@/lib/shortcuts";
 import { drawDelayMs } from "@/lib/live";
@@ -145,6 +147,8 @@ const EXPORT_ERRORS: Record<number, string> = {
  * @param spans all spans of one trace the server has already authorized
  * @param sourceLinks span id → GitHub URL, built and validated on the server
  * @param contextUrl this trace's `/api/projects/:projectId/traces/:traceId/context` URL
+ * @param autoplay the landing page: replay the walk-through on a loop, stopping (for good) at the
+ *   first interaction or the Stop button; never under reduced motion (WCAG 2.2.2)
  * @param demo the public `/demo` sample: no export (there is no stored trace to export and no
  *   session), just a sign-up link in its place. `contextUrl` is unused.
  */
@@ -153,11 +157,14 @@ export function TraceExplorer({
   sourceLinks,
   contextUrl,
   demo = false,
+  autoplay = false,
 }: {
   spans: StoredSpan[];
   sourceLinks: Record<string, string>;
   contextUrl: string;
   demo?: boolean;
+  /** Plays the walk-through on a loop until the visitor interacts (the landing page). */
+  autoplay?: boolean;
 }) {
   const hasError = useMemo(() => failurePath(spans).length > 0, [spans]);
   const failureSpanId = useMemo(() => failurePath(spans).at(-1)?.id, [spans]);
@@ -180,6 +187,8 @@ export function TraceExplorer({
   const [mode, setMode] = useState<"explore" | "walk">("explore");
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  // `autoplay` (the landing page): Replay loops until the visitor interacts or presses Stop.
+  const [looping, setLooping] = useState(false);
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
   const [helpOpen, setHelpOpen] = useState(false);
   // Task 14 draw-in: on for the first second after the explorer opens, then off for good.
@@ -193,32 +202,53 @@ export function TraceExplorer({
   const flowRef = useRef<ReactFlowInstance | null>(null);
 
   // Replay: one timer per step. The cleanup clears it whenever the step changes, Replay stops,
-  // the mode changes or the explorer unmounts, so a timer can never fire on stale state.
+  // the mode changes or the explorer unmounts, so a timer can never fire on stale state. When
+  // looping, it rests on the root cause a little longer, then starts again from step 1.
   useEffect(() => {
-    if (!playing || stepIndex >= steps.length - 1) return;
+    if (!playing) return;
+    const next = nextReplayStep(stepIndex, steps.length, looping);
+    if (!next) return;
     const timer = setTimeout(() => {
-      const next = stepIndex + 1;
-      setStepIndex(next);
-      if (next === steps.length - 1) setPlaying(false); // reached the root cause: Replay is done
-    }, REPLAY_STEP_MS);
+      setStepIndex(next.index);
+      setPlaying(next.playing);
+    }, stepIndex === steps.length - 1 ? REPLAY_HOLD_MS : REPLAY_STEP_MS);
     return () => clearTimeout(timer);
-  }, [playing, stepIndex, steps.length]);
+  }, [playing, looping, stepIndex, steps.length]);
+
+  // The landing page's self-playing story: starts shortly after load (so the server-rendered page
+  // and the first client render agree), never under reduced motion, and loops until interrupted.
+  useEffect(() => {
+    if (!autoplay || !replayAutoplays(steps.length, prefersReducedMotion())) return;
+    const timer = setTimeout(() => {
+      setMode("walk");
+      setStepIndex(0);
+      setLooping(true);
+      setPlaying(true);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [autoplay, steps.length]);
+
+  /** Stops Replay, including the landing page's loop: any interaction hands control to the visitor. */
+  function stopReplay() {
+    setPlaying(false);
+    setLooping(false);
+  }
 
   function showMode(next: "explore" | "walk") {
     setMode(next);
-    setPlaying(false);
+    stopReplay();
     if (next === "walk") setTab("graph"); // the walk-through highlights nodes in the graph
   }
 
   /** Jumps to a step by hand, which also stops Replay. */
   function goToStep(i: number) {
-    setPlaying(false);
+    stopReplay();
     setStepIndex(Math.max(0, Math.min(steps.length - 1, i)));
   }
 
   /** Replay: start the walk-through from step 1; autoplay unless reduced motion is on. */
   function replay() {
-    if (playing) return setPlaying(false);
+    if (playing) return stopReplay();
     setMode("walk");
     setTab("graph");
     setStepIndex(0);

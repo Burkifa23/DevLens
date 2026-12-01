@@ -36,7 +36,7 @@ export default async function OtherLanguages() {
 
       <H2 id="browser">Linking the browser</H2>
       <p>
-        Add the <Link href="/docs/quickstart#browser">browser SDK</Link> to your frontend as usual. Its requests carry a
+        Add the <Link href="/docs/quickstart#connect">browser SDK</Link> to your frontend as usual. Its requests carry a
         standard <code>traceparent</code> header, which OpenTelemetry continues on the server by default, so the click,
         the request, the server code and the database query appear as one trace. For an API on another origin, list it
         in <code>traceOrigins</code> and allow the header in its CORS settings (see{" "}

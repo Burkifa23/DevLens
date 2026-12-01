@@ -43,12 +43,33 @@ test("arrow keys reach an off-screen node by panning the graph, not scrolling th
     .toBe(true);
 });
 
-test("the landing preview stops moving once its story is told", async ({ page }) => {
+test("the landing trace replays its walk-through on a loop until you stop it", async ({ page }) => {
   await page.goto(state.dashboard);
-  await expect(page.getByText("This is where it broke.")).toBeVisible({ timeout: 12_000 });
-  const preview = page.locator("figure");
-  await expect(preview.locator(".react-flow__edge.animated")).toHaveCount(0); // no endless flowing dashes
-  await expect(preview.locator(".devlens-root-cause")).toHaveCount(0); // no endless pulse
+  const panel = page.getByTestId("walk-through");
+  await expect(panel).toContainText("Step 2 of 5", { timeout: 10_000 }); // it plays by itself
+  await expect(panel).toContainText("Step 1 of 5", { timeout: 15_000 }); // and starts again after the root cause
+  // WCAG 2.2.2: moving content can be stopped, and then it stays put.
+  await page.getByRole("button", { name: "Stop replay" }).click();
+  const stoppedAt = await panel.getByText(/Step \d of 5/).textContent();
+  await page.waitForTimeout(3_500);
+  await expect(panel.getByText(/Step \d of 5/)).toHaveText(stoppedAt!);
+});
+
+test("clicking the landing trace hands control to the visitor, and reduced motion never autoplays", async ({ page, browser }) => {
+  await page.goto(state.dashboard);
+  const panel = page.getByTestId("walk-through");
+  await expect(panel).toContainText("Step 2 of 5", { timeout: 10_000 });
+  await page.getByRole("button", { name: "Step 4", exact: true }).click(); // jump, like in the dashboard
+  await page.waitForTimeout(3_500);
+  await expect(panel).toContainText("Step 4 of 5"); // no longer playing
+  await expect(page.getByRole("button", { name: "Replay" })).toBeVisible();
+
+  const reduced = await browser.newPage({ reducedMotion: "reduce" });
+  await reduced.goto(state.dashboard);
+  await reduced.waitForTimeout(3_000);
+  await expect(reduced.getByTestId("walk-through")).toHaveCount(0); // stays in Explore
+  await expect(reduced.getByTestId("span-node-error")).toBeVisible(); // still fully usable
+  await reduced.close();
 });
 
 test("keyboard shortcuts step through the walk-through, and ? opens the guide", async ({ page }) => {
@@ -75,6 +96,10 @@ test("the docs are public and read front to back", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("DevLens documentation");
   const sidebar = page.getByRole("navigation", { name: "Documentation" });
   await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  // The header marks the section you're in, on every docs page.
+  const header = page.getByRole("navigation", { name: "Account" });
+  await expect(header.getByRole("link", { name: "Docs" })).toHaveAttribute("aria-current", "page");
+  await expect(header.getByRole("link", { name: "Log in" })).not.toHaveAttribute("aria-current", "page");
   await page.getByRole("navigation", { name: "Previous and next page" }).getByRole("link", { name: /Quickstart/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quickstart");
   await expect(page.getByText("npm install @devlenshq/sdk-browser @devlenshq/sdk-node")).toBeVisible();

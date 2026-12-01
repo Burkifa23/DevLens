@@ -26,6 +26,21 @@ export function replayAutoplays(stepCount: number, reducedMotion: boolean): bool
   return stepCount > 1 && !reducedMotion;
 }
 
+/** How long a looping replay rests on the root cause before starting again from step 1. */
+export const REPLAY_HOLD_MS = 4000;
+
+/**
+ * What Replay does after showing step `index` of `count`: move to the next step (still playing,
+ * unless that is the root cause and it isn't looping), go back to step 1 when looping, or nothing
+ * (null) when it is already at the end, or the path has a single step.
+ */
+export function nextReplayStep(index: number, count: number, loop: boolean): { index: number; playing: boolean } | null {
+  if (count < 2) return null;
+  const last = count - 1;
+  if (index >= last) return loop ? { index: 0, playing: true } : null;
+  return { index: index + 1, playing: loop || index + 1 < last };
+}
+
 /**
  * The Walk-through panel (it replaces the inspector in that mode): "Step N of M", the span's
  * name, the plain-language sentence from `explainSteps`, Prev / Next and one dot per step.

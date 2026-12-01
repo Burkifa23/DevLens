@@ -49,11 +49,17 @@ export default function Security() {
       <H2 id="never-stored">What is never stored</H2>
       <ul>
         <li>Request and response bodies, form values, cookies and headers (other than the trace link).</li>
-        <li>Database query arguments. A Prisma span keeps only the model and operation, such as <code>DemoUser.create</code>.</li>
+        <li>
+          Database queries and their arguments. A database step keeps only the table and operation, such as{" "}
+          <code>DemoUser.create</code> or <code>INSERT users</code>; with OpenTelemetry, the SQL text it records is
+          dropped on arrival.
+        </li>
         <li>URL query strings and fragments: <code>/api/search?q=alice</code> is stored as <code>/api/search</code>.</li>
         <li>
-          The long form of Prisma errors, which can echo the failing call with its values. Only the code and the last
-          line are kept, for example <code>P2002: Unique constraint failed on the constraint: `User_email_key`</code>.
+          The long form of database errors, which can echo the failing call with its values. Prisma errors keep only
+          the code and the last line, for example{" "}
+          <code>P2002: Unique constraint failed on the constraint: `User_email_key`</code>; OpenTelemetry errors keep
+          only their first line, with quoted values hidden (<code>Duplicate entry &apos;…&apos;</code>).
         </li>
       </ul>
 
@@ -94,9 +100,10 @@ export default function Security() {
 
       <H2 id="your-app">Your app comes first</H2>
       <p>
-        The SDKs are written so that telemetry can never break your app: every piece runs inside error handling,
-        sending happens in the background and is never awaited by your code, and memory is capped (500 spans or 1 MiB
-        waiting to send). If the dashboard is down, spans are dropped and your app behaves exactly as before.
+        The DevLens SDKs are written so that telemetry can never break your app: every piece runs inside error
+        handling, sending happens in the background and is never awaited by your code, and memory is capped (500 spans
+        or 1 MiB waiting to send). OpenTelemetry&apos;s exporters work the same way, in the background with bounded
+        queues. If the dashboard is down, steps are dropped and your app behaves exactly as before.
       </p>
     </DocPage>
   );

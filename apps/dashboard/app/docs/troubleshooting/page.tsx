@@ -59,6 +59,10 @@ export default function Troubleshooting() {
       </div>
 
       <H2 id="no-server-spans">Browser steps appear, server steps don&apos;t</H2>
+      <p>
+        With OpenTelemetry (any language other than Next.js), see{" "}
+        <a href="#opentelemetry">OpenTelemetry traces don&apos;t arrive</a> below. With the Next.js SDK:
+      </p>
       <ul>
         <li>The server needs <code>DEVLENS_SECRET_KEY</code> and the endpoint in its environment. Without them it records nothing, on purpose, so your app keeps working.</li>
         <li>Each route must be wrapped with <code>withDevLens</code> and use the Node.js runtime: <code>export const runtime = &quot;nodejs&quot;</code>.</li>
@@ -67,8 +71,10 @@ export default function Troubleshooting() {
 
       <H2 id="separate-traces">Browser and server steps show up as separate traces</H2>
       <p>
-        The server didn&apos;t receive the <code>traceparent</code> header that links them. The request must go through
-        the <code>fetch</code> that <code>track</code> provides. For an API on another origin, list it in{" "}
+        The server didn&apos;t receive the <code>traceparent</code> header that links them, or didn&apos;t continue it.
+        The request must go through the <code>fetch</code> that <code>track</code> provides. With OpenTelemetry, the
+        default propagator already continues <code>traceparent</code>; if you set <code>OTEL_PROPAGATORS</code>, keep{" "}
+        <code>tracecontext</code> in it. For an API on another origin, list it in{" "}
         <code>traceOrigins</code> when you call <code>init</code>, and have that API allow the header in its CORS
         preflight (<code>Access-Control-Allow-Headers: traceparent, content-type</code>). Without that, the browser
         blocks the request, so only list APIs you control.

@@ -84,7 +84,7 @@ test("nanosecond times above 2^53 survive exactly, as JSON numbers or strings", 
 });
 
 test("protobuf round trip: the same request encoded as protobuf decodes to the same result as JSON", () => {
-  const root = protobuf.Root.fromJSON(proto.descriptor);
+  const root = protobuf.Root.fromJSON(proto.descriptor as protobuf.INamespace);
   const Request = root.lookupType("opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest");
   const json = JSON.parse(jsonBody());
   // protobufjs' fromObject wants bytes for ids and Long-compatible strings for times.
@@ -112,7 +112,7 @@ test("a request with no spans decodes to no spans", () => {
 
 test("encodeExportResponse: empty bytes when nothing was rejected, partialSuccess otherwise", () => {
   expect(encodeExportResponse(0, "")).toHaveLength(0);
-  const root = protobuf.Root.fromJSON(proto.descriptor);
+  const root = protobuf.Root.fromJSON(proto.descriptor as protobuf.INamespace);
   const Response = root.lookupType("opentelemetry.proto.collector.trace.v1.ExportTraceServiceResponse");
   const decoded = Response.toObject(Response.decode(encodeExportResponse(3, "x")), { longs: Number });
   expect(decoded).toEqual({ partialSuccess: { rejectedSpans: 3, errorMessage: "x" } });

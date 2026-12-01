@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { getOwnedProject } from "@/lib/projects";
 import { requireUserId } from "@/lib/session";
 import { LiveRefresh } from "@/components/live-refresh";
+import { FirstTraceChecklist } from "@/components/setup-snippets";
 import { TraceTable } from "@/components/trace-table";
 import { listTraces } from "@/lib/traces";
 
@@ -111,7 +112,7 @@ export default async function TraceListPage({
       </form>
 
       {traces.length === 0 ? (
-        <EmptyState projectId={project.id} filtered={filtered} />
+        <EmptyState projectId={project.id} publicKey={project.publicKey} filtered={filtered} />
       ) : (
         // Keyed by URL: Next 16 keeps client state across search-param navigations, so without
         // this, "Older", "Newest" or "Clear" would highlight (and announce) every row as new.
@@ -137,20 +138,11 @@ export default async function TraceListPage({
 }
 
 /** Shown when there are no rows: either nothing has been recorded yet, or nothing matches the filters. */
-function EmptyState({ projectId, filtered }: { projectId: string; filtered: boolean }) {
+function EmptyState({ projectId, publicKey, filtered }: { projectId: string; publicKey: string; filtered: boolean }) {
+  if (!filtered) return <FirstTraceChecklist projectId={projectId} publicKey={publicKey} />;
   return (
     <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-      {filtered ? (
-        <p>No traces match these filters.</p>
-      ) : (
-        <p>
-          No traces yet. Add the SDK keys from{" "}
-          <Link href={`/projects/${projectId}/settings`} className="underline underline-offset-4">
-            Keys &amp; settings
-          </Link>{" "}
-          to your app, then use it to record one.
-        </p>
-      )}
+      <p>No traces match these filters.</p>
     </div>
   );
 }

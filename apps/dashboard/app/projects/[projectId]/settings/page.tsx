@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KeyField } from "@/components/copy-button";
+import { envSnippet } from "@/components/setup-snippets";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getOwnedProject } from "@/lib/projects";
 import { requireUserId } from "@/lib/session";
@@ -27,11 +28,6 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto")?.split(",")[0] ?? "http"}://${h.get("host") ?? "localhost:3000"}`;
 
-  const envSnippet = [
-    `NEXT_PUBLIC_DEVLENS_ENDPOINT="<dashboard URL>/api/ingest"`,
-    `NEXT_PUBLIC_DEVLENS_KEY="${project.publicKey}"`,
-    `DEVLENS_SECRET_KEY="<the sk_ key you copied when you created the project>"`,
-  ].join("\n");
 
   return (
     <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
@@ -108,7 +104,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           <CardDescription>Add these to the instrumented app&apos;s environment.</CardDescription>
         </CardHeader>
         <CardContent>
-          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{envSnippet}</pre>
+          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{envSnippet(project.publicKey)}</pre>
         </CardContent>
       </Card>
 

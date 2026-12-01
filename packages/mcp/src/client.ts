@@ -17,8 +17,15 @@ export type DevLensClient = {
   /** The dashboard address without trailing slashes, for building links. */
   baseUrl: string;
   listFailedTraces(limit: number): Promise<Result<{ projectId: string; traces: TraceRow[] }>>;
-  getTraceContext(traceId: string, format: "markdown" | "json"): Promise<Result<string>>;
+  /** The context text unchanged, plus the trace's dashboard URL when DevLens gave a valid path. */
+  getTraceContext(traceId: string, format: "markdown" | "json"): Promise<Result<{ text: string; url?: string }>>;
 };
+
+/**
+ * The only path shape accepted from the `X-DevLens-Trace-Path` header. Anything else (a full URL,
+ * `..`, `//host`) is ignored, so a link the agent shows can only ever point into DEVLENS_URL.
+ */
+const TRACE_PATH = /^\/projects\/[A-Za-z0-9_-]+\/traces\/[0-9a-f]{32}$/;
 
 /** Fixed messages per status, so agents (and users) see the same explanation every time. */
 const STATUS_MESSAGES: Record<number, string> = {
@@ -40,12 +47,12 @@ export function createDevLensClient(opts: { baseUrl: string; token: string; fetc
    * `notFound` overrides the 404 message: on the trace list a 404 can only mean DEVLENS_URL
    * points somewhere that isn't a DevLens dashboard.
    */
-  async function get(path: string, notFound?: string): Promise<Result<string>> {
+  async function get(path: string, notFound?: string): Promise<Result<{ text: string; headers: Headers }>> {
     try {
       const res = await fetchFn(`${baseUrl}${path}`, { headers: { authorization: `Bearer ${opts.token}` } });
       if (res.status === 404 && notFound) return { ok: false, message: notFound };
       if (!res.ok) return { ok: false, message: STATUS_MESSAGES[res.status] ?? `DevLens returned HTTP ${res.status}.` };
-      return { ok: true, value: await res.text() };
+      return { ok: true, value: { text: await res.text(), headers: res.headers } };
     } catch {
       return { ok: false, message: `Couldn't reach DevLens at ${baseUrl}.` };
     }
@@ -58,15 +65,18 @@ export function createDevLensClient(opts: { baseUrl: string; token: string; fetc
       if (!result.ok) return result;
       // A 200 that isn't our JSON (an HTML page, a proxy) means DEVLENS_URL is wrong.
       try {
-        const body = JSON.parse(result.value);
+        const body = JSON.parse(result.value.text);
         if (typeof body?.projectId === "string" && Array.isArray(body.traces)) return { ok: true, value: body };
       } catch {
         // fall through to the same message
       }
       return { ok: false, message: `Unexpected response from ${baseUrl}. Check DEVLENS_URL.` };
     },
-    getTraceContext(traceId, format) {
-      return get(`/api/v1/traces/${traceId}/context?format=${format}`);
+    async getTraceContext(traceId, format) {
+      const result = await get(`/api/v1/traces/${traceId}/context?format=${format}`);
+      if (!result.ok) return result;
+      const path = result.value.headers.get("x-devlens-trace-path");
+      return { ok: true, value: { text: result.value.text, url: path && TRACE_PATH.test(path) ? `${baseUrl}${path}` : undefined } };
     },
   };
 }

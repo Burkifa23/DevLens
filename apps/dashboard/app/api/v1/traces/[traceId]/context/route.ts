@@ -15,7 +15,8 @@ const TRACE_ID = /^[0-9a-f]{32}$/;
  * Checks, in order: read token (401) → rate limit (429) → the trace exists *in the token's project*
  * (404, the same answer for another project's real trace as for a made-up id) → `spans`/`format`
  * via the shared `parseContextQuery` (400). Body, headers and status codes otherwise match the
- * session route exactly, because both return `contextResponse(buildContext(...))`.
+ * session route exactly, because both return `contextResponse(buildContext(...))`. One addition:
+ * an `X-DevLens-Trace-Path` header with the trace's dashboard path, for agent links (MCP).
  */
 export async function GET(req: Request, { params }: { params: Promise<{ traceId: string }> }) {
   const auth = await authorizeAgent(req);
@@ -30,5 +31,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ traceId:
   if (!query.ok) return noStoreJson({ error: "Invalid span selection or format" }, 400);
 
   const project = await prisma.project.findUniqueOrThrow({ where: { id: auth.projectId }, select: { repoUrl: true } });
-  return contextResponse(buildContext(spans, query.selectedIds, project.repoUrl), query.format);
+  const res = contextResponse(buildContext(spans, query.selectedIds, project.repoUrl), query.format);
+  // Where this trace lives in the dashboard, so the agent can link the user to the graph. A header,
+  // not a body field, so the body stays identical to the dashboard's own export. A path, not a URL:
+  // behind a proxy this server can't be sure of its public address; the MCP server prefixes DEVLENS_URL.
+  res.headers.set("X-DevLens-Trace-Path", `/projects/${auth.projectId}/traces/${traceId}`);
+  return res;
 }

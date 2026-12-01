@@ -4,12 +4,12 @@ import { createDevLensClient } from "./client.ts";
 const TOKEN = `rt_${"a".repeat(32)}`;
 
 /** A fetch stand-in that records each call and answers with `status` and `body`. */
-function fakeFetch(status: number, body: unknown = {}) {
+function fakeFetch(status: number, body: unknown = {}, headers: Record<string, string> = {}) {
   const calls: { url: string; headers: Headers }[] = [];
   const fn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), headers: new Headers(init?.headers) });
     const text = typeof body === "string" ? body : JSON.stringify(body);
-    return new Response(text, { status });
+    return new Response(text, { status, headers });
   }) as typeof fetch;
   return { fn, calls };
 }
@@ -39,7 +39,22 @@ describe("DevLens client", () => {
   test("returns the context text unchanged", async () => {
     const { fn } = fakeFetch(200, "# DevLens failure report\n");
     const result = await createDevLensClient({ baseUrl: "http://x", token: TOKEN, fetch: fn }).getTraceContext("f".repeat(32), "markdown");
-    expect(result).toEqual({ ok: true, value: "# DevLens failure report\n" });
+    expect(result).toEqual({ ok: true, value: { text: "# DevLens failure report\n", url: undefined } });
+  });
+
+  test("context comes with the trace's dashboard URL from the API's trace path", async () => {
+    const path = `/projects/p1/traces/${"f".repeat(32)}`;
+    const { fn } = fakeFetch(200, "# brief", { "x-devlens-trace-path": path });
+    const result = await createDevLensClient({ baseUrl: "http://x/", token: TOKEN, fetch: fn }).getTraceContext("f".repeat(32), "markdown");
+    expect(result).toEqual({ ok: true, value: { text: "# brief", url: `http://x${path}` } });
+  });
+
+  test("a trace path that isn't a dashboard trace path is ignored", async () => {
+    for (const path of ["https://evil.test/x", "/projects/p1/traces/../../admin", "//evil.test/projects/p/traces/" + "f".repeat(32)]) {
+      const { fn } = fakeFetch(200, "# brief", { "x-devlens-trace-path": path });
+      const result = await createDevLensClient({ baseUrl: "http://x", token: TOKEN, fetch: fn }).getTraceContext("f".repeat(32), "markdown");
+      expect(result).toEqual({ ok: true, value: { text: "# brief", url: undefined } });
+    }
   });
 
   test("maps 401, 404 and 429 to the fixed messages", async () => {

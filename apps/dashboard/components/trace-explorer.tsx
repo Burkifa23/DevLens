@@ -662,6 +662,9 @@ function GraphGuide({ demo }: { demo: boolean }) {
           </dt>
           <dd className="text-muted-foreground">Move between cards</dd>
         </dl>
+        <Link href="/docs/reading-a-trace" className="text-sm font-medium underline underline-offset-4">
+          Read the full guide
+        </Link>
       </div>
     </section>
   );

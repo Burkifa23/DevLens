@@ -68,3 +68,16 @@ test("keyboard shortcuts step through the walk-through, and ? opens the guide", 
   await page.keyboard.press("w"); // back to Explore
   await expect(panel).toHaveCount(0);
 });
+
+test("the docs are public and read front to back", async ({ page }) => {
+  await page.goto(`${state.dashboard}/`);
+  await page.getByRole("link", { name: "Docs" }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("DevLens documentation");
+  const sidebar = page.getByRole("navigation", { name: "Documentation" });
+  await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("navigation", { name: "Previous and next page" }).getByRole("link", { name: /Quickstart/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quickstart");
+  await expect(page.getByText("npm install @devlenshq/sdk-browser @devlenshq/sdk-node")).toBeVisible();
+  await sidebar.getByRole("link", { name: "Troubleshooting" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Troubleshooting");
+});

@@ -27,7 +27,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   const origin = await requestOrigin();
 
   return (
-    <main className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-10">
+    <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-4 py-10">
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
         <Link href="/projects" className="hover:text-foreground">
           Projects

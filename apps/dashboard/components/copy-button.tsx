@@ -4,8 +4,12 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-/** Copies `value` to the clipboard and briefly confirms with a check mark. */
-export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+/**
+ * Copies `value` to the clipboard and briefly confirms with a check mark. `label` is the full
+ * name screen readers hear; `short`, when given, is the visible text instead (it must be the
+ * start of `label`, so speech input can still say what it sees).
+ */
+export function CopyButton({ value, label = "Copy", short }: { value: string; label?: string; short?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -17,7 +21,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
   return (
     <Button type="button" variant="outline" size="sm" onClick={copy} aria-label={`${label}: ${copied ? "copied" : "copy to clipboard"}`}>
       {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-      <span aria-live="polite">{copied ? "Copied" : label}</span>
+      <span aria-live="polite">{copied ? "Copied" : (short ?? label)}</span>
     </Button>
   );
 }

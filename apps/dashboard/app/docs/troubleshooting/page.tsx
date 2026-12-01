@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DocPage, H2 } from "@/components/doc-page";
+
+export const metadata: Metadata = { title: "Troubleshooting · Docs" };
+
+/** /docs/troubleshooting: the problems people actually hit, each with how to check and how to fix. */
+export default function Troubleshooting() {
+  return (
+    <DocPage
+      href="/docs/troubleshooting"
+      title="Troubleshooting"
+      lead="Most problems show up in the browser's Network tab as a response from /api/ingest. Find the symptom below, check the cause, apply the fix."
+    >
+      <H2 id="no-traces">No traces appear</H2>
+      <p>Open your app, open the browser&apos;s developer tools, go to <strong>Network</strong> and filter by <code>ingest</code>. Then use the app.</p>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">You see</th>
+              <th scope="col">Cause and fix</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>No request to <code>/api/ingest</code></td>
+              <td>
+                <code>init</code> never ran, or the action isn&apos;t wrapped. Render the init component once in your root
+                layout, wrap the action with <code>track</code>, and use the <code>fetch</code> it hands you. Spans are
+                sent about two seconds after an action.
+              </td>
+            </tr>
+            <tr>
+              <td><code>401</code></td>
+              <td>The key isn&apos;t recognised: a typo, or a key from another DevLens dashboard. Copy the public key again from Keys &amp; settings and restart the dev server so Next.js picks up the new environment.</td>
+            </tr>
+            <tr>
+              <td><code>403</code></td>
+              <td>
+                The page&apos;s address isn&apos;t one of the project&apos;s allowed origins. They must match exactly,
+                including the port: <code>http://localhost:3000</code> is not <code>http://127.0.0.1:3000</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>429</code></td>
+              <td>More than 600 spans in a minute for this project. The SDKs pause for a minute and carry on.</td>
+            </tr>
+            <tr>
+              <td><code>413</code> or <code>400</code></td>
+              <td>The batch was too large or malformed. Update both SDKs to the same version.</td>
+            </tr>
+            <tr>
+              <td><code>202</code>, but nothing in the list</td>
+              <td>You may be looking at another project. Check the key&apos;s project, and that the endpoint points at this dashboard.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <H2 id="no-server-spans">Browser steps appear, server steps don&apos;t</H2>
+      <ul>
+        <li>The server needs <code>DEVLENS_SECRET_KEY</code> and the endpoint in its environment. Without them it records nothing, on purpose, so your app keeps working.</li>
+        <li>Each route must be wrapped with <code>withDevLens</code> and use the Node.js runtime: <code>export const runtime = &quot;nodejs&quot;</code>.</li>
+        <li>Import your <code>lib/devlens.ts</code> (the file that calls <code>configure</code>) before the route runs.</li>
+      </ul>
+
+      <H2 id="separate-traces">Browser and server steps show up as separate traces</H2>
+      <p>
+        The server didn&apos;t receive the <code>traceparent</code> header that links them. The request must go through
+        the <code>fetch</code> that <code>track</code> provides. For an API on another origin, list it in{" "}
+        <code>traceOrigins</code> when you call <code>init</code>, and have that API allow the header in its CORS
+        preflight (<code>Access-Control-Allow-Headers: traceparent, content-type</code>). Without that, the browser
+        blocks the request, so only list APIs you control.
+      </p>
+
+      <H2 id="no-source">No file and line, or a path inside <code>.next</code></H2>
+      <ul>
+        <li>Start Node with <code>NODE_OPTIONS=--enable-source-maps</code>. Without it there are no source maps to read.</li>
+        <li>Set <code>repoRoot</code> in <code>configure</code> to your repository&apos;s root, so paths come out relative to it.</li>
+        <li>Database spans only record a location when the query fails.</li>
+        <li>No location is ever guessed: if none of the stack points into your code, the field is left out.</li>
+      </ul>
+
+      <H2 id="no-github-link">The location isn&apos;t a link</H2>
+      <p>
+        Links need three things: a GitHub repository on the project, the full commit SHA passed as{" "}
+        <code>commitSha</code> in <code>configure</code>, and a span sent by your server. See{" "}
+        <Link href="/docs/quickstart#source-links">source links</Link>.
+      </p>
+
+      <H2 id="missing-parent">A card has a dashed border</H2>
+      <p>
+        Its parent step never arrived. Most often the browser tab closed before it could send its last spans: the SDK
+        makes one attempt as the page closes, and that can be lost. The rest of the trace is still shown.
+      </p>
+
+      <H2 id="agent">The AI agent can&apos;t reach DevLens</H2>
+      <ul>
+        <li><em>Read token rejected</em>: the token was replaced or mistyped. Create a new one in Keys &amp; settings and update the agent&apos;s config.</li>
+        <li><em>Trace not found in this project</em>: the trace belongs to another project. Each read token covers one project.</li>
+        <li>In Claude Code, <code>/mcp</code> lists the server and whether it connected. Restart the agent after changing its config.</li>
+      </ul>
+    </DocPage>
+  );
+}

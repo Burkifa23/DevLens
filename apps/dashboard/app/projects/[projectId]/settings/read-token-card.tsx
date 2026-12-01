@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { CopyButton, KeyField } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,11 @@ export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: stri
       description={
         <>
           A read token lets your AI coding agent list this project&apos;s failing traces and fetch their context. It
-          can only read, and only this project. Like the secret key, it is shown once and only its hash is stored.
+          can only read, and only this project. Like the secret key, it is shown once and only its hash is stored.{" "}
+          <Link href="/docs/ai-agents#mcp" className="underline underline-offset-4">
+            How to connect an agent
+          </Link>
+          .
         </>
       }
     >

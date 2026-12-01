@@ -196,6 +196,29 @@
 }
 .devlens-row-new { animation: devlens-row-new 2s ease-out; }
 
+/*
+ * The docs reading style: a comfortable measure, clear heading steps with more space above than
+ * below, and code, tables and lists that match the rest of the app. Plain CSS on element names
+ * because the pages are hand-written TSX, not generated HTML.
+ */
+.docs-prose { display: grid; gap: 1rem; max-width: 70ch; line-height: 1.7; }
+.docs-prose h2 { margin-top: 1.75rem; font-size: 1.375rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+.docs-prose h3 { margin-top: 1rem; font-size: 1.0625rem; font-weight: 600; }
+.docs-prose ul, .docs-prose ol { display: grid; gap: 0.4rem; padding-left: 1.25rem; }
+.docs-prose ul { list-style: disc; }
+.docs-prose ol { list-style: decimal; }
+.docs-prose li::marker { color: var(--muted-foreground); }
+.docs-prose a { text-decoration: underline; text-underline-offset: 4px; }
+/* Heading anchors: a link to the section, underlined only on hover. */
+.docs-prose h2 a { text-decoration: none; }
+.docs-prose h2 a:hover { text-decoration: underline; }
+.docs-prose :not(pre) > code { border-radius: 0.3rem; background: var(--muted); padding: 0.1rem 0.35rem; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.85em; overflow-wrap: anywhere; }
+.docs-prose table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.docs-prose .table-wrap { overflow-x: auto; }
+.docs-prose th { border-bottom: 1px solid var(--border); padding: 0.5rem 1rem 0.5rem 0; text-align: left; font-weight: 600; }
+.docs-prose td { border-bottom: 1px solid var(--border); padding: 0.5rem 1rem 0.5rem 0; vertical-align: top; }
+.docs-prose strong { font-weight: 600; }
+
 /* React Flow's zoom buttons: bordered like the app's other controls, so they don't vanish in dark mode. */
 .react-flow__controls {
   box-shadow: none;

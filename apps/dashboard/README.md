@@ -274,6 +274,29 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why is the landing graph `inert`?** It's a picture of what DevLens does, not a control. Without `inert`, keyboard users would tab through five node buttons that do nothing. The caption beside it is announced as it changes, so screen-reader users still get the story.
 - **How do we know the sample is honest?** A unit test checks it against the same `SpanSchema` ingest uses, and that its failing path and walk-through match the real failure. Its source lines were checked against the demo app's code.
 
+## Documentation (/docs)
+
+### How it works
+
+1. **Public, built in.** `/docs` is part of the dashboard and needs no sign-in, so someone evaluating DevLens can read it before creating an account. Six pages, in reading order: Overview, Quickstart, Reading a trace, Handing off to AI, Security and privacy, Troubleshooting.
+2. **One list drives the navigation.** `DOCS` in `lib/docs-nav.ts` is the page order; the sidebar (a sideways-scrolling row on phones), the previous/next links and the tests all read it, so adding a page is one line.
+3. **The code can't drift from the product.** The Quickstart and agent pages render the same snippets the in-app checklist and settings use (`envSnippet`, `BROWSER_INIT_SNIPPET`, `NODE_INIT_SNIPPET`, `claudeCodeCommand`, `mcpJsonConfig`), filled with the dashboard's real address. The shortcut table comes from `SHORTCUTS`.
+4. **Reading style.** Pages are plain TSX inside `DocPage` (title, lead, prev/next). `.docs-prose` in `globals.css` sets a 70-character measure, heading spacing, code, tables and lists; there is no Markdown pipeline or typography plugin to install.
+5. **Linked from where you get stuck**: both headers ("Docs"), the graph's "How to read this" panel, the first-trace checklist (Quickstart, Troubleshooting) and the agent settings (Handing off to AI).
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `lib/docs-nav.ts` | `DOCS` (page order) and `docNeighbours` (previous/next) |
+| `components/doc-page.tsx`, `components/docs-nav.tsx` | Page frame and sidebar |
+| `app/docs/**/page.tsx` | The six pages |
+| `test/docs-nav.test.ts`, `e2e/demo.spec.ts` | Navigation order; the docs read front to back signed out |
+
+## Responsive layout
+
+`e2e/responsive.spec.ts` opens every page (signed out and signed in, including a trace with deliberately long names, its timeline and its guide) at 320, 390, 768, 1024 and 1440 px and fails if any page scrolls sideways, naming the elements that stick out. It caught four real bugs when it was added: the public header at 320 px, the docs sidebar row widening the page, code-block labels, and a long file name in the failure verdict. The general fix is `grid-cols-1` (a `minmax(0, 1fr)` track) on page grids, so one long word or code line can't widen the whole column; long names wrap with `overflow-wrap: anywhere`.
+
 ## Agent access (Task 12)
 
 ### How it works

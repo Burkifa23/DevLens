@@ -48,7 +48,7 @@ export default async function TracePage({ params }: { params: Promise<{ projectI
   const traceHref = (id: string) => `/projects/${project.id}/traces/${id}`;
 
   return (
-    <main className="mx-auto grid w-full max-w-7xl gap-4 px-4 py-8">
+    <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
         <Link href="/projects" className="hover:text-foreground">
@@ -76,7 +76,7 @@ export default async function TracePage({ params }: { params: Promise<{ projectI
       )}
       </div>
       <header className="grid gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight break-words">{root.name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{root.name}</h1>
         <FailureVerdict spans={spans} />
         <p className="text-xs text-muted-foreground">
           {failed ? "Failed" : "OK"} · {spans.length} spans · {durationMs} ms ·{" "}

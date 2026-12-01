@@ -19,7 +19,7 @@ export default async function ProjectsPage() {
   const failed = await failedTraceCounts(projects.map((p) => p.id)); // the last 24 hours
 
   return (
-    <main className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10">
+    <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-10">
       <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
 
       <section aria-labelledby="your-projects" className="grid gap-3">

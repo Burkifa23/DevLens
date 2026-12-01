@@ -33,7 +33,7 @@ export default async function Home() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto grid w-full max-w-5xl gap-16 px-4 pt-8 pb-20 sm:pt-14">
+      <main className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-16 px-4 pt-8 pb-20 sm:pt-14">
         <section className="grid gap-10">
           <div className="grid max-w-3xl gap-5">
             <h1 className="font-heading text-4xl leading-[1.05] font-bold tracking-tight sm:text-6xl">

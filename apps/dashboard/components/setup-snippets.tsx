@@ -66,13 +66,13 @@ export const POST = withDevLens("POST /api/register", async (req) => { /* your h
  */
 export const INSTALL_SNIPPET = "npm install @devlenshq/sdk-browser @devlenshq/sdk-node";
 
-/** A code block with a copy button. */
-function Snippet({ code, label }: { code: string; label: string }) {
+/** A labelled code block with a copy button. Shared by the first-trace checklist and the docs. */
+export function CodeBlock({ code, label }: { code: string; label: string }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        <CopyButton value={code} label={`Copy ${label.toLowerCase()}`} />
+        <span className="min-w-0 text-xs font-medium text-muted-foreground">{label}</span>
+        <CopyButton value={code} label={`Copy ${label.toLowerCase()}`} short="Copy" />
       </div>
       <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">{code}</pre>
     </div>
@@ -111,18 +111,26 @@ export function FirstTraceChecklist({
         <li className="grid gap-2">
           <h3 className="font-medium">1. Add your keys</h3>
           <p className="text-sm text-muted-foreground">Put these in your app&apos;s environment (for example <code className="font-mono text-xs">.env.local</code>).</p>
-          <Snippet code={envSnippet(publicKey, dashboardUrl)} label="Environment" />
+          <CodeBlock code={envSnippet(publicKey, dashboardUrl)} label="Environment" />
         </li>
         <li className="grid gap-2">
           <h3 className="font-medium">2. Install the SDKs</h3>
-          <Snippet code={INSTALL_SNIPPET} label="Install" />
-          <Snippet code={BROWSER_INIT_SNIPPET} label="Browser setup" />
-          <Snippet code={NODE_INIT_SNIPPET} label="Server setup" />
+          <CodeBlock code={INSTALL_SNIPPET} label="Install" />
+          <CodeBlock code={BROWSER_INIT_SNIPPET} label="Browser setup" />
+          <CodeBlock code={NODE_INIT_SNIPPET} label="Server setup" />
         </li>
         <li className="grid gap-1">
           <h3 className="font-medium">3. Record a trace</h3>
           <p className="text-sm text-muted-foreground">
-            Use your app. This page updates by itself when the first trace arrives.
+            Use your app. This page updates by itself when the first trace arrives. Stuck? See{" "}
+            <Link href="/docs/troubleshooting#no-traces" className="underline underline-offset-4">
+              Troubleshooting
+            </Link>
+            , or the full{" "}
+            <Link href="/docs/quickstart" className="underline underline-offset-4">
+              Quickstart
+            </Link>
+            .
           </p>
         </li>
       </ol>

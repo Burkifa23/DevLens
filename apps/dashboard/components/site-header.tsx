@@ -4,8 +4,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
 
 /**
- * The header on public pages (the landing page and /demo): the wordmark on the left; on the
- * right "Log in" and "Sign up" for visitors, or "Your projects" and "Log out" once signed in.
+ * The header on public pages (the landing page, /demo and /docs): the wordmark on the left; on the
+ * right "Docs", then "Log in" and "Sign up" for visitors, or "Projects" and "Log out" once signed in.
  * Signed-in pages use `AppHeader` instead; both put the brand in the same place.
  */
 export async function SiteHeader() {
@@ -17,13 +17,17 @@ export async function SiteHeader() {
   }
 
   return (
-    <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-4">
+    <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-4">
       <Wordmark />
-      <nav aria-label="Account" className="flex items-center gap-2 text-sm">
+      {/* Tight on small phones (320px fits the wordmark and three links), roomier from sm up. */}
+      <nav aria-label="Account" className="flex items-center gap-0.5 text-sm sm:gap-2 [&_a]:max-sm:px-2 [&_button]:max-sm:px-2">
+        <Link href="/docs" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          Docs
+        </Link>
         {session?.user ? (
           <>
             <Link href="/projects" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              Your projects
+              Projects
             </Link>
             <form action={logOut}>
               <Button type="submit" variant="ghost" size="sm">

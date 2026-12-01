@@ -20,10 +20,10 @@ export function FailureVerdict({ spans }: { spans: StoredSpan[] }) {
     <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
       <span className="sr-only">{sentence}</span>
       <span aria-hidden className="text-status-error">Broke at</span>
-      <strong aria-hidden className="font-semibold">{name}</strong>
+      <strong aria-hidden className="min-w-0 font-semibold [overflow-wrap:anywhere]">{name}</strong>
       {badge && <span aria-hidden className="rounded-md bg-status-error/15 px-1.5 py-0.5 font-mono text-xs text-status-error">{badge}</span>}
-      {reason && <span aria-hidden className="min-w-0 break-words text-muted-foreground">{reason}</span>}
-      {where && <span aria-hidden className="font-mono text-xs text-muted-foreground">{where}</span>}
+      {reason && <span aria-hidden className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{reason}</span>}
+      {where && <span aria-hidden className="min-w-0 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{where}</span>}
     </p>
   );
 }

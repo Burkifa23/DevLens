@@ -1,6 +1,6 @@
 # OpenTelemetry ingest: DevLens for any backend language
 
-Status: **proposed, not built.** Needs the group's agreement before work starts. It changes the architecture: a second ingest endpoint and a new trust boundary. It may also add a dependency.
+Status: **proposed, not built.** Wire format decided by Albert on 2026-12-01: **option B**, both OTLP/JSON and OTLP/protobuf, so every OpenTelemetry SDK works directly. Building it still needs the group's agreement: it changes the architecture (a second ingest endpoint and a new trust boundary) and adds a dependency (`protobufjs`).
 
 Date: 2026-12-01
 
@@ -57,7 +57,7 @@ Every stored span gets `ingestSource: "server-secret"`, exactly as today.
 | **A. OTLP/JSON only** | JavaScript SDKs directly. For other languages it works only through an **OpenTelemetry Collector** in front, configured to forward as JSON. | No new dependency. Users must run an extra service. |
 | **B. OTLP/JSON and protobuf** | Every OpenTelemetry SDK directly. Their default is `http/protobuf`, and several (Python and Go among them) have no JSON option. | One dependency (`protobufjs`) plus the OTLP `.proto` files, vendored. |
 
-**Recommendation: B.** Option A technically supports "any language", but in practice nobody would run a Collector just to try DevLens. Option B is one well-known dependency, and AGENTS.md requires the group's agreement before adding it. gRPC stays out of scope: OTLP/HTTP is enough, and every SDK supports it.
+**Decision: B** (chosen 2026-12-01). Option A technically supports "any language", but in practice nobody would run a Collector just to try DevLens. Option B is one well-known dependency, and AGENTS.md requires the group's agreement before adding it. gRPC stays out of scope: OTLP/HTTP is enough, and every SDK supports it.
 
 ### Mapping an OTLP span to a DevLens span
 

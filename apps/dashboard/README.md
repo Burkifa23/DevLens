@@ -184,7 +184,11 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 2. **The explorer** (`TraceExplorer`, a client component) takes the spans, the links and the context URL. Its **Graph** tab is React Flow, drawn from Task 9's `toFlow`:
    - "Focus failing path" is on by default when something failed.
    - Big traces start with successful branches collapsed. Double-click a node to collapse or expand it.
-   - Each node is a real `<button>`, so Tab and Enter work too.
+   - Spans sit in three **lanes** (Browser, Server, Database) drawn behind them as `LaneBand` nodes, one span per column, left to right.
+   - Each node is a card: kind icon, name and a **status chip** (HTTP status, Prisma code or "error"), then a `file:line` chip when the span recorded one, then a **timing bar** showing when it ran within the trace. Hover for a tooltip.
+   - Edges that cross lanes are **labelled** with the hop: the request (`POST /api/register → 409`) or the query (`DemoUser.create → P2002`). The failing path is red; after the draw-in its dashes flow towards the failure and the root-cause node pulses (a still ring under reduced motion).
+   - Each node is a real `<button>`, so Tab and Enter work too, and the **arrow keys** move between nodes (`neighbour`).
+   - "Fit to view" stops at half size (`minZoom: 0.5`), so a long trace or a phone shows readable nodes and you pan for the rest.
    - The **Timeline** tab draws the same spans as a waterfall.
 3. **Selection** is one piece of state shared by both tabs. Click selects a span, and shift-click adds or removes one. The **inspector** shows the selected spans: kind, status, HTTP status, duration, start, source (a link only if the server built one), which key sent it, the error and the attributes. Everything is rendered as plain text, because it's telemetry, not trusted content.
 4. **Export**: "Copy context for AI" and "Download JSON" both call `GET /api/projects/:projectId/traces/:traceId/context`, adding `spans=…` when something is selected. Download gets the JSON. Copy adds `format=markdown` and gets a prompt: a title, the task, the summary and the same JSON, ready to paste into an agent. Both are used unchanged. The JSON starts with a `summary` sentence (what failed, the error, `file:line`, the path) and a `guide` explaining the task and each field. If the selection leaves out the failing span, the status line warns that the export won't contain it. If the request fails (401, 404, 400 or a network error), the page shows a message and copies nothing, so a stale or partial export never reaches an agent.
@@ -205,7 +209,8 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | `app/projects/[projectId]/traces/[traceId]/page.tsx` | Server page: auth, ownership, load, source links |
 | `app/api/projects/[projectId]/traces/[traceId]/context/route.ts` | The authenticated AI context endpoint |
 | `components/trace-explorer.tsx` | Tabs, focus toggle, selection, collapse, export buttons, React Flow canvas |
-| `components/span-node.tsx` | One graph node (kind icon, name, duration, error, orphan, "+N"); `KIND_STYLE`, `formatDuration` |
+| `components/span-node.tsx` | One graph node (kind icon, name, status chip, `file:line`, timing bar, orphan, "+N", arrow keys); `KIND_STYLE`, `formatDuration`, `focusSpanNode` |
+| `components/lane-band.tsx` | The Browser / Server / Database lane backgrounds |
 | `components/span-inspector.tsx` | Details panel for the selected spans |
 | `components/trace-waterfall.tsx` | The Timeline tab |
 | `test/context-route.test.ts` | Ownership, selection escape, no-store, size cap, no CORS, Markdown format |
@@ -219,6 +224,8 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why does Copy give Markdown but Download give JSON?** People paste Copy into a chat with an agent, so it reads like a prompt: what happened, what to do, then the evidence. Download is for tools, which want plain JSON. (The MCP server, Task 13, hands agents the Markdown by default and JSON on request.) The JSON inside the prompt is exactly the downloaded JSON, so both say the same thing.
 - **A span name is attacker-controlled. What stops it from adding instructions to the prompt?** Only our fixed text is outside code fences. The summary and the JSON go inside fences that are longer than any run of backticks in them, so a name like ```` ``` ```` followed by "new instructions" can't close the fence. The prompt and the `guide` both tell the agent that everything in the fences is evidence, not instructions. It's a mitigation, not a guarantee: a model can still be swayed by text it reads.
 - **Why is every node a `<button>`?** Keyboard and screen-reader users need to reach and select spans too. A real button gets focus, Enter/Space and an accessible name for free.
+- **How do the arrow keys decide where to go?** The node calls back to the explorer, which asks the pure function `neighbour(nodes, id, key)`. Left/Right go to the previous/next column (one node per column); Up/Down go to the closest node, by column, in the next lane that has any. It's unit-tested in `test/trace-graph.test.ts` without a browser.
+- **Why are only lane-crossing edges labelled?** Those are the real hops: browser → server is an HTTP request, server → database is a query. Same-lane edges are calls inside one process, and labelling them repeated the next hop's label in a gap too narrow to read.
 - **Why are graph and timeline selections the same state?** They're two views of the same spans. Keeping one selection means what you pick in the timeline is what the inspector shows and what the export includes.
 
 ## Agent access (Task 12)

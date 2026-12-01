@@ -18,6 +18,13 @@ test("duplicate registration is traceable end to end", async ({ page }) => {
   await page.getByRole("table").getByRole("link", { name: /Submit registration/ }).first().click({ timeout: 20_000 });
 
   await expect(page.getByTestId("span-node-error")).toContainText("DemoUser.create");
+  // Explorer v2: lanes, status chips, labelled edges and arrow-key navigation.
+  await expect(page.getByText("Database", { exact: true }).first()).toBeVisible(); // lane label
+  await expect(page.getByTestId("span-node-error")).toContainText("P2002");
+  await expect(page.getByText("POST /api/register → 409").first()).toBeVisible(); // edge label
+  await page.getByTestId("span-node").first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("span-node").nth(1)).toBeFocused();
   await page.getByTestId("span-node-error").click();
   await expect(page.getByTestId("inspector")).toContainText("services/registration.ts");
   await expect(page.getByTestId("inspector")).not.toContainText(email);

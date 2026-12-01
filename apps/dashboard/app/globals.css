@@ -178,6 +178,16 @@
   from { stroke: var(--border); }
 }
 
+/* The root cause (end of the failing path) pulses slowly once the graph has drawn. Under reduced
+   motion the global rule below stops the pulse, and this ring stays as a still marker instead. */
+@keyframes devlens-root-pulse {
+  50% { box-shadow: 0 0 0 6px color-mix(in oklch, var(--status-error) 30%, transparent); }
+}
+.devlens-root-cause { animation: devlens-root-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .devlens-root-cause { box-shadow: 0 0 0 4px color-mix(in oklch, var(--status-error) 30%, transparent); }
+}
+
 /*
  * Honour the OS "reduce motion" setting everywhere: animations and transitions finish instantly,
  * so everything appears in its final state. !important beats the explorer's inline animations.

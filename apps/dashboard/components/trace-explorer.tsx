@@ -1,20 +1,48 @@
 "use client";
 
 import "@xyflow/react/dist/style.css";
-import { Background, Controls, MiniMap, ReactFlow, useNodesInitialized, useReactFlow, type Edge } from "@xyflow/react";
+import { Background, Controls, MiniMap, ReactFlow, useNodesInitialized, useReactFlow, type Edge, type Node } from "@xyflow/react";
 import { Copy, Download } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { StoredSpan } from "@devlens/shared";
 import { Button } from "@/components/ui/button";
 import { SpanInspector } from "@/components/span-inspector";
-import { SpanNode, SpanNodeActions, type SpanFlowNode } from "@/components/span-node";
+import { LaneBand, type LaneFlowNode } from "@/components/lane-band";
+import { focusSpanNode, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowNode } from "@/components/span-node";
 import { TraceWaterfall } from "@/components/trace-waterfall";
 import { drawDelayMs } from "@/lib/live";
-import { defaultCollapsed, failurePath, spanDepths, toFlow } from "@/lib/trace-graph";
+import { edgeLabel } from "@/lib/span-labels";
+import {
+  COLUMN_GAP, defaultCollapsed, failurePath, LANE_HEIGHT, LANES, laneOf, neighbour, NODE_WIDTH, spanDepths, toFlow,
+} from "@/lib/trace-graph";
 import { cn } from "cn";
 
 // Defined once, outside the component: React Flow warns if nodeTypes is a new object each render.
-const nodeTypes = { span: SpanNode };
+const nodeTypes = { span: SpanNode, lane: LaneBand };
+
+/** How far lane bands reach past the first and last column, in pixels. */
+const LANE_PAD = 32;
+
+/**
+ * One background band per lane (Browser, Server, Database), wide enough for `columns` columns.
+ * Bands are React Flow nodes so they pan and zoom with the graph; they sit behind the spans
+ * and let pointer events through.
+ */
+function laneBands(columns: number): LaneFlowNode[] {
+  const width = Math.max(1, columns) * (NODE_WIDTH + COLUMN_GAP) - COLUMN_GAP + 2 * LANE_PAD;
+  return LANES.map((lane, i) => ({
+    id: `lane-${lane}`,
+    type: "lane",
+    position: { x: -LANE_PAD, y: i * LANE_HEIGHT },
+    width,
+    height: LANE_HEIGHT,
+    data: { lane },
+    zIndex: -1,
+    selectable: false,
+    focusable: false,
+    style: { pointerEvents: "none" },
+  }));
+}
 
 /**
  * How long the first-draw animation styles stay on (Task 14): the longest draw is an 800 ms delay,
@@ -22,6 +50,14 @@ const nodeTypes = { span: SpanNode };
  * expand or focus changes show up at once instead of replaying the draw.
  */
 const DRAW_IN_MS = 1500;
+
+/**
+ * How the graph fits its canvas. The lane layout is always three lanes tall but grows wider
+ * with every span, so "fit everything" on a long trace or a phone would shrink nodes until
+ * their text is unreadable. `minZoom` stops the fit at half size; beyond that you pan (or use
+ * the minimap) to see the rest.
+ */
+const FIT_VIEW = { padding: 0.2, minZoom: 0.5 };
 
 type ExportState = { status: "idle" | "pending" | "done" | "error"; message?: string };
 
@@ -40,7 +76,7 @@ function RefitOnResize({ target }: { target: RefObject<HTMLElement | null> }) {
     // Wait one frame so the fit uses the settled size, not a size mid-layout.
     const refit = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => void fitView({ padding: 0.2 }));
+      frame = requestAnimationFrame(() => void fitView(FIT_VIEW));
     };
     const observer = new ResizeObserver(refit);
     observer.observe(element); // also fires once immediately, giving the first fit
@@ -129,10 +165,18 @@ export function TraceExplorer({
   }
 
   const flow = useMemo(() => toFlow(spans, { collapsed, focusFailure }), [spans, collapsed, focusFailure]);
-  const nodes: SpanFlowNode[] = useMemo(
+  const spanNodes: SpanFlowNode[] = useMemo(
     () => flow.nodes.map((n) => ({ ...n, type: "span" as const, selected: selectedSet.has(n.id) })),
     [flow.nodes, selectedSet],
   );
+  const nodes: Node[] = useMemo(() => [...laneBands(spanNodes.length), ...spanNodes], [spanNodes]);
+  const spanById = useMemo(() => new Map(spans.map((s) => [s.id, s])), [spans]);
+
+  /** Arrow keys on a node: move focus to the neighbouring node in the lane layout. */
+  function move(fromId: string, key: ArrowKey) {
+    const to = neighbour(flow.nodes, fromId, key);
+    if (to) focusSpanNode(to);
+  }
   const onPath = useMemo(() => new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id)), [flow.nodes]);
   const depths = useMemo(() => spanDepths(spans), [spans]);
   const drawDelays = useMemo(
@@ -151,9 +195,27 @@ export function TraceExplorer({
             : `devlens-fade-in 200ms ease-out ${delay}ms backwards` +
               (failing ? `, devlens-fail-stroke 400ms ease-out ${delay + 200}ms backwards` : "");
         const style = { ...(failing && { stroke: "var(--status-error)", strokeWidth: 2 }), ...(animation && { animation }) };
-        return failing || animation ? { ...e, style } : e;
+        // Only edges that cross lanes get a label: those are the real hops (browser → server is
+        // the HTTP request, server → database is the query). Same-lane edges are in-process calls,
+        // and their label would repeat the next hop's in a gap too narrow to read.
+        const crossesLane = laneOf(spanById.get(e.source)!.kind) !== laneOf(spanById.get(e.target)!.kind);
+        const label = (crossesLane && edgeLabel(spanById.get(e.target)!)) || undefined;
+        return {
+          ...e,
+          type: "smoothstep",
+          style,
+          label,
+          // The label fades in with its edge, so it never appears before the nodes it joins.
+          labelStyle: { fontFamily: "var(--font-mono, ui-monospace, monospace)", fontSize: 11, ...(delay !== undefined && { animation: `devlens-fade-in 200ms ease-out ${delay}ms backwards` }) },
+          labelBgStyle: delay !== undefined ? { animation: `devlens-fade-in 200ms ease-out ${delay}ms backwards` } : undefined,
+          labelBgPadding: [4, 2] as [number, number],
+          labelBgBorderRadius: 4,
+          // After the draw-in, the failing path's dashes flow towards the failure (React Flow's
+          // built-in "animated" edge; the global reduced-motion rule stops it).
+          animated: failing && !drawDelays,
+        };
       }),
-    [flow.edges, onPath, drawDelays],
+    [flow.edges, onPath, drawDelays, spanById],
   );
 
   // A selection without the failing span exports little; the status line says so.
@@ -289,9 +351,9 @@ export function TraceExplorer({
               id="panel-graph"
               role="tabpanel"
               aria-labelledby="tab-graph"
-              className="h-[65vh] min-h-96 overflow-hidden rounded-lg border [color-scheme:light_dark]"
+              className="h-96 overflow-hidden rounded-lg border [color-scheme:light_dark]"
             >
-              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, drawDelays }}>
+              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, drawDelays, walk: null }}>
                 <ReactFlow
                   // Remount when focus changes so the view re-fits the new set of nodes.
                   key={String(focusFailure)}
@@ -299,7 +361,7 @@ export function TraceExplorer({
                   edges={edges}
                   nodeTypes={nodeTypes}
                   fitView
-                  fitViewOptions={{ padding: 0.2 }}
+                  fitViewOptions={FIT_VIEW}
                   minZoom={0.1}
                   // Read-only graph: selection is our own state, nodes are buttons (focusable),
                   // and double-click collapses instead of zooming.
@@ -318,12 +380,21 @@ export function TraceExplorer({
                   <Background />
                   <Controls showInteractive={false} />
                   <MiniMap
-                    // Hidden on phones, where it would cover most of the graph.
+                    // Hidden on phones, where it would cover most of the graph. Top right, because the
+                    // failure usually ends bottom right (last column, Database lane) and browser spans
+                    // come first, so the top-right corner is the emptiest.
+                    position="top-right"
                     className="hidden md:block"
                     pannable
                     zoomable
                     ariaLabel="Trace overview"
-                    nodeColor={(n) => ((n as SpanFlowNode).data.span.status === "error" ? "var(--status-error)" : "var(--muted-foreground)")}
+                    nodeColor={(n) =>
+                      n.type !== "span"
+                        ? "transparent"
+                        : (n as SpanFlowNode).data.span.status === "error"
+                          ? "var(--status-error)"
+                          : "var(--muted-foreground)"
+                    }
                   />
                 </ReactFlow>
               </SpanNodeActions.Provider>

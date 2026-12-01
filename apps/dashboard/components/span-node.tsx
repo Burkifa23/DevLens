@@ -4,28 +4,38 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { AlertCircle, Braces, Database, Globe, Server } from "lucide-react";
 import { createContext, useContext } from "react";
 import type { SpanKind } from "@devlens/shared";
+import { statusChip } from "@/lib/span-labels";
 import type { SpanNodeData } from "@/lib/trace-graph";
 import { cn } from "cn";
 
 /** The React Flow node type this component renders (registered as `nodeTypes={{ span: SpanNode }}`). */
 export type SpanFlowNode = Node<SpanNodeData, "span">;
 
+/** The keys that move focus between nodes (see `neighbour` in lib/trace-graph.ts). */
+export type ArrowKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
+const ARROW_KEYS = new Set<string>(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
 /**
  * What every span node needs from the explorer, passed through React context instead of node
- * data so the node data keeps the exact `SpanNodeData` shape Task 9 produces.
- * - `failureSpanId`: the end of the failure path. Only that node gets `data-testid="span-node-error"`,
- *   so the end-to-end test (Task 11) finds exactly one failure node.
+ * data so the node data keeps the exact `SpanNodeData` shape `toFlow` produces.
+ * - `failureSpanId`: the end of the failure path (the root cause). Only that node gets
+ *   `data-testid="span-node-error"`, so the end-to-end tests find exactly one failure node.
  * - `select(id, additive)`: click selects one span; shift-click adds or removes it.
  * - `toggleCollapse(id)`: double-click collapses or expands the span's children.
- * - `drawDelays`: during the first draw only (Task 14), when each node starts appearing, in ms;
+ * - `move(fromId, key)`: an arrow key was pressed on a node; the explorer moves focus.
+ * - `drawDelays`: during the first draw only, when each node starts appearing, in ms;
  *   null afterwards, so collapsing or expanding later never replays the animation.
+ * - `walk`: in Walk-through mode, the step number of each span on the failing path and the
+ *   current step's span; null in Explore mode.
  */
 export const SpanNodeActions = createContext<{
   failureSpanId: string | undefined;
   select: (id: string, additive: boolean) => void;
   toggleCollapse: (id: string) => void;
+  move: (fromId: string, key: ArrowKey) => void;
   drawDelays: Map<string, number> | null;
-}>({ failureSpanId: undefined, select: () => {}, toggleCollapse: () => {}, drawDelays: null });
+  walk: { currentId: string | null; stepOf: Map<string, number> } | null;
+}>({ failureSpanId: undefined, select: () => {}, toggleCollapse: () => {}, move: () => {}, drawDelays: null, walk: null });
 
 /**
  * One icon and accent color per span kind. Full class names are written out so Tailwind can
@@ -43,24 +53,36 @@ export function formatDuration(ms: number): string {
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`;
 }
 
+/** Moves keyboard focus to the node button of span `id`, if it is on the page. */
+export function focusSpanNode(id: string): void {
+  document.querySelector<HTMLElement>(`[data-span-id="${CSS.escape(id)}"]`)?.focus();
+}
+
 /**
- * A span in the trace graph: kind icon, name and duration.
+ * A span in the trace graph, as a card:
+ * - top row: kind icon, name, and a status chip (`statusChip`: HTTP status, Prisma code or "error");
+ * - a `file:line` chip, only when the span recorded a source location;
+ * - a timing bar showing when the span ran within the whole trace.
  *
- * - Red border and an error icon (with "failed" for screen readers) when the span failed.
- * - Dashed border when it is an orphan, meaning its parent never arrived (or the parent link
- *   was unusable), so it is drawn as a root.
- * - A "+N" badge when N descendants are hidden by collapsing.
- * - A thicker ring when selected.
+ * Other signals: red border when the span failed; dashed border when it is an orphan (its
+ * parent never arrived); a "+N" badge when N descendants are collapsed; a ring when selected;
+ * a slow pulse on the root cause once the graph has drawn (a still ring under reduced motion).
+ * In Walk-through mode, spans on the failing path show their step number, the current step is
+ * ringed, and everything else is dimmed.
  *
- * The whole node is a real `<button>`, so it can be reached with Tab and activated with
- * Enter or Space (Shift+Enter adds to the selection), not just clicked with a mouse.
+ * The whole node is a real `<button>`: Tab reaches it, Enter or Space selects it (Shift adds
+ * to the selection), and the arrow keys move to the neighbouring node.
  */
 export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
-  const { span, orphan, onFailurePath, hiddenChildren } = data;
-  const { failureSpanId, select, toggleCollapse, drawDelays } = useContext(SpanNodeActions);
+  const { span, orphan, onFailurePath, hiddenChildren, offsetPct, widthPct } = data;
+  const { failureSpanId, select, toggleCollapse, move, drawDelays, walk } = useContext(SpanNodeActions);
   const kind = KIND_STYLE[span.kind];
   const Icon = kind.icon;
   const failed = span.status === "error";
+  const chip = statusChip(span);
+  const rootCause = span.id === failureSpanId;
+  const step = walk?.stepOf.get(span.id);
+  const current = walk !== null && walk.currentId === span.id;
   // First draw: fade in at this depth's delay; a failed node's red border arrives after it appears.
   const delay = drawDelays?.get(span.id);
   const drawStyle =
@@ -71,46 +93,89 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
             `devlens-node-in 200ms ease-out ${delay}ms backwards` +
             (failed ? `, devlens-fail-border 400ms ease-out ${delay + 200}ms backwards` : ""),
         };
+  const summary = `${kind.label} · ${formatDuration(span.durationMs)}${chip ? ` · ${chip}` : ""}`;
 
   return (
     <>
-      {/* Handles are where edges attach: parents connect from the bottom, children from the top. */}
-      <Handle type="target" position={Position.Top} isConnectable={false} className="opacity-0!" />
+      {/* Handles are where edges attach: the graph reads left to right, so parents connect from
+          the right side and children from the left. */}
+      <Handle type="target" position={Position.Left} isConnectable={false} className="opacity-0!" />
       <button
         type="button"
-        data-testid={span.id === failureSpanId ? "span-node-error" : "span-node"}
+        data-testid={rootCause ? "span-node-error" : "span-node"}
+        data-span-id={span.id}
         aria-pressed={selected}
-        aria-label={`${kind.label} span ${span.name}, ${formatDuration(span.durationMs)}${failed ? ", failed" : ""}${orphan ? ", parent missing" : ""}${hiddenChildren > 0 ? `, ${hiddenChildren} hidden` : ""}`}
-        title={span.name}
+        aria-label={`${kind.label} span ${span.name}, ${formatDuration(span.durationMs)}${chip ? `, ${chip}` : ""}${failed ? ", failed" : ""}${orphan ? ", parent missing" : ""}${hiddenChildren > 0 ? `, ${hiddenChildren} hidden` : ""}${step ? `, step ${step}` : ""}`}
+        title={`${span.name}\n${summary}`}
         onClick={(e) => select(span.id, e.shiftKey)}
         onDoubleClick={() => toggleCollapse(span.id)}
+        onKeyDown={(e) => {
+          if (!ARROW_KEYS.has(e.key)) return;
+          e.preventDefault(); // keep the canvas from scrolling
+          move(span.id, e.key as ArrowKey);
+        }}
         style={drawStyle}
         className={cn(
-          "nodrag relative flex h-16 w-60 items-center gap-2 rounded-lg border border-l-4 bg-card px-3 text-left text-card-foreground shadow-sm outline-none",
+          "nodrag relative grid h-[88px] w-60 content-center gap-1.5 rounded-xl border border-l-4 bg-card px-3 text-left text-card-foreground shadow-sm outline-none transition-opacity",
           "focus-visible:ring-3 focus-visible:ring-ring/50",
           kind.border,
           failed ? "border-status-error" : "border-border",
           orphan && "border-dashed",
           onFailurePath && !failed && "border-foreground/40",
           selected && "ring-2 ring-primary",
+          rootCause && drawDelays === null && "devlens-root-cause",
+          walk !== null && step === undefined && "opacity-25",
+          current && "ring-2 ring-foreground",
         )}
       >
-        <Icon aria-hidden className={cn("size-4 shrink-0", kind.text)} />
-        <span className="grid min-w-0 flex-1">
-          <span className="truncate text-sm font-medium">{span.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {kind.label} · {formatDuration(span.durationMs)}
-            {orphan && " · parent missing"}
-          </span>
+        <span className="flex min-w-0 items-center gap-2">
+          <Icon aria-hidden className={cn("size-4 shrink-0", kind.text)} />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{span.name}</span>
+          {chip && (
+            <span
+              className={cn(
+                "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] leading-none",
+                failed ? "bg-status-error/15 text-status-error" : "bg-muted text-muted-foreground",
+              )}
+            >
+              {chip}
+            </span>
+          )}
         </span>
-        {failed && <AlertCircle aria-hidden className="size-4 shrink-0 text-status-error" />}
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="shrink-0">{formatDuration(span.durationMs)}</span>
+          {span.source && (
+            <span className="min-w-0 truncate rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] leading-none">
+              {span.source.file.split("/").pop()}:{span.source.line}
+            </span>
+          )}
+          {orphan && <span className="shrink-0">· parent missing</span>}
+        </span>
+        <span aria-hidden className="relative block h-1 overflow-hidden rounded-full bg-muted">
+          <span
+            className={cn("absolute inset-y-0 rounded-full", failed ? "bg-status-error" : kind.bar)}
+            style={{ left: `${offsetPct}%`, width: `${widthPct}%` }}
+          />
+        </span>
+        {step !== undefined && (
+          <span
+            aria-hidden
+            className={cn(
+              "absolute -right-2.5 -top-2.5 grid size-6 place-items-center rounded-full border text-[11px] font-bold",
+              current ? "border-foreground bg-foreground text-background" : "bg-background text-muted-foreground",
+            )}
+          >
+            {step}
+          </span>
+        )}
+        {failed && !chip && <AlertCircle aria-hidden className="absolute right-2 top-2 size-4 text-status-error" />}
         {hiddenChildren > 0 && (
           <span aria-hidden className="absolute -bottom-2.5 right-2 rounded-full border bg-background px-1.5 text-xs font-medium">
             +{hiddenChildren}
           </span>
         )}
       </button>
-      <Handle type="source" position={Position.Bottom} isConnectable={false} className="opacity-0!" />
+      <Handle type="source" position={Position.Right} isConnectable={false} className="opacity-0!" />
     </>
   );
 }

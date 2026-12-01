@@ -17,3 +17,8 @@ test("docNeighbours gives the previous and next page in reading order", () => {
   expect(docNeighbours(DOCS.at(-1)!.href).next).toBeNull();
   expect(docNeighbours("/docs/nope")).toEqual({ prev: null, next: null });
 });
+
+test("Other languages comes right after the Quickstart", () => {
+  const hrefs = DOCS.map((d) => d.href);
+  expect(hrefs.indexOf("/docs/other-languages")).toBe(hrefs.indexOf("/docs/quickstart") + 1);
+});

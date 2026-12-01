@@ -1,6 +1,6 @@
 # OpenTelemetry ingest: DevLens for any backend language
 
-Status: **proposed, not built.** Wire format decided by Albert on 2026-12-01: **option B**, both OTLP/JSON and OTLP/protobuf, so every OpenTelemetry SDK works directly. Building it still needs the group's agreement: it changes the architecture (a second ingest endpoint and a new trust boundary) and adds a dependency (`protobufjs`).
+Status: **built** on branch `feat/otlp-ingest` (plan `docs/superpowers/plans/2026-12-01-opentelemetry-ingest.md`), with option B: both OTLP/JSON and OTLP/protobuf, using `protobufjs`, which the group approved on 2026-12-01. What the real exporter fixtures changed is in `apps/dashboard/test/fixtures/otlp/README.md`.
 
 Date: 2026-12-01
 

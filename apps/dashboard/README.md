@@ -114,6 +114,41 @@ When the Origin was accepted, every response from step 4 on carries `Access-Cont
 - **What happens if the same batch is sent twice?** The SDKs retry once on network errors, so it does happen. The primary key `(projectId, id)` plus `skipDuplicates` stores each span once, and the first copy wins.
 - **What are the rate limiter's limits?** It's in memory, so it only works with one server instance and resets on restart. 600/minute is a demo default, not a measured capacity. The upgrade path is a shared counter in Postgres or Redis.
 
+## OpenTelemetry ingest (any backend language)
+
+### How it works
+
+1. **One more endpoint, same pipeline.** `POST /api/otlp/v1/traces` (`lib/otlp/ingest.ts`) accepts OpenTelemetry's standard OTLP/HTTP format, so a Python, Go, Java, .NET, Ruby or PHP backend sends its normal OpenTelemetry traces to DevLens. After decoding and mapping it reuses `/api/ingest`'s pieces: `readBodyBytes` (1 MiB cap), `findProjectByKey`, `allowSpans` (the same 600/min budget), `sanitizeSpan` and `toRow`.
+2. **Two formats, one shape.** `decode.ts` reads JSON (`JSON.parse`, with nanosecond times quoted first so they don't lose precision) and protobuf (`protobufjs` with the official `opentelemetry-proto` v1.5.0 descriptor, vendored as `otlp-proto.json` by `scripts/generate-otlp-proto.mjs`). Both produce `OtlpTracesRequest` (`types.ts`): hex ids (base64 and bytes converted), string times, flat attributes.
+3. **Allowlist mapping.** `mapOtlpRequest` (`map.ts`) builds each DevLens span from a few attributes, reading the old and new semantic-convention names:
+   - kind: database if `db.system(.name)`, http if an HTTP method, otherwise function; never browser;
+   - method, path (no query), status, table and operation;
+   - an error message from the exception event (first line, SQL values hidden);
+   - a source from `code.file.path` or the stack trace.
+
+   Everything else is dropped, and each result must pass `SpanSchema`.
+4. **Where it broke, in any language.** `sourceFromStacktrace` (`stack.ts`) reads Python, Java, .NET, Go, Node, Ruby and PHP stack formats. It skips library frames (by path, or by namespace for Java and .NET) and makes the path relative with the `devlens.repo_root` resource attribute. If no frame qualifies, it leaves the source out.
+5. **Answers OTel exporters understand.** It replies 200 with an `ExportTraceServiceResponse` in the request's own format, with `partialSuccess.rejectedSpans` for spans it couldn't map, and 429 with `Retry-After: 60`.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `lib/otlp/ingest.ts`, `app/api/otlp/v1/traces/route.ts` | The endpoint: checks, decode, map, rate limit, insert, OTLP response |
+| `lib/otlp/decode.ts`, `lib/otlp/otlp-proto.json`, `lib/otlp/types.ts` | JSON and protobuf decoding into one normalized shape |
+| `lib/otlp/map.ts`, `lib/otlp/stack.ts` | The allowlist mapping, and source locations from stack traces |
+| `test/otlp-*.test.ts` | Stack formats, mapping, decoding and endpoint tests |
+| `test/fixtures/otlp/` | Real recordings from Python, Node and Java OpenTelemetry apps, and what they taught us |
+| `e2e/otlp.spec.ts`, `e2e/fixtures/python-otel/` | Browser SDK + a Python backend in one trace (opt-in: `DEVLENS_E2E_PYTHON=1`) |
+
+### Viva questions
+
+- **Why OpenTelemetry instead of writing an SDK per language?** It's the industry standard: official SDKs for every major language, which already record the common frameworks and database drivers, and it uses the same W3C `traceparent` header as our browser SDK. One endpoint gives us every language, and teams keep the setup they already have.
+- **Why accept protobuf as well as JSON?** Most OTel SDKs (Python's and Go's among them) only send protobuf over HTTP. JSON-only would have needed a relay service in front of DevLens, which nobody would run just to try it.
+- **Doesn't OpenTelemetry record too much?** Yes. It records SQL text, full URLs and more, so the mapping copies an allowlist and drops everything else. Recording real apps showed that even error messages carry values: SQLAlchemy appends the parameters, and H2 and MySQL quote them in the first line. Messages are cut to their first line and SQL values are hidden, and each case has a test.
+- **Why only the secret key?** OTLP comes from servers. Accepting the public key here would let anyone with it send non-browser spans, which `/api/ingest` forbids.
+- **How do browser and Python spans end up in one trace?** The browser SDK adds `traceparent` to its fetch. OpenTelemetry's server instrumentation continues any incoming W3C `traceparent` by default, so the Flask span's parent is the browser's fetch span. `e2e/otlp.spec.ts` checks this with a real browser and a real Python app.
+
 ## Trace list (Task 8)
 
 ### How it works

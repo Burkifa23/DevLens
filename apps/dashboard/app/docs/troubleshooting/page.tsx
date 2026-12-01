@@ -89,6 +89,31 @@ export default function Troubleshooting() {
         <Link href="/docs/quickstart#source-links">source links</Link>.
       </p>
 
+      <H2 id="opentelemetry">OpenTelemetry traces don&apos;t arrive</H2>
+      <p>Most SDKs log export failures at startup or on their first batch. The dashboard answers:</p>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Response</th>
+              <th scope="col">Cause and fix</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>401</code></td><td>The <code>x-devlens-key</code> header is missing or wrong. Check <code>OTEL_EXPORTER_OTLP_TRACES_HEADERS</code>.</td></tr>
+            <tr><td><code>403</code></td><td>A public key (<code>pk_…</code>) was used. OpenTelemetry needs the secret key (<code>sk_…</code>).</td></tr>
+            <tr><td><code>415</code></td><td>The exporter isn&apos;t using HTTP. Set <code>OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf</code> (gRPC isn&apos;t supported).</td></tr>
+            <tr><td><code>404</code></td><td>The endpoint is wrong. It must end in <code>/api/otlp/v1/traces</code>, and be set with the <code>_TRACES_</code> variable, which is used as is.</td></tr>
+            <tr><td><code>200</code> with <code>rejectedSpans</code></td><td>Some spans had invalid ids, times or names and were dropped; the rest were stored.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        A Python, Java or Go step with no file and line: set <code>devlens.repo_root</code> in{" "}
+        <code>OTEL_RESOURCE_ATTRIBUTES</code> to your repository&apos;s path, so stack-trace paths can be made
+        relative. See <Link href="/docs/other-languages#setup">Other languages</Link>.
+      </p>
+
       <H2 id="missing-parent">A card has a dashed border</H2>
       <p>
         Its parent step never arrived. Most often the browser tab closed before it could send its last spans: the SDK

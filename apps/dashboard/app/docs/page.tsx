@@ -75,12 +75,20 @@ export default function DocsOverview() {
                 Node.js 22.18 or newer. Built and tested for Next.js route handlers (Next.js 16, Node.js runtime, not
                 Edge). <code>withDevLens</code> wraps any async function that takes a standard <code>Request</code> and
                 returns a <code>Response</code>, so other Fetch-style servers can call it too, but only Next.js is
-                tested. Express-style <code>(req, res)</code> handlers and other languages are not supported yet.
+                tested.
+              </td>
+            </tr>
+            <tr>
+              <td>Any other backend</td>
+              <td>
+                Python, Go, Java, .NET, Ruby, PHP, Node and more, through <Link href="/docs/other-languages">OpenTelemetry</Link>:
+                keep your usual setup and point its exporter at DevLens. Tested end to end with Python (Flask +
+                SQLAlchemy), and with recorded traces from Node and Java.
               </td>
             </tr>
             <tr>
               <td>Database steps</td>
-              <td>Prisma (tested with Prisma 7). Other ORMs and drivers still get request and function steps, just no database steps.</td>
+              <td>Prisma with the server SDK (tested with Prisma 7). Through OpenTelemetry, any database its instrumentation covers.</td>
             </tr>
             <tr>
               <td>Dashboard, AI export and MCP server</td>
@@ -89,13 +97,6 @@ export default function DocsOverview() {
           </tbody>
         </table>
       </div>
-      <p>
-        <strong>Other languages.</strong> The next step is to accept traces in the OpenTelemetry format, the industry
-        standard with official SDKs for Python, Go, Java, .NET, Ruby, PHP and more. Your backend would then send traces
-        with its usual OpenTelemetry setup, and the browser SDK would link to them through the same{" "}
-        <code>traceparent</code> header DevLens already uses. This is planned, not built.
-      </p>
-
       <H2 id="pages">In these docs</H2>
       <ul>
         {DOCS.slice(1).map((doc) => (

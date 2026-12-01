@@ -16,6 +16,7 @@ const PUBLIC_PAGES = [
   "/signup",
   "/docs",
   "/docs/quickstart",
+  "/docs/other-languages",
   "/docs/reading-a-trace",
   "/docs/ai-agents",
   "/docs/security",

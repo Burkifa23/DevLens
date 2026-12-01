@@ -1,8 +1,8 @@
 "use client";
 
 import "@xyflow/react/dist/style.css";
-import { ReactFlow, type Node } from "@xyflow/react";
-import { useEffect, useMemo, useState } from "react";
+import { ReactFlow, useReactFlow, type Node } from "@xyflow/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { StoredSpan } from "@devlens/shared";
 import { LaneBand, laneBands, styleEdges } from "@/components/lane-band";
 import { SpanNode, SpanNodeActions } from "@/components/span-node";
@@ -20,6 +20,38 @@ const noop = () => {};
  * its own and never ends would fail WCAG 2.2.2 (Pause, Stop, Hide) on the landing page.
  */
 const STILL = new Map<string, number>();
+
+/** Below this canvas width the whole graph would be too small to read. */
+const NARROW_PX = 640;
+
+/**
+ * On a narrow canvas, frames only the last three spans of the failing path (where it breaks)
+ * at a readable size instead of shrinking the whole graph. Must render inside <ReactFlow>.
+ */
+function FitFailingEnd({ ids, target }: { ids: string[]; target: React.RefObject<HTMLElement | null> }) {
+  const { fitView } = useReactFlow();
+  // No `useNodesInitialized` gate: it never turns true with the handle-less lane bands, and the
+  // nodes have explicit sizes, so fitting works straight away.
+  useEffect(() => {
+    const el = target.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Runs just after React Flow's own first fit (the `fitView` prop), so it isn't overridden.
+    const fit = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void fitView(el.clientWidth < NARROW_PX ? { nodes: ids.slice(-3).map((id) => ({ id })), padding: 0.15 } : { padding: 0.1 });
+      }, 50);
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [ids, target, fitView]);
+  return null;
+}
 
 /**
  * The landing page's moving picture: a read-only lane graph of `spans` that plays the
@@ -51,6 +83,8 @@ export function TracePreview({ spans }: { spans: StoredSpan[] }) {
     return styleEdges(flow.edges, new Map(spans.map((s) => [s.id, s])), onPath, STILL);
   }, [flow, spans]);
   const step = steps[index];
+  const frameRef = useRef<HTMLDivElement>(null);
+  const pathIds = useMemo(() => steps.map((s) => s.spanId), [steps]);
   const walk = useMemo(
     () => (step ? { currentId: step.spanId, stepOf: new Map(steps.map((s, i) => [s.spanId, i + 1])) } : null),
     [step, steps],
@@ -58,7 +92,7 @@ export function TracePreview({ spans }: { spans: StoredSpan[] }) {
 
   return (
     <figure className="grid gap-3">
-      <div inert className="h-44 overflow-hidden rounded-xl border bg-card [color-scheme:light_dark] sm:h-72">
+      <div ref={frameRef} inert className="h-56 overflow-hidden rounded-xl border bg-card [color-scheme:light_dark] sm:h-80">
         <SpanNodeActions.Provider
           value={{ failureSpanId: steps.at(-1)?.spanId, select: noop, toggleCollapse: noop, move: noop, drawDelays: STILL, walk }}
         >
@@ -77,11 +111,14 @@ export function TracePreview({ spans }: { spans: StoredSpan[] }) {
             zoomOnPinch={false}
             zoomOnDoubleClick={false}
             preventScrolling={false}
-          />
+            proOptions={{ hideAttribution: true }}
+          >
+            <FitFailingEnd ids={pathIds} target={frameRef} />
+          </ReactFlow>
         </SpanNodeActions.Provider>
       </div>
       {step && (
-        <figcaption aria-live="polite" className="min-h-12 text-sm leading-relaxed">
+        <figcaption aria-live="polite" className="min-h-[4.5rem] text-sm leading-relaxed sm:min-h-12">
           <span className="mr-2 font-mono text-xs text-muted-foreground">
             {index + 1}/{steps.length}
           </span>

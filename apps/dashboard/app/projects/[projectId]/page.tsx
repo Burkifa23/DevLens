@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getOwnedProject } from "@/lib/projects";
+import { requestOrigin } from "@/lib/request-origin";
 import { requireUserId } from "@/lib/session";
 import { LiveRefresh } from "@/components/live-refresh";
 import { FirstTraceChecklist } from "@/components/setup-snippets";
@@ -112,7 +113,7 @@ export default async function TraceListPage({
       </form>
 
       {traces.length === 0 ? (
-        <EmptyState projectId={project.id} publicKey={project.publicKey} filtered={filtered} />
+        <EmptyState projectId={project.id} publicKey={project.publicKey} dashboardUrl={await requestOrigin()} filtered={filtered} />
       ) : (
         // Keyed by URL: Next 16 keeps client state across search-param navigations, so without
         // this, "Older", "Newest" or "Clear" would highlight (and announce) every row as new.
@@ -138,8 +139,18 @@ export default async function TraceListPage({
 }
 
 /** Shown when there are no rows: either nothing has been recorded yet, or nothing matches the filters. */
-function EmptyState({ projectId, publicKey, filtered }: { projectId: string; publicKey: string; filtered: boolean }) {
-  if (!filtered) return <FirstTraceChecklist projectId={projectId} publicKey={publicKey} />;
+function EmptyState({
+  projectId,
+  publicKey,
+  dashboardUrl,
+  filtered,
+}: {
+  projectId: string;
+  publicKey: string;
+  dashboardUrl: string;
+  filtered: boolean;
+}) {
+  if (!filtered) return <FirstTraceChecklist projectId={projectId} publicKey={publicKey} dashboardUrl={dashboardUrl} />;
   return (
     <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
       <p>No traces match these filters.</p>

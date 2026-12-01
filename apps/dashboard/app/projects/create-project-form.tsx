@@ -53,11 +53,12 @@ export function CreateProjectForm() {
             name="origins"
             defaultValue={state.values?.origins}
             rows={3}
-            placeholder={"http://localhost:3001\nhttps://demo.example.com"}
             aria-describedby="origins-hint"
           />
           <p id="origins-hint" className="text-sm text-muted-foreground">
-            One per line. Only browsers on these sites can send spans with the public key.
+            The addresses your app runs on, one per line, for example{" "}
+            <code className="font-mono text-xs">http://localhost:3000</code>. Only browsers on these sites can send spans
+            with the public key.
           </p>
         </div>
         <div className="grid gap-2">

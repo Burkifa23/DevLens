@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { PathText } from "@/components/path-text";
 import { Button } from "@/components/ui/button";
 import type { Step } from "@/lib/explain";
 import { cn } from "cn";
@@ -39,40 +40,48 @@ export function WalkThrough({
   index,
   onIndex,
   sourceLinks,
+  endAction,
 }: {
   steps: Step[];
   index: number;
   onIndex: (i: number) => void;
   sourceLinks: Record<string, string>;
+  /** Shown under the root cause on the last step: the next thing to do with this finding. */
+  endAction?: React.ReactNode;
 }) {
   const step = steps[index];
   const link = sourceLinks[step.spanId];
   return (
     <aside data-testid="walk-through" aria-label="Walk-through" className="grid content-start gap-4 rounded-lg border p-4 text-sm">
       <div aria-live="polite" className="grid gap-2">
-        <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-          Step {index + 1} of {steps.length}
-        </p>
-        <h2 className="break-words text-base font-semibold">{step.title}</h2>
+        <h2 className="flex flex-wrap items-center gap-2 break-words text-lg font-semibold">
+          {step.title}
+          {step.rootCause && (
+            <span className="rounded-full bg-status-error px-2 py-0.5 font-sans text-xs font-semibold text-white dark:text-background">
+              Root cause
+            </span>
+          )}
+        </h2>
         <p className={cn("leading-relaxed", step.rootCause && "text-status-error")}>{step.text}</p>
         {step.rootCause && step.source && (
           <p className="font-mono text-xs">
             {link ? (
               <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
-                {step.source.file}:{step.source.line} <ExternalLink aria-hidden className="size-3" />
+                <PathText path={`${step.source.file}:${step.source.line}`} /> <ExternalLink aria-hidden className="size-3 shrink-0" />
               </a>
             ) : (
-              `${step.source.file}:${step.source.line}`
+              <PathText path={`${step.source.file}:${step.source.line}`} />
             )}
           </p>
         )}
+        {step.rootCause && endAction && <div className="pt-1">{endAction}</div>}
       </div>
 
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => onIndex(index - 1)} disabled={index === 0} aria-label="Previous step">
           <ChevronLeft aria-hidden />
         </Button>
-        <div className="flex flex-1 flex-wrap justify-center gap-1.5">
+        <div className="flex flex-1 flex-wrap items-center justify-center gap-1.5">
           {steps.map((s, i) => (
             <button
               key={s.spanId}
@@ -103,6 +112,9 @@ export function WalkThrough({
           <ChevronRight aria-hidden />
         </Button>
       </div>
+      <p className="text-center text-xs text-muted-foreground tabular-nums">
+        Step {index + 1} of {steps.length}
+      </p>
     </aside>
   );
 }

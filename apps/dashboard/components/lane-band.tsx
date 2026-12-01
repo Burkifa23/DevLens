@@ -79,7 +79,9 @@ export function styleEdges(
       type: "smoothstep",
       style: { ...(failing && { stroke: "var(--status-error)", strokeWidth: 2 }), ...(animation && { animation }) },
       label,
-      labelStyle: { fontFamily: "var(--font-mono, ui-monospace, monospace)", fontSize: 11, ...(fadeIn && { animation: fadeIn }) },
+      // Screen readers announce edges; without this they read out raw span ids.
+      ariaLabel: `${source.name} to ${target.name}${label ? `: ${label}` : ""}${failing ? ", on the failing path" : ""}`,
+      labelStyle: { fontFamily: "var(--font-mono, ui-monospace, monospace)", fontSize: 12, ...(fadeIn && { animation: fadeIn }) },
       labelBgStyle: fadeIn ? { animation: fadeIn } : undefined,
       labelBgPadding: [4, 2] as [number, number],
       labelBgBorderRadius: 4,

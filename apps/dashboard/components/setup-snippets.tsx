@@ -4,12 +4,13 @@ import { CopyButton } from "@/components/copy-button";
 /**
  * The environment variables an app needs to send spans to this project. The public key is
  * filled in; the secret key is only a placeholder, because it was shown once when the project
- * was created and is stored hashed. Used by the settings page and the first-trace checklist,
+ * was created and is stored hashed. `dashboardUrl` is the address this page is served from, when
+ * the page knows it, so the endpoint can be pasted as it is. Used by the settings page and the first-trace checklist,
  * so the two can never drift apart.
  */
-export function envSnippet(publicKey: string): string {
+export function envSnippet(publicKey: string, dashboardUrl = "<dashboard URL>"): string {
   return [
-    `NEXT_PUBLIC_DEVLENS_ENDPOINT="<dashboard URL>/api/ingest"`,
+    `NEXT_PUBLIC_DEVLENS_ENDPOINT="${dashboardUrl}/api/ingest"`,
     `NEXT_PUBLIC_DEVLENS_KEY="${publicKey}"`,
     `DEVLENS_SECRET_KEY="<the sk_ key you copied when you created the project>"`,
   ].join("\n");
@@ -83,7 +84,15 @@ function Snippet({ code, label }: { code: string; label: string }) {
  * before the first trace appears. The page around it keeps refreshing itself (`LiveRefresh`),
  * so step 3 needs no button: the list replaces the checklist as soon as a trace arrives.
  */
-export function FirstTraceChecklist({ projectId, publicKey }: { projectId: string; publicKey: string }) {
+export function FirstTraceChecklist({
+  projectId,
+  publicKey,
+  dashboardUrl,
+}: {
+  projectId: string;
+  publicKey: string;
+  dashboardUrl?: string;
+}) {
   return (
     <section aria-labelledby="first-trace" className="grid gap-4 rounded-xl border p-5">
       <div className="grid gap-1">
@@ -102,7 +111,7 @@ export function FirstTraceChecklist({ projectId, publicKey }: { projectId: strin
         <li className="grid gap-2">
           <h3 className="font-medium">1. Add your keys</h3>
           <p className="text-sm text-muted-foreground">Put these in your app&apos;s environment (for example <code className="font-mono text-xs">.env.local</code>).</p>
-          <Snippet code={envSnippet(publicKey)} label="Environment" />
+          <Snippet code={envSnippet(publicKey, dashboardUrl)} label="Environment" />
         </li>
         <li className="grid gap-2">
           <h3 className="font-medium">2. Install the SDKs</h3>

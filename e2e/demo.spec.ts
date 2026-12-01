@@ -10,7 +10,7 @@ test("the demo explorer works signed out", async ({ page }) => {
   await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByTestId("span-node-error")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Copy context for AI" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Sign up/ })).toBeVisible();
+  await expect(page.getByText(/to export a failure like this/)).toBeVisible(); // export swapped for a sign-up prompt
   await page.getByRole("radio", { name: "Walk through" }).click();
   await page.getByRole("button", { name: "Step 5", exact: true }).click();
   await expect(page.getByTestId("walk-through")).toContainText("services/registration.ts:14");
@@ -34,9 +34,13 @@ test("arrow keys reach an off-screen node by panning the graph, not scrolling th
   await expect(target).toBeFocused();
   const canvas = page.locator(".react-flow");
   expect(await canvas.evaluate((el) => el.scrollLeft + el.scrollTop)).toBe(0); // the drawing never shifts
-  const [box, area] = [await target.boundingBox(), await canvas.boundingBox()];
-  expect(box!.x).toBeGreaterThanOrEqual(area!.x);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(area!.x + area!.width);
+  // Polled: the graph's first fit settles just after load, and the end state is what a user sees.
+  await expect
+    .poll(async () => {
+      const [box, area] = [await target.boundingBox(), await canvas.boundingBox()];
+      return box!.x >= area!.x && box!.x + box!.width <= area!.x + area!.width;
+    })
+    .toBe(true);
 });
 
 test("the landing preview stops moving once its story is told", async ({ page }) => {

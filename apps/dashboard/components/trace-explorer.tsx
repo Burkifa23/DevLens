@@ -2,13 +2,13 @@
 
 import "@xyflow/react/dist/style.css";
 import {
-  Background, Controls, MiniMap, ReactFlow, useNodesInitialized, useReactFlow, type Edge, type Node, type ReactFlowInstance,
+  Background, Controls, MiniMap, ReactFlow, useReactFlow, type Edge, type Node, type ReactFlowInstance,
 } from "@xyflow/react";
 import { Copy, Download, Play, Square } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { StoredSpan } from "@devlens/shared";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { SpanInspector } from "@/components/span-inspector";
 import { LaneBand, laneBands, styleEdges } from "@/components/lane-band";
 import { focusSpanNode, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowNode } from "@/components/span-node";
@@ -45,26 +45,41 @@ type ExportState = { status: "idle" | "pending" | "done" | "error"; message?: st
  * Re-fits the graph whenever its container changes size. React Flow fits the view once, at
  * mount, and the canvas can still be narrow then (before the page layout settles), which left
  * the graph squashed against the left edge. Must render inside <ReactFlow> to use its instance.
+ *
+ * When the whole graph doesn't fit (the fit stopped at `minZoom`, e.g. on a phone), it centres
+ * `focusId` instead, the root cause, so the page opens on the part that matters rather than
+ * on whatever happens to sit in the middle.
  */
-function RefitOnResize({ target }: { target: RefObject<HTMLElement | null> }) {
-  const { fitView } = useReactFlow();
-  const nodesReady = useNodesInitialized();
+function RefitOnResize({ target, focusId }: { target: RefObject<HTMLElement | null>; focusId?: string }) {
+  const { fitView, getNode, getZoom, setCenter } = useReactFlow();
+  // No `useNodesInitialized` gate: it never turns true once the handle-less lane bands are in
+  // the graph, and it isn't needed, because every node has an explicit width and height.
   useEffect(() => {
     const element = target.current;
-    if (!element || !nodesReady) return;
+    if (!element) return;
     let frame = 0;
-    // Wait one frame so the fit uses the settled size, not a size mid-layout.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Wait until just after React Flow's own first fit (the `fitView` prop) and the settled size,
+    // so this fit (and the root-cause centring) isn't overridden by it.
     const refit = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => void fitView(FIT_VIEW));
+      clearTimeout(timer);
+      timer = setTimeout(() => (frame = requestAnimationFrame(() => {
+        void fitView(FIT_VIEW).then(() => {
+          const focus = focusId ? getNode(focusId) : undefined;
+          if (!focus || getZoom() > FIT_VIEW.minZoom + 0.001) return; // everything fits
+          void setCenter(focus.position.x + NODE_WIDTH / 2, focus.position.y + NODE_HEIGHT / 2, { zoom: getZoom() });
+        });
+      })), 50);
     };
     const observer = new ResizeObserver(refit);
     observer.observe(element); // also fires once immediately, giving the first fit
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
+      clearTimeout(timer);
     };
-  }, [target, fitView, nodesReady]);
+  }, [target, fitView, focusId, getNode, getZoom, setCenter]);
   return null;
 }
 
@@ -372,10 +387,11 @@ export function TraceExplorer({
 
         {!demo && (
           <div className="flex flex-wrap items-center gap-2 md:ml-auto">
-            <Button type="button" variant="outline" size="sm" onClick={copyContext} disabled={pending}>
+            {/* The product's punchline, so the one filled button on the page. */}
+            <Button type="button" size="sm" onClick={copyContext} disabled={pending}>
               <Copy aria-hidden /> Copy context for AI
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={downloadContext} disabled={pending}>
+            <Button type="button" variant="ghost" size="sm" onClick={downloadContext} disabled={pending}>
               <Download aria-hidden /> Download JSON
             </Button>
           </div>
@@ -390,6 +406,7 @@ export function TraceExplorer({
           to export a failure like this for your AI agent.
         </p>
       ) : (
+      <div className="flex min-h-5 flex-wrap items-baseline gap-x-3 gap-y-1">
       <p
         role="status"
         aria-live="polite"
@@ -400,11 +417,25 @@ export function TraceExplorer({
           : (exportState.message ??
             (selected.length > 0
               ? `Export will include the ${selected.length} selected span${selected.length === 1 ? "" : "s"}.` +
-                (missingFailure ? ` It leaves out the failing span (${missingFailure.name}). Deselect everything to export the failing path.` : "")
+                (missingFailure ? ` It leaves out the failing span (${missingFailure.name}).` : "")
               : hasError
                 ? "Export will include the failing path."
                 : "Export will include every span."))}
       </p>
+        {/* Clicking a node to inspect it also narrows the export; this undoes that in one step. */}
+        {selected.length > 0 && exportState.status !== "pending" && (
+          <button
+            type="button"
+            onClick={() => {
+              setSelected([]);
+              setExportState({ status: "idle" });
+            }}
+            className="text-sm font-medium underline underline-offset-4"
+          >
+            {hasError ? "Export the failing path instead" : "Export every span instead"}
+          </button>
+        )}
+      </div>
       )}
 
       {/* Side by side from md up; below md the inspector stacks under the canvas. */}
@@ -442,14 +473,17 @@ export function TraceExplorer({
                   // handler exists. The node's own <button> handles clicks (and keyboard), so
                   // this empty handler only keeps pointer events switched on.
                   onNodeClick={() => {}}
+                  // The attribution badge is allowed off for this non-commercial project (MIT licence).
+                  proOptions={{ hideAttribution: true }}
                   onInit={(instance) => {
                     flowRef.current = instance;
                   }}
                 >
-                  <RefitOnResize target={canvasRef} />
+                  <RefitOnResize target={canvasRef} focusId={failureSpanId} />
                   {walk && <FollowStep nodeId={walk.currentId} />}
                   <Background />
                   <Controls showInteractive={false} />
+                  {flow.nodes.length >= 12 && (
                   <MiniMap
                     // Hidden on phones, where it would cover most of the graph. Top right, because the
                     // failure usually ends bottom right (last column, Database lane) and browser spans
@@ -469,6 +503,7 @@ export function TraceExplorer({
                           : "var(--muted-foreground)"
                     }
                   />
+                  )}
                 </ReactFlow>
               </SpanNodeActions.Provider>
             </section>
@@ -480,7 +515,24 @@ export function TraceExplorer({
         </div>
 
         {walk ? (
-          <WalkThrough steps={steps} index={stepIndex} onIndex={goToStep} sourceLinks={sourceLinks} />
+          <WalkThrough
+            steps={steps}
+            index={stepIndex}
+            onIndex={goToStep}
+            sourceLinks={sourceLinks}
+            // The story ends on what to do next: hand it to your agent (or, in the demo, sign up to).
+            endAction={
+              demo ? (
+                <Link href="/signup" className={buttonVariants({ size: "sm" })}>
+                  Do this on your app
+                </Link>
+              ) : (
+                <Button type="button" size="sm" onClick={copyContext} disabled={pending}>
+                  <Copy aria-hidden /> Copy context for AI
+                </Button>
+              )
+            }
+          />
         ) : (
           <SpanInspector
             spans={selectedSpans}

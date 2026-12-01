@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { StoredSpan } from "@devlens/shared";
+import { FailureVerdict } from "@/components/failure-verdict";
 import { TraceExplorer } from "@/components/trace-explorer";
 import { sourceUrl } from "@/lib/context";
 import { getOwnedProject } from "@/lib/projects";
@@ -53,11 +54,12 @@ export default async function TracePage({ params }: { params: Promise<{ projectI
         </Link>{" "}
         / <span className="text-foreground">Trace</span>
       </nav>
-      <header className="grid gap-1">
+      <header className="grid gap-2">
         <h1 className="text-2xl font-semibold tracking-tight break-words">{root.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {failed ? <span className="text-status-error">Failed</span> : "OK"} · {spans.length} spans ·{" "}
-          {durationMs} ms · <span className="font-mono">{traceId}</span>
+        <FailureVerdict spans={spans} />
+        <p className="text-xs text-muted-foreground">
+          {failed ? "Failed" : "OK"} · {spans.length} spans · {durationMs} ms ·{" "}
+          <span className="font-mono">{traceId}</span>
         </p>
       </header>
       <TraceExplorer

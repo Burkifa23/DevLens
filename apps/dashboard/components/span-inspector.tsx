@@ -3,6 +3,8 @@
 import { AlertCircle, CheckCircle2, ExternalLink } from "lucide-react";
 import type { StoredSpan } from "@devlens/shared";
 import { Button } from "@/components/ui/button";
+import { PathText } from "@/components/path-text";
+import { formatTime } from "@/lib/format";
 import { formatDuration, KIND_STYLE } from "@/components/span-node";
 
 /**
@@ -103,19 +105,21 @@ function SpanDetails({
         <dd>{formatDuration(span.durationMs)}</dd>
 
         <dt className="text-muted-foreground">Started</dt>
-        <dd className="font-mono text-xs">{span.startTime}</dd>
+        <dd className="text-xs">
+          <time dateTime={span.startTime}>{formatTime(span.startTime)}</time>
+        </dd>
 
         <dt className="text-muted-foreground">Source</dt>
-        <dd className="min-w-0 font-mono text-xs break-all">
+        <dd className="min-w-0 font-mono text-xs">
           {source === undefined ? (
             <span className="font-sans text-sm text-muted-foreground">Not captured</span>
           ) : sourceLink ? (
             <a href={sourceLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
-              {source} <ExternalLink aria-hidden className="size-3" />
+              <PathText path={source} /> <ExternalLink aria-hidden className="size-3 shrink-0" />
               <span className="sr-only">(opens GitHub in a new tab)</span>
             </a>
           ) : (
-            source
+            <PathText path={source} />
           )}
         </dd>
 

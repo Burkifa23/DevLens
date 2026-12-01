@@ -6,6 +6,7 @@ import { useState } from "react";
 import { newTraceIds } from "@/lib/live";
 import type { TraceSummary } from "@/lib/traces";
 import { cn } from "cn";
+import { formatTime } from "@/lib/format";
 
 // The trace list's rows (Task 8), moved into a client component in Task 14 so rows that arrive
 // with a live refresh can be highlighted. The markup is unchanged.
@@ -16,9 +17,7 @@ function formatDuration(ms: number): string {
 }
 
 /** Server-rendered time in UTC, so it reads the same wherever the dashboard runs. */
-function formatTime(d: Date): string {
-  return `${d.toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "medium", timeStyle: "medium" })} UTC`;
-}
+
 
 /**
  * Failed / OK badge. Shown with an icon and a word, never colour alone

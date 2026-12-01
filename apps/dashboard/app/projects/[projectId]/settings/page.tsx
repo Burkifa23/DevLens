@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KeyField } from "@/components/copy-button";
 import { envSnippet } from "@/components/setup-snippets";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getOwnedProject } from "@/lib/projects";
+import { requestOrigin } from "@/lib/request-origin";
 import { requireUserId } from "@/lib/session";
 import { ReadTokenCard } from "./read-token-card";
 
@@ -23,10 +23,8 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   const project = await getOwnedProject(userId, projectId);
   if (!project) notFound();
 
-  // The address this page is being viewed on, for the MCP setup command. Render (and most proxies)
-  // pass the original protocol in x-forwarded-proto; locally there is none, so http.
-  const h = await headers();
-  const origin = `${h.get("x-forwarded-proto")?.split(",")[0] ?? "http"}://${h.get("host") ?? "localhost:3000"}`;
+  // The address this page is being viewed on, for the MCP setup command and the env snippet.
+  const origin = await requestOrigin();
 
 
   return (
@@ -104,7 +102,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           <CardDescription>Add these to the instrumented app&apos;s environment.</CardDescription>
         </CardHeader>
         <CardContent>
-          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{envSnippet(project.publicKey)}</pre>
+          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{envSnippet(project.publicKey, origin)}</pre>
         </CardContent>
       </Card>
 

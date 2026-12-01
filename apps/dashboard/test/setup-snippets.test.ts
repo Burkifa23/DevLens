@@ -20,3 +20,8 @@ test("the server snippet only configures the SDK when both keys are set, like th
   expect(NODE_INIT_SNIPPET).toMatch(/if \(endpoint && secretKey\)/);
   expect(NODE_INIT_SNIPPET).not.toContain("!,");
 });
+
+test("env snippet fills in this dashboard's ingest URL when it is known", () => {
+  expect(envSnippet("pk_abc", "https://devlens.example")).toContain('NEXT_PUBLIC_DEVLENS_ENDPOINT="https://devlens.example/api/ingest"');
+  expect(envSnippet("pk_abc")).toContain('NEXT_PUBLIC_DEVLENS_ENDPOINT="<dashboard URL>/api/ingest"');
+});

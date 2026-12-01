@@ -41,11 +41,11 @@ export const SpanNodeActions = createContext<{
  * One icon and accent color per span kind. Full class names are written out so Tailwind can
  * find them. The icon carries the meaning too, so color is never the only signal.
  */
-export const KIND_STYLE: Record<SpanKind, { icon: typeof Globe; label: string; text: string; border: string; bar: string }> = {
-  browser: { icon: Globe, label: "Browser", text: "text-kind-browser", border: "border-l-kind-browser", bar: "bg-kind-browser" },
-  http: { icon: Server, label: "HTTP", text: "text-kind-http", border: "border-l-kind-http", bar: "bg-kind-http" },
-  function: { icon: Braces, label: "Function", text: "text-kind-function", border: "border-l-kind-function", bar: "bg-kind-function" },
-  database: { icon: Database, label: "Database", text: "text-kind-database", border: "border-l-kind-database", bar: "bg-kind-database" },
+export const KIND_STYLE: Record<SpanKind, { icon: typeof Globe; label: string; text: string; tile: string; bar: string }> = {
+  browser: { icon: Globe, label: "Browser", text: "text-kind-browser", tile: "bg-kind-browser/12 text-kind-browser", bar: "bg-kind-browser" },
+  http: { icon: Server, label: "HTTP", text: "text-kind-http", tile: "bg-kind-http/12 text-kind-http", bar: "bg-kind-http" },
+  function: { icon: Braces, label: "Function", text: "text-kind-function", tile: "bg-kind-function/12 text-kind-function", bar: "bg-kind-function" },
+  database: { icon: Database, label: "Database", text: "text-kind-database", tile: "bg-kind-database/12 text-kind-database", bar: "bg-kind-database" },
 };
 
 /** Formats a duration for display: whole milliseconds under a second, else seconds. */
@@ -95,7 +95,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
       : {
           animation:
             `devlens-node-in 200ms ease-out ${delay}ms backwards` +
-            (failed ? `, devlens-fail-border 400ms ease-out ${delay + 200}ms backwards` : ""),
+            (rootCause ? `, devlens-fail-border 400ms ease-out ${delay + 200}ms backwards` : ""),
         };
   const summary = `${kind.label} · ${formatDuration(span.durationMs)}${chip ? ` · ${chip}` : ""}`;
 
@@ -109,7 +109,6 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
         data-testid={rootCause ? "span-node-error" : "span-node"}
         data-span-id={span.id}
         aria-pressed={selected}
-        aria-label={`${kind.label} span ${span.name}, ${formatDuration(span.durationMs)}${chip ? `, ${chip}` : ""}${failed ? ", failed" : ""}${orphan ? ", parent missing" : ""}${hiddenChildren > 0 ? `, ${hiddenChildren} hidden` : ""}${step ? `, step ${step}` : ""}`}
         title={`${span.name}\n${summary}`}
         onClick={(e) => select(span.id, e.shiftKey)}
         onDoubleClick={() => toggleCollapse(span.id)}
@@ -120,12 +119,16 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
         }}
         style={drawStyle}
         className={cn(
-          "nodrag relative grid h-[88px] w-60 content-center gap-1.5 rounded-xl border border-l-4 bg-card px-3 text-left text-card-foreground shadow-sm outline-none transition-opacity",
+          "nodrag relative grid h-[88px] w-60 content-center gap-1.5 rounded-xl border bg-card px-3 text-left text-card-foreground shadow-sm outline-none transition-opacity",
           "focus-visible:ring-3 focus-visible:ring-ring/50",
-          kind.border,
-          failed ? "border-status-error" : "border-border",
+          // Only the root cause is framed in red. Spans the error merely passed through keep a
+          // neutral frame (their red chip still says they failed), so red points at one place.
+          rootCause
+            ? "border-2 border-status-error shadow-[0_6px_16px_-6px_rgb(0_0_0/0.25)]"
+            : onFailurePath
+              ? "border-foreground/35"
+              : "border-border",
           orphan && "border-dashed",
-          onFailurePath && !failed && "border-foreground/40",
           selected && "ring-2 ring-primary",
           rootCause && drawDelays === null && "devlens-root-cause",
           walk !== null && step === undefined && "opacity-25",
@@ -133,12 +136,15 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
         )}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <Icon aria-hidden className={cn("size-4 shrink-0", kind.text)} />
+          {/* The kind shows as a tinted icon tile (Browser blue, Server violet/teal, Database amber). */}
+          <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-md", kind.tile)}>
+            <Icon className="size-3.5" />
+          </span>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{span.name}</span>
           {chip && (
             <span
               className={cn(
-                "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] leading-none",
+                "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs leading-none",
                 failed ? "bg-status-error/15 text-status-error" : "bg-muted text-muted-foreground",
               )}
             >
@@ -149,7 +155,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           <span className="shrink-0">{formatDuration(span.durationMs)}</span>
           {span.source && (
-            <span className="min-w-0 truncate rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] leading-none">
+            <span className="min-w-0 truncate rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs leading-none">
               {span.source.file.split("/").pop()}:{span.source.line}
             </span>
           )}
@@ -157,7 +163,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
         </span>
         <span aria-hidden className="relative block h-1 overflow-hidden rounded-full bg-muted">
           <span
-            className={cn("absolute inset-y-0 rounded-full", failed ? "bg-status-error" : kind.bar)}
+            className={cn("absolute inset-y-0 rounded-full", rootCause ? "bg-status-error" : kind.bar)}
             style={{ left: `${offsetPct}%`, width: `${widthPct}%` }}
           />
         </span>
@@ -170,6 +176,19 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
             )}
           >
             {step}
+          </span>
+        )}
+        {/* The button's accessible name is its visible text (so speech input can say "click
+            DemoUser.create", WCAG 2.5.3) plus this, for what is shown only by colour or icon. */}
+        <span className="sr-only">
+          {` (${kind.label} span${failed ? ", failed" : ""}${rootCause ? ", root cause" : ""}${hiddenChildren > 0 ? `, ${hiddenChildren} hidden` : ""}${step ? `, step ${step}` : ""})`}
+        </span>
+        {rootCause && (
+          <span
+            aria-hidden
+            className="absolute -top-2.5 left-3 rounded-full bg-status-error px-2 py-0.5 text-[11px] font-semibold leading-none text-white dark:text-background"
+          >
+            Root cause
           </span>
         )}
         {failed && !chip && <AlertCircle aria-hidden className="absolute right-2 top-2 size-4 text-status-error" />}

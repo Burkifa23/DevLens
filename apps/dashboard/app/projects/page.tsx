@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatDate } from "@/lib/format";
 import { listProjects } from "@/lib/projects";
 import { requireUserId } from "@/lib/session";
 import { CreateProjectForm } from "./create-project-form";
@@ -13,13 +14,8 @@ export default async function ProjectsPage() {
   const projects = await listProjects(userId);
 
   return (
-    <main className="mx-auto grid w-full max-w-4xl gap-8 px-4 py-10">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
-        <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
-          DevLens
-        </Link>
-      </header>
+    <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-10">
+      <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
 
       <section aria-labelledby="your-projects" className="grid gap-3">
         <h2 id="your-projects" className="sr-only">
@@ -41,7 +37,7 @@ export default async function ProjectsPage() {
                     <span>
                       {p.allowedOrigins.length} origin{p.allowedOrigins.length === 1 ? "" : "s"}
                     </span>
-                    <time dateTime={p.createdAt.toISOString()}>{p.createdAt.toLocaleDateString("en-GB")}</time>
+                    <time dateTime={p.createdAt.toISOString()}>Created {formatDate(p.createdAt)}</time>
                   </span>
                 </Link>
               </li>

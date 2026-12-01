@@ -659,7 +659,7 @@ test("signed-out users cannot open a trace", async ({ page }) => {
 - [ ] **Step 1b: Required browser integration cases.** Add real HTTP fixture APIs on a distinct origin: one allows OPTIONS with caller origin/method/`traceparent`, one denies that header. Verify same-origin and approved cross-origin trace correlation; denied preflight yields browser-only network failure and no business-request retry; an unapproved origin receives no added `traceparent` and its normal request still succeeds. Verify Request/init headers and no-cors behavior. Add explorer tests that copy and download call the same context endpoint with selected IDs, the downloaded JSON and the JSON block in the copied Markdown both equal its JSON response including source links/provenance, both handle 401/404 without stale output, and neither includes unselected siblings or PII. Verify cyclic parent claims terminate safely. Record demo workload (including concurrent registrations) accepted/dropped volumes at the 600/min limit and on/off SDK overhead; each owner fixes its integration failures before sign-off.
 
 - [ ] **Step 2: Run** `pnpm exec playwright test` — Expected: PASS (fix any integration gaps in the owning task's code).
-- [ ] **Step 2b: Health checks.** Both apps get `GET /api/health`: runs `SELECT 1`; `200 { ok: true, db: "up" }` or `503 { ok: false, db: "down" }`. Never includes env values, versions or error text. Test:
+- [x] **Step 2b: Health checks.** Both apps get `GET /api/health`: runs `SELECT 1`; `200 { ok: true, db: "up" }` or `503 { ok: false, db: "down" }`. Never includes env values, versions or error text. Test:
 
 ```ts
 test("health reports db state without leaking details", async () => {

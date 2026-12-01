@@ -81,3 +81,17 @@ test("the docs are public and read front to back", async ({ page }) => {
   await sidebar.getByRole("link", { name: "Troubleshooting" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Troubleshooting");
 });
+
+test("the landing page says which stacks DevLens works with, and the docs picker gives each one's setup", async ({ page }) => {
+  await page.goto(state.dashboard);
+  const stacks = page.getByRole("region", { name: "Works with your stack" });
+  for (const name of ["React", "Python", "Java", ".NET", "Go", "PHP", "Ruby", "PostgreSQL"]) {
+    await expect(stacks.getByText(name, { exact: true })).toBeVisible();
+  }
+  await stacks.getByRole("link", { name: "Connect yours" }).click();
+  await page.waitForLoadState("networkidle"); // the picker is interactive once React has hydrated
+  await page.getByText("Java / Kotlin", { exact: true }).click(); // the visible label, as a user would
+  await expect(page.getByRole("radio", { name: "Java / Kotlin" })).toBeChecked();
+  await expect(page.getByText("java -javaagent:opentelemetry-javaagent.jar -jar my-api.jar")).toBeVisible();
+  await expect(page.getByText(/OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=".*\/api\/otlp\/v1\/traces"/)).toBeVisible();
+});

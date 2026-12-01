@@ -1,0 +1,78 @@
+"use client";
+
+import { useState } from "react";
+import { CodeBlock } from "@/components/code-block";
+import { StackLogo } from "@/components/stack-logos";
+import { BACKENDS, connectSteps, type BackendId, type ConnectKeys } from "@/lib/connect-backends";
+import { cn } from "cn";
+
+/**
+ * "Connect a backend": choose your stack, get the exact install line, environment variables and
+ * run command for it, with this dashboard's address and the project's keys filled in.
+ *
+ * Next.js uses the DevLens SDKs; every other stack uses its language's official OpenTelemetry
+ * tooling, and most of them need no code changes (Go and Ruby need a few lines). The secret key
+ * is filled in only when it is known (right after creating the project); otherwise a placeholder
+ * says where it goes.
+ *
+ * The choice is a real radio group (visually a grid of logos), so arrow keys move between stacks
+ * and screen readers announce "Python, radio button, 2 of 8".
+ */
+export function ConnectBackend({ keys, initial = "nextjs" }: { keys: ConnectKeys; initial?: BackendId }) {
+  const [backend, setBackend] = useState<BackendId>(initial);
+  const chosen = BACKENDS.find((b) => b.id === backend)!;
+  const steps = connectSteps(backend, keys);
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-5">
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm font-medium">What is your backend written in?</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {BACKENDS.map((b) => (
+            <label
+              key={b.id}
+              className={cn(
+                "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                backend === b.id ? "border-foreground bg-muted font-medium" : "hover:bg-muted/50",
+              )}
+            >
+              <input
+                type="radio"
+                name="backend"
+                value={b.id}
+                checked={backend === b.id}
+                onChange={() => setBackend(b.id)}
+                className="sr-only"
+              />
+              <StackLogo slug={b.logo} className="size-4 shrink-0" />
+              {b.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <p className="text-sm text-muted-foreground">
+        {backend === "nextjs"
+          ? "Uses the DevLens SDKs."
+          : chosen.zeroCode
+            ? "No code changes: OpenTelemetry instruments your app when it starts."
+            : "Uses OpenTelemetry, with a few lines of setup code."}
+        {steps.note && ` ${steps.note}`}
+      </p>
+
+      <ol className="grid min-w-0 grid-cols-1 gap-5">
+        <li className="grid min-w-0 gap-2">
+          <h3 className="text-sm font-semibold">1. Install</h3>
+          <CodeBlock code={steps.install} label={`Install (${chosen.label})`} />
+        </li>
+        <li className="grid min-w-0 gap-2">
+          <h3 className="text-sm font-semibold">2. Set the environment</h3>
+          <CodeBlock code={steps.env} label={`Environment (${chosen.label})`} />
+        </li>
+        <li className="grid min-w-0 gap-2">
+          <h3 className="text-sm font-semibold">{backend === "nextjs" || !chosen.zeroCode ? "3. Add the setup code" : "3. Start your app"}</h3>
+          <CodeBlock code={steps.run} label={backend === "nextjs" || !chosen.zeroCode ? `Setup code (${chosen.label})` : `Start (${chosen.label})`} />
+        </li>
+      </ol>
+    </div>
+  );
+}

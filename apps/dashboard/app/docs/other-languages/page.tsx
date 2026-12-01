@@ -1,48 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage, H2 } from "@/components/doc-page";
-import { CodeBlock } from "@/components/setup-snippets";
+import { ConnectBackend } from "@/components/connect-backend";
 import { requestOrigin } from "@/lib/request-origin";
 
 export const metadata: Metadata = { title: "Other languages · Docs" };
-
-/** The environment every OpenTelemetry SDK reads, pointed at this dashboard. */
-function otelEnv(origin: string): string {
-  return [
-    `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="${origin}/api/otlp/v1/traces"`,
-    `OTEL_EXPORTER_OTLP_TRACES_HEADERS="x-devlens-key=<your sk_ secret key>"`,
-    `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL="http/protobuf"`,
-    `OTEL_SERVICE_NAME="my-api"`,
-    `# Optional: repo-relative file:line, and links to GitHub`,
-    `OTEL_RESOURCE_ATTRIBUTES="devlens.repo_root=/path/to/your/repo,devlens.commit_sha=<40-character commit>"`,
-  ].join("\n");
-}
-
-const PYTHON = `pip install opentelemetry-distro opentelemetry-exporter-otlp-proto-http
-opentelemetry-bootstrap -a install   # adds instrumentation for the libraries you use (Flask, Django, SQLAlchemy, psycopg, …)
-opentelemetry-instrument flask --app app run   # or: opentelemetry-instrument gunicorn app:app`;
-
-const JAVA = `# Download opentelemetry-javaagent.jar from the OpenTelemetry Java instrumentation releases, then:
-java -javaagent:opentelemetry-javaagent.jar -jar my-api.jar`;
-
-const GO = `import (
-    "go.opentelemetry.io/otel"
-    "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
-    sdktrace "go.opentelemetry.io/otel/sdk/trace"
-)
-
-exporter, _ := otlptracehttp.New(ctx) // reads the OTEL_EXPORTER_OTLP_TRACES_* variables above
-otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter)))
-// Then wrap your handlers with otelhttp and your database with otelsql (or your driver's OTel package).`;
-
-const DOTNET = `dotnet add package OpenTelemetry.Extensions.Hosting
-dotnet add package OpenTelemetry.Exporter.OpenTelemetryProtocol
-dotnet add package OpenTelemetry.Instrumentation.AspNetCore
-
-// Program.cs
-builder.Services.AddOpenTelemetry().WithTracing(t => t
-    .AddAspNetCoreInstrumentation()
-    .AddOtlpExporter()); // reads the same variables`;
 
 /**
  * /docs/other-languages: sending traces from any backend through OpenTelemetry (OTLP), how the
@@ -58,31 +20,18 @@ export default async function OtherLanguages() {
     >
       <H2 id="setup">Point OpenTelemetry at DevLens</H2>
       <p>
-        Every OpenTelemetry SDK reads these environment variables. Use the project&apos;s <strong>secret key</strong>{" "}
-        (from when you created the project): traces from servers are trusted like the Node SDK&apos;s. DevLens accepts
-        OTLP over HTTP as protobuf, the default for most SDKs, or as JSON.
+        Choose your stack. Most languages need no code changes: OpenTelemetry&apos;s own tools instrument your app when
+        it starts, and a few environment variables send its traces here. Use the project&apos;s <strong>secret
+        key</strong>; the same picker appears in your project&apos;s settings with its keys filled in. DevLens accepts
+        OTLP over HTTP as protobuf or JSON, optionally gzip-compressed.
       </p>
-      <CodeBlock code={otelEnv(origin)} label="Environment" />
+      <ConnectBackend keys={{ origin, publicKey: "pk_…" }} initial="python" />
       <p>
         <code>devlens.repo_root</code> lets DevLens turn absolute paths in stack traces into paths inside your
         repository, and <code>devlens.commit_sha</code> turns them into links to the exact line on GitHub. Without them
-        you still get traces; file locations that can&apos;t be made relative are left out rather than guessed.
-      </p>
-
-      <H2 id="python">Python</H2>
-      <CodeBlock code={PYTHON} label="Python" />
-
-      <H2 id="java">Java and Kotlin</H2>
-      <CodeBlock code={JAVA} label="Java" />
-
-      <H2 id="go">Go</H2>
-      <CodeBlock code={GO} label="Go" />
-
-      <H2 id="dotnet">.NET</H2>
-      <CodeBlock code={DOTNET} label=".NET" />
-      <p>
-        Ruby, PHP, Rust and others work the same way: install that language&apos;s OpenTelemetry SDK and OTLP HTTP
-        exporter, and set the variables above.
+        you still get traces; file locations that can&apos;t be made relative are left out rather than guessed. Rust,
+        Elixir and other languages with an OpenTelemetry SDK work the same way: install its OTLP HTTP exporter and set
+        the same variables.
       </p>
 
       <H2 id="browser">Linking the browser</H2>

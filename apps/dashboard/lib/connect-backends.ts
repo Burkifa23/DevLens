@@ -1,0 +1,120 @@
+import { BROWSER_INIT_SNIPPET, envSnippet, INSTALL_SNIPPET, NODE_INIT_SNIPPET } from "@/lib/snippets";
+import type { StackSlug } from "@/components/stack-logos";
+
+/**
+ * What the "Connect a backend" picker offers (components/connect-backend.tsx): each stack, its
+ * logo, and whether it works with zero code changes. Next.js uses the DevLens SDKs; every other
+ * backend uses that language's official OpenTelemetry tooling, sending to `/api/otlp/v1/traces`.
+ */
+export const BACKENDS = [
+  { id: "nextjs", label: "Next.js", logo: "nextdotjs", zeroCode: false },
+  { id: "python", label: "Python", logo: "python", zeroCode: true },
+  { id: "java", label: "Java / Kotlin", logo: "openjdk", zeroCode: true },
+  { id: "dotnet", label: ".NET", logo: "dotnet", zeroCode: true },
+  { id: "node", label: "Node.js", logo: "nodedotjs", zeroCode: true },
+  { id: "php", label: "PHP", logo: "php", zeroCode: true },
+  { id: "go", label: "Go", logo: "go", zeroCode: false },
+  { id: "ruby", label: "Ruby", logo: "ruby", zeroCode: false },
+] as const satisfies ReadonlyArray<{ id: string; label: string; logo: StackSlug; zeroCode: boolean }>;
+
+export type BackendId = (typeof BACKENDS)[number]["id"];
+
+/** The three things to do for one backend: install, environment, run (or the code to add). */
+export type ConnectSteps = { install: string; env: string; run: string; note?: string };
+
+/** The keys and address to fill in. The secret key is known only right after creating the project. */
+export type ConnectKeys = { origin: string; publicKey: string; secretKey?: string };
+
+const SECRET_PLACEHOLDER = "<your sk_ secret key>";
+
+/**
+ * The OpenTelemetry environment every SDK reads, pointed at this dashboard, as `export` lines: the
+ * zero-code tools are started from a shell, and a plain `KEY=value` there isn't passed to the app.
+ * `extra` adds language-specific lines.
+ */
+function otelEnv({ origin, secretKey }: ConnectKeys, extra: string[] = []): string {
+  const lines = [
+    `OTEL_SERVICE_NAME="my-api"`,
+    `OTEL_TRACES_EXPORTER="otlp"`,
+    `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="${origin}/api/otlp/v1/traces"`,
+    `OTEL_EXPORTER_OTLP_TRACES_HEADERS="x-devlens-key=${secretKey ?? SECRET_PLACEHOLDER}"`,
+    `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL="http/protobuf"`,
+    `OTEL_METRICS_EXPORTER="none"`,
+    `OTEL_LOGS_EXPORTER="none"`,
+    ...extra,
+  ];
+  return [
+    ...lines.map((l) => `export ${l}`),
+    `# Optional: file:line inside your repository, and links to GitHub (run from the repository root)`,
+    `export OTEL_RESOURCE_ATTRIBUTES="devlens.repo_root=$PWD,devlens.commit_sha=<40-character commit>"`,
+  ].join("\n");
+}
+
+/** The install, environment and run steps for `backend`, with the dashboard address and keys filled in. */
+export function connectSteps(backend: BackendId, keys: ConnectKeys): ConnectSteps {
+  switch (backend) {
+    case "nextjs":
+      return {
+        install: INSTALL_SNIPPET,
+        env: envSnippet(keys.publicKey, keys.origin, keys.secretKey),
+        run: `${BROWSER_INIT_SNIPPET}\n\n${NODE_INIT_SNIPPET}`,
+        note: "The DevLens SDKs record the browser too, with file:line from your TypeScript source.",
+      };
+    case "python":
+      return {
+        install: "pip install opentelemetry-distro opentelemetry-exporter-otlp-proto-http\nopentelemetry-bootstrap -a install   # adds instrumentation for the libraries you use",
+        env: otelEnv(keys),
+        run: "opentelemetry-instrument python app.py\n# or: opentelemetry-instrument gunicorn app:app\n# or: opentelemetry-instrument flask --app app run",
+      };
+    case "java":
+      return {
+        install: "curl -L -O https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar",
+        env: otelEnv(keys),
+        run: "java -javaagent:opentelemetry-javaagent.jar -jar my-api.jar",
+        note: "Works for Kotlin, Scala and any JVM app, including Spring Boot.",
+      };
+    case "dotnet":
+      return {
+        install:
+          "curl -sSfL https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/latest/download/otel-dotnet-auto-install.sh -O\nsh ./otel-dotnet-auto-install.sh",
+        env: otelEnv(keys),
+        run: ". $HOME/.otel-dotnet-auto/instrument.sh\ndotnet run   # or: dotnet MyApi.dll",
+        note: "On Windows, use the OpenTelemetry.DotNet.Auto PowerShell module instead of the shell script.",
+      };
+    case "node":
+      return {
+        install: "npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node",
+        env: otelEnv(keys, [`OTEL_NODE_DISABLED_INSTRUMENTATIONS="fs,dns,net"`]),
+        run: "node --require @opentelemetry/auto-instrumentations-node/register app.js",
+        note: "For Next.js, use the Next.js tab: the DevLens SDKs also record the browser and source lines.",
+      };
+    case "php":
+      return {
+        install:
+          "pecl install opentelemetry   # then add extension=opentelemetry to php.ini\ncomposer require open-telemetry/sdk open-telemetry/exporter-otlp php-http/guzzle7-adapter\ncomposer require open-telemetry/opentelemetry-auto-laravel   # or -auto-slim, -auto-symfony, … for your framework",
+        env: otelEnv(keys, [`OTEL_PHP_AUTOLOAD_ENABLED="true"`]),
+        run: "php artisan serve   # run your app as usual; the extension instruments it",
+      };
+    case "go":
+      return {
+        install: "go get go.opentelemetry.io/otel go.opentelemetry.io/otel/sdk go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp",
+        env: otelEnv(keys),
+        run: `// Go has no zero-code option: add this to main().
+exporter, _ := otlptracehttp.New(ctx) // reads the OTEL_EXPORTER_OTLP_TRACES_* variables
+otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter)))
+otel.SetTextMapPropagator(propagation.TraceContext{}) // continue the browser's traceparent
+http.Handle("/", otelhttp.NewHandler(mux, "server"))`,
+        note: "Wrap your database with otelsql or your driver's OpenTelemetry package to see database steps.",
+      };
+    case "ruby":
+      return {
+        install: "bundle add opentelemetry-sdk opentelemetry-exporter-otlp opentelemetry-instrumentation-all",
+        env: otelEnv(keys),
+        run: `# config/initializers/opentelemetry.rb (Rails) or at startup:
+require "opentelemetry/sdk"
+require "opentelemetry/exporter/otlp"
+require "opentelemetry/instrumentation/all"
+OpenTelemetry::SDK.configure { |c| c.use_all }`,
+      };
+  }
+}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KeyField } from "@/components/copy-button";
-import { envSnippet } from "@/components/setup-snippets";
+import { ConnectBackend } from "@/components/connect-backend";
 import { SettingsSection } from "@/components/settings-section";
 import { getOwnedProject } from "@/lib/projects";
 import { requestOrigin } from "@/lib/request-origin";
@@ -42,8 +42,11 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
 
       {/* Ordered by what you need first: connect the app, connect the agent, then the reference details. */}
       <div>
-        <SettingsSection title="Connect your app" description="Add these to the instrumented app's environment.">
-          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{envSnippet(project.publicKey, origin)}</pre>
+        <SettingsSection
+          title="Connect a backend"
+          description="Choose your stack for the exact setup, with this project's public key and this dashboard's address filled in. The secret key was shown once, when you created the project."
+        >
+          <ConnectBackend keys={{ origin, publicKey: project.publicKey }} />
         </SettingsSection>
 
         <ReadTokenCard projectId={project.id} hasToken={project.readTokenHash !== null} origin={origin} />

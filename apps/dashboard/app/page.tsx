@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { auth } from "@/auth";
+import { StackLogo, type StackSlug } from "@/components/stack-logos";
 import { TracePreview } from "@/components/trace-preview";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { demoTrace } from "@/lib/demo-trace";
 const HOW_IT_WORKS = [
   {
     title: "Instrument your app",
-    text: "Add the browser and server SDKs. Each click, request, function and Prisma query becomes a span in one trace.",
+    text: "Add the browser SDK, and the server SDK for Next.js or OpenTelemetry for any other backend. Each click, request, function and query becomes a step in one trace.",
   },
   {
     title: "See the failing path",
@@ -40,7 +41,7 @@ export default async function Home() {
               Follow a failure from the click to the database.
             </h1>
             <p className="max-w-2xl text-lg text-muted-foreground">
-              DevLens traces each request from the browser through your Next.js server to the database, points at the step
+              DevLens traces each request from the browser through your server to the database, points at the step
               that broke, and hands that evidence to your AI coding agent.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
@@ -62,6 +63,8 @@ export default async function Home() {
           </div>
           <TracePreview spans={demoTrace} />
         </section>
+
+        <WorksWith />
 
         <section aria-labelledby="how-it-works" className="grid gap-6">
           <h2 id="how-it-works" className="text-2xl font-bold tracking-tight">
@@ -85,5 +88,82 @@ export default async function Home() {
         </section>
       </main>
     </>
+  );
+}
+
+/** What DevLens works with, by layer. The names are text (the logos are decorative), so it reads the same to everyone. */
+const STACKS: Array<{ layer: string; items: Array<{ slug: StackSlug; name: string }>; note: string }> = [
+  {
+    layer: "Frontend",
+    items: [
+      { slug: "nextdotjs", name: "Next.js" },
+      { slug: "react", name: "React" },
+      { slug: "vuedotjs", name: "Vue" },
+      { slug: "svelte", name: "Svelte" },
+    ],
+    note: "or any web app: the browser SDK is plain JavaScript.",
+  },
+  {
+    layer: "Backend",
+    items: [
+      { slug: "nextdotjs", name: "Next.js" },
+      { slug: "nodedotjs", name: "Node.js" },
+      { slug: "python", name: "Python" },
+      { slug: "openjdk", name: "Java" },
+      { slug: "kotlin", name: "Kotlin" },
+      { slug: "dotnet", name: ".NET" },
+      { slug: "go", name: "Go" },
+      { slug: "php", name: "PHP" },
+      { slug: "ruby", name: "Ruby" },
+    ],
+    note: "Next.js through the DevLens SDK, everything else through OpenTelemetry, mostly with no code changes.",
+  },
+  {
+    layer: "Database",
+    items: [
+      { slug: "postgresql", name: "PostgreSQL" },
+      { slug: "mysql", name: "MySQL" },
+      { slug: "sqlite", name: "SQLite" },
+      { slug: "mongodb", name: "MongoDB" },
+      { slug: "prisma", name: "Prisma" },
+    ],
+    note: "Prisma through the DevLens SDK; these and other databases through OpenTelemetry's instrumentation for your language.",
+  },
+];
+
+/**
+ * "Works with your stack": the frontends, backend languages and databases DevLens supports, with
+ * their logos, so a visitor can see at a glance whether it fits. Rows of names, not cards.
+ */
+function WorksWith() {
+  return (
+    <section aria-labelledby="works-with" className="grid gap-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <h2 id="works-with" className="text-2xl font-bold tracking-tight">
+          Works with your stack
+        </h2>
+        <Link href="/docs/other-languages" className="text-sm font-medium underline underline-offset-4">
+          Connect yours
+        </Link>
+      </div>
+      <dl className="grid gap-6 border-t pt-6 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-8">
+        {STACKS.map((row) => (
+          <div key={row.layer} className="contents">
+            <dt className="font-heading font-semibold">{row.layer}</dt>
+            <dd className="grid gap-2">
+              <ul className="flex flex-wrap gap-x-5 gap-y-3">
+                {row.items.map((item) => (
+                  <li key={item.name} className="flex items-center gap-2 text-sm font-medium">
+                    <StackLogo slug={item.slug} className="size-5 shrink-0" />
+                    {item.name}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-muted-foreground">{row.note}</p>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

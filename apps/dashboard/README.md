@@ -135,10 +135,20 @@ When the Origin was accepted, every response from step 4 on carries `Access-Cont
    - A batch over 600 spans gets 413, because it could never fit the per-minute budget.
 6. **Answers OTel exporters understand.** It replies 200 with an `ExportTraceServiceResponse` in the request's own format, with `partialSuccess.rejectedSpans` for spans it couldn't map, and 429 with `Retry-After: 60`.
 
+7. **"Connect a backend" picker** (`components/connect-backend.tsx`, data in `lib/connect-backends.ts`). You choose your stack (Next.js, Python, Java/Kotlin, .NET, Node.js, PHP, Go, Ruby) and get the exact install line, environment variables and run command.
+   - The dashboard's address and the project's keys are filled in.
+   - Right after a project is created, the secret key is filled in too: the one moment it is known.
+   - Most languages use OpenTelemetry's zero-code tools (`opentelemetry-instrument`, the Java agent, .NET auto-instrumentation, Node's `register`, PHP's extension), so no prior OpenTelemetry setup and no code changes are needed. Go and Ruby need a few lines.
+   - The variables are `export` lines, because the zero-code tools start from a shell.
+   - It appears in four places: the new-project panel, Keys & settings, the first-trace checklist and `/docs/other-languages`. The snippets live in one place, so they can't drift.
+8. **"Works with your stack"** on the landing page lists the frontends, backend languages and databases DevLens supports, with their logos (`components/stack-logos.tsx`: Simple Icons, CC0, copied in as path data, drawn in `currentColor`).
+
 ### Key files
 
 | Path | Role |
 |---|---|
+| `lib/connect-backends.ts`, `components/connect-backend.tsx` | The backend picker: per-stack install/env/run steps, and its UI |
+| `components/stack-logos.tsx` | Logos of supported stacks (Simple Icons, CC0) |
 | `lib/otlp/ingest.ts`, `app/api/otlp/v1/traces/route.ts` | The endpoint: checks, decode, map, rate limit, insert, OTLP response |
 | `lib/otlp/decode.ts`, `lib/otlp/otlp-proto.json`, `lib/otlp/types.ts` | JSON and protobuf decoding into one normalized shape |
 | `lib/otlp/map.ts`, `lib/otlp/stack.ts` | The allowlist mapping, and source locations from stack traces |

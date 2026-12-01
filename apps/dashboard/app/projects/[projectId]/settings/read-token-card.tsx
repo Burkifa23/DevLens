@@ -1,0 +1,96 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { CopyButton, KeyField } from "@/components/copy-button";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { claudeCodeCommand, mcpJsonConfig } from "@/lib/mcp-setup";
+import { createReadTokenAction } from "../../actions";
+
+/**
+ * "Agent access (MCP)" card on the settings page (Task 12). Creates or replaces the project's
+ * read token, then shows it once with two ways to register the DevLens MCP server (Task 13):
+ * the Claude Code command, and the JSON config other MCP clients (Cursor, Claude Desktop,
+ * VS Code, …) accept. Both come from lib/mcp-setup.ts.
+ *
+ * `origin` is the dashboard address the page is being viewed on, so the setup points the agent
+ * at the right dashboard locally and when deployed.
+ */
+export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: string; hasToken: boolean; origin: string }) {
+  const [token, setToken] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [pending, startTransition] = useTransition();
+
+  function create() {
+    startTransition(async () => {
+      const result = await createReadTokenAction(projectId);
+      setToken(result.token);
+      setError(result.error);
+    });
+  }
+
+  const command = token ? claudeCodeCommand(origin, token) : "";
+  const json = token ? mcpJsonConfig(origin, token) : "";
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Agent access (MCP)</CardTitle>
+        <CardDescription>
+          A read token lets your AI coding agent list this project&apos;s failing traces and fetch their context. It
+          can only read, and only this project. Like the secret key, it is shown once and only its hash is stored.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        {token ? (
+          <>
+            <div className="grid gap-1">
+              <span className="text-sm font-medium">Read token (copy it now, it won&apos;t be shown again)</span>
+              <KeyField value={token} label="Copy read token" />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Works with any MCP-capable agent. Replace <code className="font-mono">&lt;path to your DevLens clone&gt;</code>{" "}
+              in either setup below.
+            </p>
+            <div className="grid gap-2">
+              <span className="text-sm font-medium">Claude Code: run in your project folder</span>
+              <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">{command}</pre>
+              <div>
+                <CopyButton value={command} label="Copy command" />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <span className="text-sm font-medium">Cursor, Claude Desktop and other MCP clients: add to the MCP config</span>
+              <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">{json}</pre>
+              <p className="text-xs text-muted-foreground">
+                Cursor: <code className="font-mono">.cursor/mcp.json</code>. VS Code:{" "}
+                <code className="font-mono">.vscode/mcp.json</code>, with the <code className="font-mono">devlens</code> entry
+                under <code className="font-mono">&quot;servers&quot;</code> instead of{" "}
+                <code className="font-mono">&quot;mcpServers&quot;</code>.
+              </p>
+              <div>
+                <CopyButton value={json} label="Copy JSON config" />
+              </div>
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {hasToken
+              ? "A read token exists. Replacing it stops the old one working immediately."
+              : "No read token yet."}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-status-error">
+            {error}
+          </p>
+        )}
+        <div>
+          <Button type="button" variant="outline" onClick={create} disabled={pending}>
+            {pending ? "Creating…" : hasToken || token ? "Replace read token" : "Create read token"}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

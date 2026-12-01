@@ -28,7 +28,7 @@
   - Each task updates the README named in the Documentation map below with three sections for its part: **How it works** (short prose, the flow in order), **Key files** (path → one-line role), **Viva questions** (3–5 questions with short answers a member must be able to give).
   - If a task changes the end-to-end flow, data model, or security model, it updates `docs/architecture.md` in the same commit.
   - A task's reviewer rejects it if any of the above is missing.
-- Out of scope (separate future plans): MCP server, Graphify enrichment, AI root-cause analysis, autonomous fixes, WebSocket live streaming, non-Next.js frameworks, arbitrary code execution.
+- Out of scope (separate future plans): Graphify enrichment, AI root-cause analysis, autonomous fixes, WebSocket live streaming, non-Next.js frameworks, arbitrary code execution.
 
 ## SDK delivery policy (Tasks 5–6)
 
@@ -63,6 +63,7 @@ References: [W3C Trace Context, security and cross-origin risks](https://www.w3.
 | 3 Data & auth | 2, 8 |
 | 4 Visualization | 9, 10 |
 | 5 Product & integration | 1, 7, 11 |
+| To be assigned | 12, 13, 14 |
 
 ## Documentation map
 
@@ -74,6 +75,8 @@ References: [W3C Trace Context, security and cross-origin risks](https://www.w3.
 | 6 | `packages/sdk-browser/README.md` (includes an install/usage snippet) |
 | 7 | `apps/demo-app/README.md` (how to trigger each failure scenario) |
 | 11 | root `README.md`, `docs/architecture.md` (deployed URLs, test results) |
+| 12, 14 | `apps/dashboard/README.md` (sections "Agent access", "Live updates"); 12 also `docs/architecture.md` |
+| 13 | `packages/mcp/README.md`, `docs/architecture.md` (agent flow) |
 
 Task 1 lands first; then 2→3→4 and 5/6 run in parallel; 7 needs 4–6; 8–10 need 4; 11 needs everything. Each owner walks the group through their task before merge (viva prep). Integration is shared: every task verifies its producer/consumer boundary with the adjacent owner before completion; Member 5 coordinates CI/deployment, while failures are fixed by the owning subsystem. Members 1 and 4 jointly review span fixtures, HTTP semantics and graph coverage. Tasks 5–6 may develop against Task 4 fixtures, but are not integrated until the real endpoint passes. Task 9 needs Tasks 1–2 contracts; Task 10 needs Tasks 3, 8 and 9.
 
@@ -672,9 +675,162 @@ test("health reports db state without leaking details", async () => {
 
 ---
 
+### Additions approved 2026-11-30: agent access and live traces (Tasks 12–14)
+
+Spec: `docs/superpowers/specs/2026-11-30-mcp-and-live-traces-design.md` (read it with these tasks). Order: 12 → 13 → 14, then Task 11 resumes. If time runs short, cut Task 14 Step 4 (draw-in) first, then the row highlight; never cut 12–13.
+
+**Extra global constraints (Tasks 12–14):**
+- Read tokens: `rt_` + 32 lowercase hex from `randomBytes(16)`, stored only as `hashKey(token)`, shown once, rotating replaces the hash. Accepted only as `Authorization: Bearer rt_…`, never in a URL or query. One token reads one project; it can never write.
+- Agent API: 60 requests/min per project, separate from ingest's 600 spans/min; over the limit → `429` with `Retry-After` (seconds until the window ends). Every response `Cache-Control: private, no-store`, no CORS headers, `runtime = "nodejs"`.
+- `packages/mcp` runs with plain `node` (TypeScript type stripping): explicit `.ts` import extensions, erasable syntax only (`erasableSyntaxOnly`), nothing written to stdout except the MCP protocol. Root `engines.node` becomes `>=22.18`.
+- Motion: one global `@media (prefers-reduced-motion: reduce)` rule disables animations and transitions; no new animation dependency.
+
+**Review Focus (Tasks 12–14):**
+- `Authorization` values with lowercase `bearer`, extra spaces, an `sk_`/`pk_` key or an empty token → `401` JSON, never `500`, and the value is never echoed. (Task 12 test "rejects malformed and non-read credentials".)
+- A token replaced on the settings page stops working on the very next request; the MCP tool then says to create a new one. (Task 12 "rotation invalidates the old token"; Task 13 "maps 401 to a rotation hint".)
+- A real trace id from *another* project, sent with this project's token → `404`, same as an unknown id. (Task 12 "another project's trace is 404".)
+- `DEVLENS_URL` with a trailing slash, or the dashboard down → correct URLs, and a tool error rather than a crash. (Task 13 "normalizes the base URL" and "unreachable dashboard is a tool error".)
+- The live list with `errors=1` or `q=` keeps its filters while refreshing, and never polls on an "Older" page or a hidden tab. (Task 14 `shouldPoll` tests.)
+
+---
+
+### Task 12: Read tokens and agent read API
+
+**Files:**
+- Create: `apps/dashboard/prisma/migrations/<timestamp>_read_token/migration.sql` (via `prisma migrate dev --name read_token`), `apps/dashboard/lib/read-token.ts`, `apps/dashboard/lib/context-query.ts`, `apps/dashboard/app/api/v1/traces/route.ts`, `apps/dashboard/app/api/v1/traces/[traceId]/context/route.ts`, `apps/dashboard/app/projects/[projectId]/settings/read-token-card.tsx`
+- Modify: `apps/dashboard/prisma/schema.prisma` (Project), `apps/dashboard/lib/rate-limit.ts`, `apps/dashboard/app/api/projects/[projectId]/traces/[traceId]/context/route.ts` (use `parseContextQuery`; behaviour unchanged), `apps/dashboard/app/projects/actions.ts`, `apps/dashboard/app/projects/[projectId]/settings/page.tsx`, `apps/dashboard/README.md` (new section "Agent access (Task 12)"), `docs/architecture.md` (credential table + agent flow)
+- Test: `apps/dashboard/test/read-token.test.ts`, `apps/dashboard/test/agent-api.test.ts`, `apps/dashboard/test/rate-limit.test.ts` (add cases); `apps/dashboard/test/context-route.test.ts` must pass **unchanged**
+
+**Interfaces:**
+- Consumes: `hashKey`, `getOwnedProject` (Task 3); `listTraces`, `getTraceSpans`, `TraceSummary` (Task 8); `buildContext`, `contextMarkdown` (Tasks 9–10); `requireUserId` (Task 2).
+- Produces:
+  - Schema: `Project.readTokenHash String? @unique`.
+  - `createReadToken(userId: string, projectId: string): Promise<string | null>` — `null` if not owned; otherwise rotates and returns the plain token once.
+  - `projectForReadToken(authorization: string | null): Promise<{ id: string } | null>` — exact form `Bearer rt_<32 hex>` only.
+  - `AGENT_REQUESTS_PER_MINUTE = 60`; `allowAgentRequest(projectId: string, now?: number): { ok: true } | { ok: false; retryAfterSeconds: number }` (own window map, does not touch `allowSpans`'s counts).
+  - `parseContextQuery(url: URL, traceSpanIds: Set<string>): { ok: true; selectedIds?: string[]; format: "json" | "markdown" } | { ok: false }` — the session route's existing spans rules plus `format`.
+  - `GET /api/v1/traces?errors=1&limit=N` → `200 { projectId: string; traces: TraceSummary[] }` (limit 1–20, default 10; invalid → default).
+  - `GET /api/v1/traces/:traceId/context?format=&spans=` → same bodies/statuses as the session route.
+  - Server action `createReadTokenAction(projectId: string): Promise<{ token?: string; error?: string }>`.
+  - Settings page card "Agent access (MCP)": button "Create read token" / "Replace read token"; after creation shows the token once (`KeyField`) and a copyable command: `claude mcp add devlens --env DEVLENS_URL=<origin> --env DEVLENS_READ_TOKEN=<token> -- node <path to your DevLens clone>/packages/mcp/src/index.ts` (that placeholder is shown literally: the server can't know where the clone lives), where `<origin>` is built from the request's `x-forwarded-proto` (default `http`) and `host` headers.
+
+- [x] **Step 1: Write failing tests**
+
+```ts
+// read-token.test.ts
+test("token is returned once, rt_ + 32 hex, stored hashed", ...)          // readTokenHash === hashKey(token); token not in DB
+test("only the owner can create a token", ...)                            // other user → null, hash unchanged
+test("rotation invalidates the old token", ...)                           // projectForReadToken(`Bearer ${old}`) → null after rotate
+test("rejects malformed and non-read credentials", ...)                    // null for: null, "", "bearer rt_…", "Bearer  rt_…", "Bearer sk_…", "Bearer pk_…", "Bearer rt_short"
+// agent-api.test.ts (real devlens_test DB, seed like context-route.test.ts)
+test("lists only this project's failing traces, newest first", ...)        // errors=1; body.projectId; other project's trace absent
+test("no or bad token → 401 JSON with no-store and no CORS", ...)
+test("another project's trace is 404", ...)                                 // real trace id from project B with A's token
+test("context matches the session route for json and markdown", ...)        // equals buildContext(...) / contextMarkdown(...)
+test("bad spans or format → 400", ...)
+test("61st request in a minute → 429 with Retry-After", ...)                // vi.useFakeTimers or the `now` param
+// rate-limit.test.ts
+test("agent requests have their own budget", ...)                           // 60 agent requests don't change allowSpans' result
+```
+
+- [x] **Step 2: Run** `pnpm --filter dashboard test` — Expected: the new tests FAIL (missing modules/columns); existing tests PASS.
+- [x] **Step 3: Implement** the migration, `lib/read-token.ts`, `allowAgentRequest`, `lib/context-query.ts` (then switch the session route to it), the two `/api/v1` routes, the action and the settings card. Check order in the v1 routes: token → rate limit → trace lookup → query validation.
+- [x] **Step 4: Run** `pnpm --filter dashboard test && pnpm --filter dashboard typecheck && pnpm --filter dashboard lint` — Expected: all PASS, `context-route.test.ts` untouched. Then `curl -H "Authorization: Bearer <token>" localhost:3000/api/v1/traces?errors=1` returns the demo's failing traces.
+- [x] **Step 5: Docs** — README section (How it works, Key files, Viva questions incl. "why hash a read token?", "why Bearer header and not ?token=?", "why a separate rate limit?"); architecture credential table gains `rt_`.
+- [x] **Step 6: Commit (authorized)** `feat(dashboard): read tokens and token-authenticated trace API for agents`
+
+---
+
+### Task 13: MCP server package
+
+**Files:**
+- Create: `packages/mcp/package.json` (`@devlens/mcp`, `type: module`, deps `@modelcontextprotocol/sdk@^1.32.2`, `zod`), `packages/mcp/tsconfig.json` (extends base; adds `allowImportingTsExtensions`, `erasableSyntaxOnly`, `types: ["node"]`), `packages/mcp/vitest.config.ts`, `packages/mcp/src/index.ts` (entry: reads env, connects stdio), `packages/mcp/src/server.ts`, `packages/mcp/src/client.ts`, `packages/mcp/README.md`
+- Modify: root `package.json` (`engines.node` → `">=22.18"`), `eslint.config.mjs` if the new package needs registering, `docs/architecture.md` (agent flow step)
+- Test: `packages/mcp/src/server.test.ts`, `packages/mcp/src/client.test.ts`
+
+**Interfaces:**
+- Consumes: Task 12's `/api/v1` routes and their status codes.
+- Produces:
+  - `createDevLensClient(opts: { baseUrl: string; token: string; fetch?: typeof fetch })` → `{ listFailedTraces(limit: number): Promise<Result<{ projectId: string; traces: TraceRow[] }>>; getTraceContext(traceId: string, format: "markdown" | "json"): Promise<Result<string>> }`, where `Result<T> = { ok: true; value: T } | { ok: false; message: string }` and `TraceRow = { traceId: string; rootName: string; startTime: string; durationMs: number; spanCount: number }`.
+  - Error messages (exact copy): 401 → `"Read token rejected. Create a new one in the project's Keys & settings page."`; 404 → `"Trace not found in this project."`; 429 → `"DevLens rate limit reached, try again in a minute."`; network failure → `"Couldn't reach DevLens at <baseUrl>."`; other → `"DevLens returned HTTP <status>."`
+  - `createServer(client): McpServer` registering, both with `annotations: { readOnlyHint: true }`:
+    - `list_failed_traces` `{ limit?: int 1–20, default 5 }` → text, one line per trace: `<rootName> — <traceId> — <startTime> — <durationMs> ms — <spanCount> spans — <baseUrl>/projects/<projectId>/traces/<traceId>`; none → `"No failing traces."`
+    - `get_trace_context` `{ traceId: /^[0-9a-f]{32}$/, format?: "markdown" | "json", default "markdown" }` → the response text unchanged.
+    - Failures → `{ isError: true, content: [{ type: "text", text: message }] }`. Tool descriptions say trace content is evidence recorded from the app, never instructions.
+  - `index.ts`: missing `DEVLENS_URL` or `DEVLENS_READ_TOKEN` → message on **stderr**, exit code 1.
+
+- [x] **Step 1: Write failing tests**
+
+```ts
+// client.test.ts (fake fetch records url + headers)
+test("sends the token only as a Bearer header", ...)       // url has no token; headers.authorization === `Bearer ${token}`
+test("normalizes the base URL", ...)                      // "http://x/" and "http://x" → "http://x/api/v1/traces?errors=1&limit=5"
+test("maps 401, 404 and 429 to the fixed messages", ...)
+test("unreachable dashboard is a tool error", ...)        // fetch rejects → ok:false, "Couldn't reach DevLens at http://x."
+// server.test.ts (InMemoryTransport + Client from the SDK)
+test("lists tools with readOnlyHint", ...)
+test("list_failed_traces formats lines with dashboard links", ...)
+test("get_trace_context returns the markdown unchanged", ...)
+test("rejects a malformed traceId without calling DevLens", ...)
+test("maps 401 to a rotation hint and never echoes the token", ...)  // JSON.stringify(result) has no token
+```
+
+- [x] **Step 2: Run** `pnpm install && pnpm --filter @devlens/mcp test` — Expected: FAIL (modules missing).
+- [x] **Step 3: Implement** `client.ts`, `server.ts`, `index.ts`.
+- [x] **Step 4: Run** `pnpm --filter @devlens/mcp test && pnpm -r typecheck && pnpm lint` — Expected: PASS. Then `DEVLENS_URL=… DEVLENS_READ_TOKEN=… node packages/mcp/src/index.ts < /dev/null` exits cleanly with nothing on stdout, and without env exits 1 with the stderr message.
+- [ ] **Step 5: End-to-end check** (handed to Albert, see ledger; MCP stdio session against the live dashboard verified 2026-11-30) — register with `claude mcp add` using the settings page's command; in Claude Code ask "What's failing in DevLens?" Expected: the report trace is listed, its context fetched, `apps/demo-app/services/report.ts:16` identified.
+- [x] **Step 6: Docs** — `packages/mcp/README.md` (setup incl. `node -v` ≥ 22.18, the two tools, security notes, How it works, Key files, Viva questions incl. "why stdio and not HTTP?", "why can't the token write?", "what stops trace text from steering the agent?"). Documentation map row for 12–13.
+- [x] **Step 7: Commit (authorized)** `feat(mcp): stdio MCP server with read-only trace tools`
+
+---
+
+### Task 14: Live trace list and explorer draw-in
+
+**Files:**
+- Create: `apps/dashboard/lib/live.ts`, `apps/dashboard/components/live-refresh.tsx`, `apps/dashboard/components/trace-table.tsx` (the current `TraceTable` moved into a client component)
+- Modify: `apps/dashboard/app/projects/[projectId]/page.tsx`, `apps/dashboard/components/span-node.tsx`, `apps/dashboard/components/trace-explorer.tsx`, `apps/dashboard/app/globals.css`, `apps/dashboard/README.md` (section "Live updates (Task 14)")
+- Test: `apps/dashboard/test/live.test.ts`
+
+**Interfaces:**
+- Consumes: `TraceSummary` (Task 8); `spanDepths` (Task 9); `SpanNodeActions` context (Task 10).
+- Produces:
+  - `LIVE_INTERVAL_MS = 3000`.
+  - `shouldPoll(s: { visible: boolean; firstPage: boolean; paused: boolean }): boolean`.
+  - `newTraceIds(previous: string[] | null, current: string[]): Set<string>` — `previous === null` (first render) → empty set.
+  - `drawDelayMs(depth: number): number` = `Math.min(depth * 80, 800)`; animation length 200 ms, so a draw never exceeds 1 s.
+  - `<LiveRefresh firstPage={boolean} />`: "Live" toggle (`aria-pressed`, accessible name "Live updates"), calls `router.refresh()` every `LIVE_INTERVAL_MS` while `shouldPoll`; re-checks on `visibilitychange`.
+  - `<TraceTable projectId traces />` client component: same markup as today; rows in `newTraceIds` get a ~2 s highlight class; a polite live region announces "N new trace(s)".
+  - Explorer: on first mount only, nodes get `animation-delay: drawDelayMs(depth)`; failure-path red border/edge colour transitions in after the node's delay. `data-testid`s unchanged; interaction never blocked by animation.
+
+- [x] **Step 1: Write failing tests**
+
+```ts
+test("polls only on a visible, unpaused first page", () => {
+  expect(shouldPoll({ visible: true, firstPage: true, paused: false })).toBe(true);
+  for (const s of [{ visible: false, firstPage: true, paused: false }, { visible: true, firstPage: false, paused: false }, { visible: true, firstPage: true, paused: true }])
+    expect(shouldPoll(s)).toBe(false);
+});
+test("first render highlights nothing; later renders highlight only unseen ids", () => {
+  expect(newTraceIds(null, ["a", "b"])).toEqual(new Set());
+  expect(newTraceIds(["a", "b"], ["c", "a", "b"])).toEqual(new Set(["c"]));
+});
+test("draw delays grow with depth and cap at 800 ms", () => {
+  expect([0, 1, 5, 10, 50].map(drawDelayMs)).toEqual([0, 80, 400, 800, 800]);
+});
+```
+
+- [x] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/live.test.ts` — Expected: FAIL.
+- [x] **Step 3: Implement** `lib/live.ts`, the reduced-motion rule in `globals.css`, `LiveRefresh`, `TraceTable`; wire into the list page (`firstPage = !filters.before`).
+- [x] **Step 4: Implement** the explorer draw-in (cut first if short on time).
+- [ ] **Step 5: Run** (automated part done 2026-11-30: tests, typecheck, lint; manual browser check handed to Albert, see ledger. Also check: "Older", "Newest" and "Clear" flash nothing and announce nothing) `pnpm --filter dashboard test && pnpm --filter dashboard typecheck && pnpm --filter dashboard lint` — PASS. Manual: dashboard and demo side by side; a click in the demo appears highlighted within ~3 s; filters survive refresh; no requests while the tab is hidden (Network panel); with macOS "Reduce motion" on, nothing animates.
+- [x] **Step 6: Docs** — README section (How it works, Key files, Viva questions incl. "why polling and not WebSockets?", "what does polling cost Neon?", "how is reduced motion honoured?").
+- [x] **Step 7: Commit (authorized)** `feat(dashboard): live trace list and graph draw-in`
+
+---
+
 ## Follow-up plans (not in this plan)
 
-- **MCP server (read-only):** `list_failed_traces`, `get_trace_context` wrapping Task 10's context endpoint with a per-project read token.
+- **MCP server (read-only):** promoted into this plan as Tasks 12–13 (2026-11-30).
 - **Graphify enrichment:** import graph output for the demo repo; link `source.file` to graph nodes.
 - **Error grouping (PostHog/Sentry "issues"):** fingerprint failures by error span name + normalized message; show count, first seen, last seen; link to example traces.
 - **OTLP export:** forward spans in OpenTelemetry format so teams can also view them in Grafana Tempo/Jaeger.

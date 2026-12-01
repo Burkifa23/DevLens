@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KeyField } from "@/components/copy-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getOwnedProject } from "@/lib/projects";
 import { requireUserId } from "@/lib/session";
+import { ReadTokenCard } from "./read-token-card";
 
 export const metadata: Metadata = { title: "Project settings" };
 
@@ -19,6 +21,11 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   const { projectId } = await params;
   const project = await getOwnedProject(userId, projectId);
   if (!project) notFound();
+
+  // The address this page is being viewed on, for the MCP setup command. Render (and most proxies)
+  // pass the original protocol in x-forwarded-proto; locally there is none, so http.
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto")?.split(",")[0] ?? "http"}://${h.get("host") ?? "localhost:3000"}`;
 
   const envSnippet = [
     `NEXT_PUBLIC_DEVLENS_ENDPOINT="<dashboard URL>/api/ingest"`,
@@ -104,6 +111,8 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{envSnippet}</pre>
         </CardContent>
       </Card>
+
+      <ReadTokenCard projectId={project.id} hasToken={project.readTokenHash !== null} origin={origin} />
     </main>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { allowSpans, SPANS_PER_MINUTE, trackedProjects } from "@/lib/rate-limit";
+import { AGENT_REQUESTS_PER_MINUTE, allowAgentRequest, allowSpans, SPANS_PER_MINUTE, trackedProjects } from "@/lib/rate-limit";
 
 const T0 = 1_000_000;
 
@@ -28,4 +28,19 @@ test("idle projects are forgotten, so the map cannot grow forever", () => {
   allowSpans("busy", 1, T0 + 5 * 60_000); // a later call sweeps expired windows
   expect(trackedProjects()).toBeLessThan(before);
   expect(trackedProjects()).toBe(1);
+});
+
+test("agent requests: 60 per project per minute, then a Retry-After", () => {
+  for (let i = 0; i < AGENT_REQUESTS_PER_MINUTE; i++) expect(allowAgentRequest("a1", T0 + i)).toEqual({ ok: true });
+  expect(allowAgentRequest("a1", T0 + 15_000)).toEqual({ ok: false, retryAfterSeconds: 45 });
+  expect(allowAgentRequest("a2", T0 + 15_000)).toEqual({ ok: true }); // other projects are unaffected
+  expect(allowAgentRequest("a1", T0 + 60_000)).toEqual({ ok: true }); // new window
+});
+
+test("agent requests have their own budget", () => {
+  for (let i = 0; i < AGENT_REQUESTS_PER_MINUTE; i++) allowAgentRequest("shared", T0);
+  expect(allowSpans("shared", SPANS_PER_MINUTE, T0)).toBe(true);
+  expect(allowAgentRequest("shared2", T0)).toEqual({ ok: true });
+  allowSpans("shared2", SPANS_PER_MINUTE, T0);
+  expect(allowAgentRequest("shared2", T0)).toEqual({ ok: true });
 });

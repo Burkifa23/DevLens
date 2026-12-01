@@ -35,12 +35,43 @@ export function allowSpans(projectId: string, count: number, now: number = Date.
   return true;
 }
 
-/** At most once per window, forgets projects whose window has ended, so the map can't grow without bound. */
+/**
+ * Agent read API limit (Task 12): at most {@link AGENT_REQUESTS_PER_MINUTE} requests per project
+ * per fixed 60-second window, counted in a separate map so an agent stuck in a loop can never use
+ * up the project's span-ingest budget (or the other way round). Same single-instance caveat as above.
+ */
+export const AGENT_REQUESTS_PER_MINUTE = 60;
+const agentWindows = new Map<string, { windowStart: number; count: number }>();
+
+/**
+ * Records one agent API request for `projectId`. When the window is full, says how many whole
+ * seconds remain until it resets, for the `Retry-After` header.
+ */
+export function allowAgentRequest(
+  projectId: string,
+  now: number = Date.now(),
+): { ok: true } | { ok: false; retryAfterSeconds: number } {
+  sweepIdle(now);
+  let entry = agentWindows.get(projectId);
+  if (!entry || now - entry.windowStart >= WINDOW_MS) {
+    entry = { windowStart: now, count: 0 };
+    agentWindows.set(projectId, entry);
+  }
+  if (entry.count >= AGENT_REQUESTS_PER_MINUTE) {
+    return { ok: false, retryAfterSeconds: Math.ceil((entry.windowStart + WINDOW_MS - now) / 1000) };
+  }
+  entry.count += 1;
+  return { ok: true };
+}
+
+/** At most once per window, forgets projects whose window has ended, so the maps can't grow without bound. */
 function sweepIdle(now: number): void {
   if (now - lastSweep < WINDOW_MS) return;
   lastSweep = now;
-  for (const [projectId, entry] of windows) {
-    if (now - entry.windowStart >= WINDOW_MS) windows.delete(projectId);
+  for (const map of [windows, agentWindows]) {
+    for (const [projectId, entry] of map) {
+      if (now - entry.windowStart >= WINDOW_MS) map.delete(projectId);
+    }
   }
 }
 

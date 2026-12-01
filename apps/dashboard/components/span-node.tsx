@@ -17,12 +17,15 @@ export type SpanFlowNode = Node<SpanNodeData, "span">;
  *   so the end-to-end test (Task 11) finds exactly one failure node.
  * - `select(id, additive)`: click selects one span; shift-click adds or removes it.
  * - `toggleCollapse(id)`: double-click collapses or expands the span's children.
+ * - `drawDelays`: during the first draw only (Task 14), when each node starts appearing, in ms;
+ *   null afterwards, so collapsing or expanding later never replays the animation.
  */
 export const SpanNodeActions = createContext<{
   failureSpanId: string | undefined;
   select: (id: string, additive: boolean) => void;
   toggleCollapse: (id: string) => void;
-}>({ failureSpanId: undefined, select: () => {}, toggleCollapse: () => {} });
+  drawDelays: Map<string, number> | null;
+}>({ failureSpanId: undefined, select: () => {}, toggleCollapse: () => {}, drawDelays: null });
 
 /**
  * One icon and accent color per span kind. Full class names are written out so Tailwind can
@@ -54,10 +57,20 @@ export function formatDuration(ms: number): string {
  */
 export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
   const { span, orphan, onFailurePath, hiddenChildren } = data;
-  const { failureSpanId, select, toggleCollapse } = useContext(SpanNodeActions);
+  const { failureSpanId, select, toggleCollapse, drawDelays } = useContext(SpanNodeActions);
   const kind = KIND_STYLE[span.kind];
   const Icon = kind.icon;
   const failed = span.status === "error";
+  // First draw: fade in at this depth's delay; a failed node's red border arrives after it appears.
+  const delay = drawDelays?.get(span.id);
+  const drawStyle =
+    delay === undefined
+      ? undefined
+      : {
+          animation:
+            `devlens-node-in 200ms ease-out ${delay}ms backwards` +
+            (failed ? `, devlens-fail-border 400ms ease-out ${delay + 200}ms backwards` : ""),
+        };
 
   return (
     <>
@@ -71,6 +84,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
         title={span.name}
         onClick={(e) => select(span.id, e.shiftKey)}
         onDoubleClick={() => toggleCollapse(span.id)}
+        style={drawStyle}
         className={cn(
           "nodrag relative flex h-16 w-60 items-center gap-2 rounded-lg border border-l-4 bg-card px-3 text-left text-card-foreground shadow-sm outline-none",
           "focus-visible:ring-3 focus-visible:ring-ring/50",

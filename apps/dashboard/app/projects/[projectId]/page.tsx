@@ -1,4 +1,3 @@
-import { CircleCheck, CircleX } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,7 +5,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getOwnedProject } from "@/lib/projects";
 import { requireUserId } from "@/lib/session";
-import { listTraces, type TraceSummary } from "@/lib/traces";
+import { LiveRefresh } from "@/components/live-refresh";
+import { TraceTable } from "@/components/trace-table";
+import { listTraces } from "@/lib/traces";
 
 export const metadata: Metadata = { title: "Traces" };
 
@@ -34,34 +35,6 @@ function listHref(projectId: string, f: Filters): string {
   if (f.before) params.set("before", f.before.toISOString());
   const query = params.toString();
   return `/projects/${projectId}${query ? `?${query}` : ""}`;
-}
-
-/** "142 ms" under a second, "1.25 s" above. */
-function formatDuration(ms: number): string {
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`;
-}
-
-/** Server-rendered time in UTC, so it reads the same wherever the dashboard runs. */
-function formatTime(d: Date): string {
-  return `${d.toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "medium", timeStyle: "medium" })} UTC`;
-}
-
-/**
- * Failed / OK badge. Shown with an icon and a word, never colour alone
- * (see "Design tokens" in the README); red is reserved for errors.
- */
-function StatusBadge({ hasError }: { hasError: boolean }) {
-  return hasError ? (
-    <span className="inline-flex items-center gap-1 text-sm font-medium text-status-error">
-      <CircleX className="size-4" aria-hidden />
-      Failed
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-      <CircleCheck className="size-4" aria-hidden />
-      OK
-    </span>
-  );
 }
 
 /**
@@ -101,9 +74,13 @@ export default async function TraceListPage({
 
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Traces</h1>
-        <Link href={`/projects/${project.id}/settings`} className={buttonVariants({ variant: "outline" })}>
-          Keys &amp; settings
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* "Older" pages never gain new rows, so only the first page refreshes itself. */}
+          <LiveRefresh firstPage={!filters.before} />
+          <Link href={`/projects/${project.id}/settings`} className={buttonVariants({ variant: "outline" })}>
+            Keys &amp; settings
+          </Link>
+        </div>
       </header>
 
       <form method="get" action={`/projects/${project.id}`} className="flex flex-wrap items-center gap-3" role="search">
@@ -136,7 +113,9 @@ export default async function TraceListPage({
       {traces.length === 0 ? (
         <EmptyState projectId={project.id} filtered={filtered} />
       ) : (
-        <TraceTable projectId={project.id} traces={traces} />
+        // Keyed by URL: Next 16 keeps client state across search-param navigations, so without
+        // this, "Older", "Newest" or "Clear" would highlight (and announce) every row as new.
+        <TraceTable key={listHref(project.id, filters)} projectId={project.id} traces={traces} />
       )}
 
       {(olderHref || filters.before) && (
@@ -173,63 +152,5 @@ function EmptyState({ projectId, filtered }: { projectId: string; filtered: bool
         </p>
       )}
     </div>
-  );
-}
-
-/** The trace rows: a table from the `md` breakpoint up, stacked cards below it. */
-function TraceTable({ projectId, traces }: { projectId: string; traces: TraceSummary[] }) {
-  const href = (t: TraceSummary) => `/projects/${projectId}/traces/${t.traceId}`;
-  return (
-    <>
-      <table className="hidden w-full text-left text-sm md:table">
-        <thead className="border-b text-muted-foreground">
-          <tr>
-            <th scope="col" className="py-2 pr-4 font-medium">Status</th>
-            <th scope="col" className="py-2 pr-4 font-medium">Trace</th>
-            <th scope="col" className="py-2 pr-4 font-medium">Started</th>
-            <th scope="col" className="py-2 pr-4 text-right font-medium">Duration</th>
-            <th scope="col" className="py-2 text-right font-medium">Spans</th>
-          </tr>
-        </thead>
-        <tbody>
-          {traces.map((t) => (
-            <tr key={t.traceId} className="border-b last:border-0 hover:bg-muted/50">
-              <td className="py-3 pr-4">
-                <StatusBadge hasError={t.hasError} />
-              </td>
-              <td className="py-3 pr-4">
-                <Link href={href(t)} className="font-medium underline underline-offset-4">
-                  {t.rootName}
-                </Link>
-              </td>
-              <td className="py-3 pr-4 text-muted-foreground">
-                <time dateTime={t.startTime.toISOString()}>{formatTime(t.startTime)}</time>
-              </td>
-              <td className="py-3 pr-4 text-right tabular-nums">{formatDuration(t.durationMs)}</td>
-              <td className="py-3 text-right tabular-nums">{t.spanCount}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <ul className="grid gap-3 md:hidden">
-        {traces.map((t) => (
-          <li key={t.traceId} className="grid gap-1 rounded-lg border p-4">
-            <div className="flex items-center justify-between gap-2">
-              <StatusBadge hasError={t.hasError} />
-              <span className="text-sm tabular-nums text-muted-foreground">
-                {formatDuration(t.durationMs)} · {t.spanCount} span{t.spanCount === 1 ? "" : "s"}
-              </span>
-            </div>
-            <Link href={href(t)} className="font-medium underline underline-offset-4">
-              {t.rootName}
-            </Link>
-            <time dateTime={t.startTime.toISOString()} className="text-sm text-muted-foreground">
-              {formatTime(t.startTime)}
-            </time>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }

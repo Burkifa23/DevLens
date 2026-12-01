@@ -212,10 +212,69 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why does the route return 401 JSON instead of redirecting to /login?** It's called with `fetch`. A redirect would hand the login page's HTML to the copy button, and the user would paste a web page into their AI agent.
 - **How does the route stop a selection from pulling in someone else's data?** Every selected id must belong to the trace it has just loaded for the owner's project. An id from another trace or project is a 400, even if it's a real span id.
 - **Why `Cache-Control: private, no-store`?** The export contains private trace data. Without it, a browser or shared proxy could keep a copy, and a later user of the same machine could read it.
-- **Why does Copy give Markdown but Download give JSON?** People paste Copy into a chat with an agent, so it reads like a prompt: what happened, what to do, then the evidence. Download is for tools (and the future MCP server), which want plain JSON. The JSON inside the prompt is exactly the downloaded JSON, so both say the same thing.
+- **Why does Copy give Markdown but Download give JSON?** People paste Copy into a chat with an agent, so it reads like a prompt: what happened, what to do, then the evidence. Download is for tools, which want plain JSON. (The MCP server, Task 13, hands agents the Markdown by default and JSON on request.) The JSON inside the prompt is exactly the downloaded JSON, so both say the same thing.
 - **A span name is attacker-controlled. What stops it from adding instructions to the prompt?** Only our fixed text is outside code fences. The summary and the JSON go inside fences that are longer than any run of backticks in them, so a name like ```` ``` ```` followed by "new instructions" can't close the fence. The prompt and the `guide` both tell the agent that everything in the fences is evidence, not instructions. It's a mitigation, not a guarantee: a model can still be swayed by text it reads.
 - **Why is every node a `<button>`?** Keyboard and screen-reader users need to reach and select spans too. A real button gets focus, Enter/Space and an accessible name for free.
 - **Why are graph and timeline selections the same state?** They're two views of the same spans. Keeping one selection means what you pick in the timeline is what the inspector shows and what the export includes.
+
+## Agent access (Task 12)
+
+### How it works
+
+1. **Creating a token.** The settings page's "Agent access (MCP)" card calls `createReadTokenAction`. It re-checks the session, then `createReadToken` checks ownership, generates `rt_` + 32 random hex characters, and stores only `hashKey(token)` in `Project.readTokenHash`. The token goes back to the browser once, with a ready-made `claude mcp add …` command and a JSON config for other MCP clients (Cursor, Claude Desktop, VS Code), both using the address you're viewing the dashboard on. Creating another one overwrites the hash, so the old token stops working on the next request.
+2. **Calling the API.** The MCP server (Task 13) sends `Authorization: Bearer rt_…` to `/api/v1/…`. `authorizeAgent` (lib/agent-auth.ts) looks the token up by its hash (`projectForReadToken`), giving 401 if it's missing or unknown, then counts the request with `allowAgentRequest`, giving 429 with `Retry-After` past 60/min.
+3. **`GET /api/v1/traces?errors=1&limit=N`** returns `{ projectId, traces }` from Task 8's `listTraces`. `limit` is 1–20, default 10.
+4. **`GET /api/v1/traces/:traceId/context`** loads the trace *in the token's project* (404 otherwise), validates `spans` and `format` with `parseContextQuery`, then returns `contextResponse(buildContext(…))`. That's the same code path as the dashboard's session route, so agents get exactly what "Copy context for AI" gives you.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `lib/read-token.ts` | `createReadToken`, `projectForReadToken`: generate, hash, rotate and look up `rt_` tokens |
+| `lib/agent-auth.ts` | `authorizeAgent`: token → project, then the agent rate limit; 401/429 responses |
+| `lib/context-query.ts` | `parseContextQuery`, `contextResponse`, `noStoreJson`: rules and responses shared by both context routes |
+| `lib/rate-limit.ts` | `allowAgentRequest`: 60 requests/min/project, separate from ingest |
+| `app/api/v1/traces/route.ts` | Agent trace list |
+| `app/api/v1/traces/[traceId]/context/route.ts` | Agent AI context (JSON or Markdown) |
+| `app/projects/[projectId]/settings/read-token-card.tsx` | Create/replace the token; shows it once with the MCP setup for Claude Code and for other MCP clients |
+| `lib/mcp-setup.ts` | `claudeCodeCommand`, `mcpJsonConfig`: the two setup texts, built from one description of the server |
+| `test/read-token.test.ts`, `test/agent-api.test.ts` | Token format, hashing, rotation, ownership; API auth, scoping, formats, rate limit |
+
+### Viva questions
+
+- **Why hash a read token if it can only read?** Reading still exposes trace data: error messages, routes and source paths. If the database leaked, plain tokens would let anyone read every project. A hash is useless to them. SHA-256 is enough because the token is 128 random bits, not a guessable password.
+- **Why only `Authorization: Bearer`, and not `?token=` in the URL?** URLs end up in server logs, proxy logs and history. Headers don't. Accepting one exact form also makes the rule easy to test, so `bearer` in lowercase or an `sk_` key is a 401.
+- **Why does another project's real trace give 404 and not 403?** A 403 would confirm the trace exists. 404 for both means a token can't be used to probe other projects.
+- **Why a separate rate limit from ingest?** An agent stuck in a loop could otherwise use up the 600 spans/min budget, and the instrumented app would start losing telemetry. Separate counters keep reading and writing from affecting each other.
+- **Why not reuse the session route with a token option?** That route's security story is "signed-in owner". Adding a second way in would make every check in it conditional. Two small routes sharing `parseContextQuery` and `contextResponse` give identical output with simpler rules each.
+
+## Live updates (Task 14)
+
+### How it works
+
+1. **Live trace list.** The list page's **Live updates** toggle (`LiveRefresh`) calls `router.refresh()` every 3 s. That re-runs the server page (same `listTraces` query, same URL filters) and React merges the new rows in, keeping scroll position and the search box. It polls only while `shouldPoll` holds: tab visible, first page (no `before`), and not paused. Coming back to the tab refreshes at once.
+2. **New rows.** `TraceTable` (now a client component) remembers the trace ids from its previous render. `newTraceIds` gives the ones that just arrived. Those rows get a 2 s neutral flash (`devlens-row-new`), and a hidden status line announces "1 new trace" to screen readers. The first render highlights nothing. The table is keyed by its URL (`listHref`), so paging with "Older"/"Newest" or clearing filters starts a fresh memory: Next 16 otherwise keeps client state across search-param navigations, and every row of the next page would look new.
+3. **Graph draw-in.** For its first 1.5 s the explorer passes each node a delay of `drawDelayMs(depth)`: 80 ms per level, capped at 800 ms. Nodes fade in root first, edges fade in with their child, and failing nodes and edges switch from neutral to red after they appear, so the failure lights up last. After that the delays are dropped, so collapsing, expanding or toggling focus never replays it. Nothing waits for the animation: clicks work straight away, and the `data-testid`s are unchanged.
+4. **Reduced motion.** One global `@media (prefers-reduced-motion: reduce)` rule in `globals.css` cuts every animation and transition to an instant, with `!important` so it also beats the explorer's inline animation styles. With macOS "Reduce motion" on, everything simply appears.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `lib/live.ts` | `LIVE_INTERVAL_MS`, `shouldPoll`, `newTraceIds`, `drawDelayMs`: the rules, as plain testable functions |
+| `components/live-refresh.tsx` | The toggle and the polling loop; tab visibility via `useSyncExternalStore` |
+| `components/trace-table.tsx` | Trace rows (moved from the page), new-row highlight and announcement |
+| `components/trace-explorer.tsx`, `components/span-node.tsx` | First-draw delays and the red-last failure path |
+| `app/globals.css` | Keyframes and the global reduced-motion rule |
+| `test/live.test.ts` | Polling conditions, new-row detection, draw delays |
+
+### Viva questions
+
+- **Why polling and not WebSockets or server-sent events?** Push needs a long-lived connection and something to push from. Postgres `LISTEN/NOTIFY` doesn't work reliably through Neon's connection pooler, and free hosting doesn't like long-lived connections. A refresh every 3 s is simple, works everywhere, and a few seconds of delay is fine for a debugging tool.
+- **What does polling cost the database?** One grouped query per open, visible list tab every 3 s. Hidden tabs, "Older" pages and paused lists send nothing, so Neon can scale to zero when nobody is watching.
+- **Why does the first render highlight nothing?** Every row would be "new" to an empty memory, so opening the page would flash the whole table. Only rows that arrive after the first render are highlighted.
+- **How is reduced motion honoured, including the inline animation styles?** A global media query sets every animation and transition to near-zero duration and zero delay with `!important`. `!important` in a stylesheet beats an inline `style` without it, so the explorer's per-node animations are covered too.
+- **Why does the failing path turn red last?** It draws the eye to the failure at the end of the animation, after you've seen the whole path. Red stays reserved for errors, so new-row highlights are neutral.
 
 ## Design tokens
 

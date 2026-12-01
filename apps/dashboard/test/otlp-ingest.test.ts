@@ -56,12 +56,13 @@ const postJson = (spans: unknown[], key: string | null = sk) => post(JSON.string
 const root = protobuf.Root.fromJSON(proto.descriptor as protobuf.INamespace);
 const Request_ = root.lookupType("opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest");
 const Response_ = root.lookupType("opentelemetry.proto.collector.trace.v1.ExportTraceServiceResponse");
-/** The same request as protobuf bytes. */
-function protobufBody(spans: ReturnType<typeof jsonSpan>[]): Uint8Array {
+/** The same request as protobuf bytes (an ArrayBuffer, which `Request` accepts as a body). */
+function protobufBody(spans: ReturnType<typeof jsonSpan>[]): ArrayBuffer {
   const request = jsonRequest(
     spans.map((s) => ({ ...s, traceId: Buffer.from(s.traceId, "hex"), spanId: Buffer.from(s.spanId, "hex"), parentSpanId: Buffer.alloc(0) })),
   );
-  return Request_.encode(Request_.fromObject(request)).finish();
+  const bytes = Request_.encode(Request_.fromObject(request)).finish();
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
 test("a JSON batch from the secret key is stored as server-secret spans, SQL text dropped", async () => {

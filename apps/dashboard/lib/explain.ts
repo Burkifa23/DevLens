@@ -72,9 +72,12 @@ export function explainSteps(spans: StoredSpan[]): Step[] {
     const last = i === path.length - 1;
     let text = sentence(span);
     if (last) {
-      // A Prisma code or a function's "which failed" already says it went wrong.
-      if (!prismaCode(span.errorMessage) && span.kind !== "function") {
-        text += span.errorMessage ? ` It failed with "${span.errorMessage}".` : " It failed.";
+      // A Prisma code is already explained above. Otherwise quote the error message: it is the
+      // most useful fact for the developer (e.g. a TypeError thrown in a service function). With
+      // no message, say only that it failed, unless "which failed" already said so.
+      if (!prismaCode(span.errorMessage)) {
+        if (span.errorMessage) text += ` It failed with "${span.errorMessage}".`;
+        else if (span.kind !== "function") text += " It failed.";
       }
       text += " This is where it broke.";
     }

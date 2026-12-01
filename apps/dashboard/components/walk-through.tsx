@@ -17,6 +17,15 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
+ * Whether Replay should step on by itself: only when there is a next step (a one-step path has
+ * nowhere to go, and autoplay would leave the button stuck on "Stop") and the user hasn't asked
+ * for reduced motion.
+ */
+export function replayAutoplays(stepCount: number, reducedMotion: boolean): boolean {
+  return stepCount > 1 && !reducedMotion;
+}
+
+/**
  * The Walk-through panel (it replaces the inspector in that mode): "Step N of M", the span's
  * name, the plain-language sentence from `explainSteps`, Prev / Next and one dot per step.
  * The last step, the root cause, also shows the recorded `file:line`, linked to GitHub when the

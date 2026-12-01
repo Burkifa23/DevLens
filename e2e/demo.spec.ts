@@ -24,3 +24,25 @@ test("the landing page offers both paths and previews a failing trace", async ({
   await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(page).toHaveURL(/\/demo$/);
 });
+
+test("arrow keys reach an off-screen node by panning the graph, not scrolling the canvas", async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 900 }); // narrower than the graph at its minimum zoom
+  await page.goto(`${state.dashboard}/demo`);
+  await page.getByTestId("span-node").first().focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  const target = page.getByTestId("span-node-error");
+  await expect(target).toBeFocused();
+  const canvas = page.locator(".react-flow");
+  expect(await canvas.evaluate((el) => el.scrollLeft + el.scrollTop)).toBe(0); // the drawing never shifts
+  const [box, area] = [await target.boundingBox(), await canvas.boundingBox()];
+  expect(box!.x).toBeGreaterThanOrEqual(area!.x);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(area!.x + area!.width);
+});
+
+test("the landing preview stops moving once its story is told", async ({ page }) => {
+  await page.goto(state.dashboard);
+  await expect(page.getByText("This is where it broke.")).toBeVisible({ timeout: 12_000 });
+  const preview = page.locator("figure");
+  await expect(preview.locator(".react-flow__edge.animated")).toHaveCount(0); // no endless flowing dashes
+  await expect(preview.locator(".devlens-root-cause")).toHaveCount(0); // no endless pulse
+});

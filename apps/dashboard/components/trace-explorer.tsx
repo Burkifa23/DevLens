@@ -1,7 +1,9 @@
 "use client";
 
 import "@xyflow/react/dist/style.css";
-import { Background, Controls, MiniMap, ReactFlow, useNodesInitialized, useReactFlow, type Edge, type Node } from "@xyflow/react";
+import {
+  Background, Controls, MiniMap, ReactFlow, useNodesInitialized, useReactFlow, type Edge, type Node, type ReactFlowInstance,
+} from "@xyflow/react";
 import { Copy, Download, Play, Square } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -11,7 +13,7 @@ import { SpanInspector } from "@/components/span-inspector";
 import { LaneBand, laneBands, styleEdges } from "@/components/lane-band";
 import { focusSpanNode, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowNode } from "@/components/span-node";
 import { TraceWaterfall } from "@/components/trace-waterfall";
-import { prefersReducedMotion, REPLAY_STEP_MS, WalkThrough } from "@/components/walk-through";
+import { prefersReducedMotion, REPLAY_STEP_MS, replayAutoplays, WalkThrough } from "@/components/walk-through";
 import { explainSteps } from "@/lib/explain";
 import { drawDelayMs } from "@/lib/live";
 import {
@@ -148,6 +150,8 @@ export function TraceExplorer({
     return () => clearTimeout(timer);
   }, []);
   const canvasRef = useRef<HTMLElement>(null);
+  // The React Flow instance, so arrow-key navigation can pan the graph from outside <ReactFlow>.
+  const flowRef = useRef<ReactFlowInstance | null>(null);
 
   // Replay: one timer per step. The cleanup clears it whenever the step changes, Replay stops,
   // the mode changes or the explorer unmounts, so a timer can never fire on stale state.
@@ -179,7 +183,7 @@ export function TraceExplorer({
     setMode("walk");
     setTab("graph");
     setStepIndex(0);
-    setPlaying(!prefersReducedMotion());
+    setPlaying(replayAutoplays(steps.length, prefersReducedMotion()));
   }
 
   const walk = useMemo(
@@ -224,10 +228,18 @@ export function TraceExplorer({
   const nodes: Node[] = useMemo(() => [...laneBands(spanNodes.length), ...spanNodes], [spanNodes]);
   const spanById = useMemo(() => new Map(spans.map((s) => [s.id, s])), [spans]);
 
-  /** Arrow keys on a node: move focus to the neighbouring node in the lane layout. */
+  /**
+   * Arrow keys on a node: move focus to the neighbouring node in the lane layout and pan so it
+   * is centred. The pan is ours (instantly, at the current zoom) because the browser's own
+   * scroll-into-view can't move a React Flow viewport, and the node could end up off-screen.
+   */
   function move(fromId: string, key: ArrowKey) {
     const to = neighbour(flow.nodes, fromId, key);
-    if (to) focusSpanNode(to);
+    if (!to) return;
+    const node = flow.nodes.find((n) => n.id === to)!;
+    const instance = flowRef.current;
+    void instance?.setCenter(node.position.x + NODE_WIDTH / 2, node.position.y + NODE_HEIGHT / 2, { zoom: instance.getZoom() });
+    focusSpanNode(to);
   }
   const onPath = useMemo(() => new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id)), [flow.nodes]);
   const depths = useMemo(() => spanDepths(spans), [spans]);
@@ -430,6 +442,9 @@ export function TraceExplorer({
                   // handler exists. The node's own <button> handles clicks (and keyboard), so
                   // this empty handler only keeps pointer events switched on.
                   onNodeClick={() => {}}
+                  onInit={(instance) => {
+                    flowRef.current = instance;
+                  }}
                 >
                   <RefitOnResize target={canvasRef} />
                   {walk && <FollowStep nodeId={walk.currentId} />}

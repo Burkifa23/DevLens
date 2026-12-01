@@ -47,7 +47,7 @@
   - `edgeLabel(target: StoredSpan): string | null` — `"<method> <path> → <httpStatus>"` when `method` and `path` exist (`→ <status>` part only when `httpStatus` exists); `"<model>.<operation>"` when both exist, plus `" → <code>"` when `prismaCode` finds one; else `null`.
   - `PRISMA_MEANINGS: Record<string, string>` — `P2002: "a unique constraint failed"`, `P2003: "a foreign key constraint failed"`, `P2025: "a record it needed was not found"`.
 
-- [ ] **Step 1: Write the failing tests** in `test/span-labels.test.ts`:
+- [x] **Step 1: Write the failing tests** in `test/span-labels.test.ts`:
 
 ```ts
 const [click, fetchSpan, http, fn, db] = registrationTrace;
@@ -77,10 +77,10 @@ test("a network failure gets an 'error' chip and no invented status", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npx pnpm --filter dashboard exec vitest run test/span-labels.test.ts` — Expected: FAIL (module not found).
-- [ ] **Step 3: Implement** the four exports in `lib/span-labels.ts` with TSDoc (why: one place decides what text a span may show, so nothing is invented).
-- [ ] **Step 4: Run** the same command — Expected: PASS.
-- [ ] **Step 5: Commit** — `git add apps/dashboard/lib/span-labels.ts apps/dashboard/test/span-labels.test.ts && git commit -m "feat(explorer): span label helpers built only from span fields"`
+- [x] **Step 2: Run** `npx pnpm --filter dashboard exec vitest run test/span-labels.test.ts` — Expected: FAIL (module not found).
+- [x] **Step 3: Implement** the four exports in `lib/span-labels.ts` with TSDoc (why: one place decides what text a span may show, so nothing is invented).
+- [x] **Step 4: Run** the same command — Expected: PASS.
+- [x] **Step 5: Commit** — `git add apps/dashboard/lib/span-labels.ts apps/dashboard/test/span-labels.test.ts && git commit -m "feat(explorer): span label helpers built only from span fields"`
 
 ---
 
@@ -101,7 +101,7 @@ test("a network failure gets an 'error' chip and no invented status", () => {
   - `toFlow(spans, { collapsed, focusFailure })` — same signature; columns are the index in `walk` order over **visible** spans (after collapse and focus filtering). Edges unchanged in shape.
   - `neighbour(nodes: Node<SpanNodeData>[], fromId: string, key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown"): string | null` — Left/Right: the node in the previous/next column; Up/Down: in the lane above/below, the node with the smallest `|column − from.column|` (ties → lower column); `null` at an edge.
 
-- [ ] **Step 1: Write the failing tests** (replace the dagre layout test; keep every other existing test unchanged):
+- [x] **Step 1: Write the failing tests** (replace the dagre layout test; keep every other existing test unchanged):
 
 ```ts
 test("lanes follow span kind and columns follow tree order", () => {
@@ -144,11 +144,11 @@ test("neighbour moves by column and across lanes", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npx pnpm --filter dashboard exec vitest run test/trace-graph.test.ts` — Expected: the new tests FAIL; existing behaviour tests still PASS.
-- [ ] **Step 3: Implement** the lane layout, `laneOf`, `neighbour`, the new `SpanNodeData` fields; remove dagre from the file and `package.json`; run `npx pnpm install`.
-- [ ] **Step 4: Run** the test file, then `npx pnpm --filter dashboard typecheck` — Expected: PASS. (Typecheck may flag `span-node.tsx` height assumptions; those are Task 4's, so only fix compile errors, not visuals.)
-- [ ] **Step 5: Update README** § Trace graph: lanes, columns, why tree order instead of dagre; viva question "Why one column per span?" (no overlap by construction, reads left to right).
-- [ ] **Step 6: Commit** — `git commit -m "feat(explorer): lane layout by span kind, keyboard neighbours; drop dagre"`
+- [x] **Step 2: Run** `npx pnpm --filter dashboard exec vitest run test/trace-graph.test.ts` — Expected: the new tests FAIL; existing behaviour tests still PASS.
+- [x] **Step 3: Implement** the lane layout, `laneOf`, `neighbour`, the new `SpanNodeData` fields; remove dagre from the file and `package.json`; run `npx pnpm install`.
+- [x] **Step 4: Run** the test file, then `npx pnpm --filter dashboard typecheck` — Expected: PASS. (Typecheck may flag `span-node.tsx` height assumptions; those are Task 4's, so only fix compile errors, not visuals.)
+- [x] **Step 5: Update README** § Trace graph: lanes, columns, why tree order instead of dagre; viva question "Why one column per span?" (no overlap by construction, reads left to right).
+- [x] **Step 6: Commit** — `git commit -m "feat(explorer): lane layout by span kind, keyboard neighbours; drop dagre"`
 
 ---
 
@@ -178,7 +178,7 @@ Sentence rules (exact copy; `<x>` = field values):
 
 Earlier steps never get a failure suffix: the chain itself explains them, and repeating "it failed" on every ancestor would read as several errors.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
 
 ```ts
 test("duplicate registration reads as five plain steps", () => {
@@ -208,10 +208,10 @@ test("a non-Prisma error quotes its message, or says only that it failed", () =>
 });
 ```
 
-- [ ] **Step 2: Run** `npx pnpm --filter dashboard exec vitest run test/explain.test.ts` — Expected: FAIL.
-- [ ] **Step 3: Implement** `explainSteps` per the table, with TSDoc (why: deterministic, examinable, no AI).
-- [ ] **Step 4: Run** — Expected: PASS.
-- [ ] **Step 5: Commit** — `git commit -m "feat(explorer): explainSteps turns the failing path into plain sentences"`
+- [x] **Step 2: Run** `npx pnpm --filter dashboard exec vitest run test/explain.test.ts` — Expected: FAIL.
+- [x] **Step 3: Implement** `explainSteps` per the table, with TSDoc (why: deterministic, examinable, no AI).
+- [x] **Step 4: Run** — Expected: PASS.
+- [x] **Step 5: Commit** — `git commit -m "feat(explorer): explainSteps turns the failing path into plain sentences"`
 
 ---
 
@@ -235,7 +235,7 @@ Node content (top to bottom): kind icon + name + status chip (`statusChip`, red 
 
 Keyboard: node button `onKeyDown` — arrow keys call `neighbour(...)` and `focusNode(result)` (preventDefault; no-op on `null`); Enter/Space keep the existing select / Shift add behaviour.
 
-- [ ] **Step 1: Update the existing e2e expectation first** — in `e2e/debug-flow.spec.ts`, after `span-node-error` is visible, add:
+- [x] **Step 1: Update the existing e2e expectation first** — in `e2e/debug-flow.spec.ts`, after `span-node-error` is visible, add:
 
 ```ts
 await expect(page.getByText("Database", { exact: true }).first()).toBeVisible(); // lane label
@@ -246,12 +246,12 @@ await page.keyboard.press("ArrowRight");
 await expect(page.getByTestId("span-node").nth(1)).toBeFocused();
 ```
 
-- [ ] **Step 2: Run** `npx pnpm e2e -- e2e/debug-flow.spec.ts` — Expected: FAIL on the lane label.
-- [ ] **Step 3: Implement** node, band, edges, keyboard as above. Keep `nodesFocusable={false}`; the button is the focus target.
-- [ ] **Step 4: Run** `npx pnpm --filter dashboard typecheck && npx pnpm --filter dashboard lint && npx pnpm e2e` — Expected: all e2e specs PASS (including `export.spec.ts`).
-- [ ] **Step 5: Look at it** with chrome-devtools: open a failing trace in light and dark mode at 1280px and 390px wide; screenshot both. Expected: three labelled lanes, no overlapping nodes, red dashed failing edges, pulsing root cause. Emulate `prefers-reduced-motion: reduce`: no pulse, no moving dash.
-- [ ] **Step 6: Update README** § Explorer: rich node, lanes, keyboard. Viva question: "How does the arrow-key navigation decide where to go?" (`neighbour`).
-- [ ] **Step 7: Commit** — `git commit -m "feat(explorer): rich span nodes, lane bands, labelled edges, arrow-key navigation"`
+- [x] **Step 2: Run** `npx pnpm e2e -- e2e/debug-flow.spec.ts` — Expected: FAIL on the lane label.
+- [x] **Step 3: Implement** node, band, edges, keyboard as above. Keep `nodesFocusable={false}`; the button is the focus target.
+- [x] **Step 4: Run** `npx pnpm --filter dashboard typecheck && npx pnpm --filter dashboard lint && npx pnpm e2e` — Expected: all e2e specs PASS (including `export.spec.ts`).
+- [x] **Step 5: Look at it** with chrome-devtools: open a failing trace in light and dark mode at 1280px and 390px wide; screenshot both. Expected: three labelled lanes, no overlapping nodes, red dashed failing edges, pulsing root cause. Emulate `prefers-reduced-motion: reduce`: no pulse, no moving dash.
+- [x] **Step 6: Update README** § Explorer: rich node, lanes, keyboard. Viva question: "How does the arrow-key navigation decide where to go?" (`neighbour`).
+- [x] **Step 7: Commit** — `git commit -m "feat(explorer): rich span nodes, lane bands, labelled edges, arrow-key navigation"`
 
 ---
 
@@ -274,7 +274,7 @@ Explorer behaviour:
 - Replay: switches to Walk through at step 0; if `matchMedia("(prefers-reduced-motion: reduce)").matches`, does not autoplay. Otherwise one `useEffect` keyed on `[playing, index]` sets a `setTimeout(REPLAY_STEP_MS)` to advance, stops at the last step, and clears the timer in its cleanup. Any Prev/Next/dot click or switching to Explore sets `playing=false`.
 - Explore: unchanged (selection, inspector, export).
 
-- [ ] **Step 1: Write the failing e2e test** — append to `e2e/debug-flow.spec.ts` a test that opens the duplicate-registration trace (reuse the first test's steps via a local helper), then:
+- [x] **Step 1: Write the failing e2e test** — append to `e2e/debug-flow.spec.ts` a test that opens the duplicate-registration trace (reuse the first test's steps via a local helper), then:
 
 ```ts
 await page.getByRole("radio", { name: "Walk through" }).click();
@@ -291,12 +291,12 @@ await page.getByRole("radio", { name: "Explore" }).click();
 await expect(page.getByTestId("inspector")).toBeVisible();
 ```
 
-- [ ] **Step 2: Run** `npx pnpm e2e -- e2e/debug-flow.spec.ts` — Expected: FAIL (no "Walk through" radio).
-- [ ] **Step 3: Implement** `WalkThrough` and the explorer changes.
-- [ ] **Step 4: Run** `npx pnpm --filter dashboard typecheck && npx pnpm --filter dashboard lint && npx pnpm e2e` — Expected: PASS.
-- [ ] **Step 5: Check by hand** (chrome-devtools): start Replay, switch to Explore mid-way, and confirm no further step changes and no console errors; with reduced motion emulated, Replay stays on step 1.
-- [ ] **Step 6: Update README** § Explorer. Viva questions: "Why is the walk-through not AI-generated?"; "How does Replay stop cleanly?" (effect cleanup).
-- [ ] **Step 7: Commit** — `git commit -m "feat(explorer): Explore / Walk through modes with Replay"`
+- [x] **Step 2: Run** `npx pnpm e2e -- e2e/debug-flow.spec.ts` — Expected: FAIL (no "Walk through" radio).
+- [x] **Step 3: Implement** `WalkThrough` and the explorer changes.
+- [x] **Step 4: Run** `npx pnpm --filter dashboard typecheck && npx pnpm --filter dashboard lint && npx pnpm e2e` — Expected: PASS.
+- [x] **Step 5: Check by hand** (chrome-devtools): start Replay, switch to Explore mid-way, and confirm no further step changes and no console errors; with reduced motion emulated, Replay stays on step 1.
+- [x] **Step 6: Update README** § Explorer. Viva questions: "Why is the walk-through not AI-generated?"; "How does Replay stop cleanly?" (effect cleanup).
+- [x] **Step 7: Commit** — `git commit -m "feat(explorer): Explore / Walk through modes with Replay"`
 
 ---
 
@@ -317,7 +317,7 @@ await expect(page.getByTestId("inspector")).toBeVisible();
   - `TraceExplorer` gains `demo?: boolean`. When true: no export buttons and no export status line; instead a line "Sign up to export this for your AI agent" with a link to `/signup`; `contextUrl` is unused.
   - `/demo` page: `export const metadata = { title: "Demo" }`; heading "Demo: a duplicate registration"; one sentence explaining it is a sample trace; renders `<TraceExplorer spans={demoTrace} sourceLinks={{}} contextUrl="" demo />`. No `auth()` call and no database import.
 
-- [ ] **Step 1: Write the failing unit test** `test/demo-trace.test.ts`:
+- [x] **Step 1: Write the failing unit test** `test/demo-trace.test.ts`:
 
 ```ts
 test("the demo trace is valid span data with one failing path to the database", () => {
@@ -330,7 +330,7 @@ test("the demo trace holds no email address", () => {
 });
 ```
 
-- [ ] **Step 2: Write the failing e2e test** `e2e/demo.spec.ts` (signed-out context):
+- [x] **Step 2: Write the failing e2e test** `e2e/demo.spec.ts` (signed-out context):
 
 ```ts
 test("the demo explorer works signed out", async ({ page }) => {
@@ -345,11 +345,11 @@ test("the demo explorer works signed out", async ({ page }) => {
 });
 ```
 
-- [ ] **Step 3: Run** `npx pnpm --filter dashboard exec vitest run test/demo-trace.test.ts` and `npx pnpm e2e -- e2e/demo.spec.ts` — Expected: both FAIL.
-- [ ] **Step 4: Implement** the fixture, the `demo` prop and the page.
-- [ ] **Step 5: Run** both commands plus `npx pnpm --filter dashboard typecheck` — Expected: PASS.
-- [ ] **Step 6: Update docs**: README § Demo and landing (viva: "Why can `/demo` be public safely?" — bundled fixture, no DB, no export, proxy only guards `/projects`); `docs/architecture.md` route list and security notes.
-- [ ] **Step 7: Commit** — `git commit -m "feat(demo): public /demo explorer on a bundled sample trace"`
+- [x] **Step 3: Run** `npx pnpm --filter dashboard exec vitest run test/demo-trace.test.ts` and `npx pnpm e2e -- e2e/demo.spec.ts` — Expected: both FAIL.
+- [x] **Step 4: Implement** the fixture, the `demo` prop and the page.
+- [x] **Step 5: Run** both commands plus `npx pnpm --filter dashboard typecheck` — Expected: PASS.
+- [x] **Step 6: Update docs**: README § Demo and landing (viva: "Why can `/demo` be public safely?" — bundled fixture, no DB, no export, proxy only guards `/projects`); `docs/architecture.md` route list and security notes.
+- [x] **Step 7: Commit** — `git commit -m "feat(demo): public /demo explorer on a bundled sample trace"`
 
 ---
 
@@ -373,7 +373,7 @@ Page (`app/page.tsx`), signed out:
 - Three steps (`<ol>`): "Instrument your app" (browser + server SDKs), "See the failing path" (lanes, walk-through), "Hand it to your agent" (copy context or MCP).
 Signed in: same hero, but the CTAs are "Your projects" → `/projects` and the existing log-out form plus "Signed in as …".
 
-- [ ] **Step 1: Write the failing e2e test** in `e2e/demo.spec.ts`:
+- [x] **Step 1: Write the failing e2e test** in `e2e/demo.spec.ts`:
 
 ```ts
 test("the landing page offers both paths and previews a failing trace", async ({ page }) => {
@@ -386,11 +386,11 @@ test("the landing page offers both paths and previews a failing trace", async ({
 });
 ```
 
-- [ ] **Step 2: Run** `npx pnpm e2e -- e2e/demo.spec.ts` — Expected: FAIL on the heading.
-- [ ] **Step 3: Implement** `TracePreview` and the page.
-- [ ] **Step 4: Run** typecheck, lint, `npx pnpm e2e` — Expected: PASS (the existing signed-out redirect test in `debug-flow.spec.ts` still passes).
-- [ ] **Step 5: Look at it** with chrome-devtools at 1280px and 390px, light and dark; run `lighthouse_audit` on `/` — Expected: no horizontal scroll at 390px; accessibility score ≥ 95; LCP element is the `<h1>`, not the graph.
-- [ ] **Step 6: Update README.** Commit — `git commit -m "feat(landing): two-path hero with an autoplaying failing-trace preview"`
+- [x] **Step 2: Run** `npx pnpm e2e -- e2e/demo.spec.ts` — Expected: FAIL on the heading.
+- [x] **Step 3: Implement** `TracePreview` and the page.
+- [x] **Step 4: Run** typecheck, lint, `npx pnpm e2e` — Expected: PASS (the existing signed-out redirect test in `debug-flow.spec.ts` still passes).
+- [x] **Step 5: Look at it** with chrome-devtools at 1280px and 390px, light and dark; run `lighthouse_audit` on `/` — Expected: no horizontal scroll at 390px; accessibility score ≥ 95; LCP element is the `<h1>`, not the graph.
+- [x] **Step 6: Update README.** Commit — `git commit -m "feat(landing): two-path hero with an autoplaying failing-trace preview"`
 
 ---
 
@@ -410,7 +410,7 @@ test("the landing page offers both paths and previews a failing trace", async ({
   - `FirstTraceChecklist({ projectId, publicKey }: { projectId: string; publicKey: string })` — `<ol aria-label="Get your first trace">` with three items: "Add your keys" (env snippet in a `<pre>` with `CopyButton`), "Install the SDKs" (`pnpm add @devlens/sdk-browser @devlens/sdk-node`, then the two init snippets), "Record a trace" ("Use your app; this page updates by itself when the first trace arrives." — the page's existing `LiveRefresh` does the refreshing).
 - `EmptyState` renders `FirstTraceChecklist` when not filtered; the filtered message is unchanged.
 
-- [ ] **Step 1: Write the failing unit test** `test/setup-snippets.test.ts`:
+- [x] **Step 1: Write the failing unit test** `test/setup-snippets.test.ts`:
 
 ```ts
 test("env snippet names the public key and never a real secret", () => {
@@ -424,11 +424,11 @@ test("init snippets use the env names the env snippet defines", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npx pnpm --filter dashboard exec vitest run test/setup-snippets.test.ts` — Expected: FAIL.
-- [ ] **Step 3: Implement**; switch the settings page to `envSnippet`.
-- [ ] **Step 4: Run** the test, typecheck, lint, and `npx pnpm --filter dashboard exec vitest run` (whole suite, includes the projects tests) — Expected: PASS.
-- [ ] **Step 5: Check by hand**: sign up a fresh user locally, create a project, see the checklist; run the demo app against that project's keys and confirm the trace list replaces the checklist within a few seconds.
-- [ ] **Step 6: Update README.** Commit — `git commit -m "feat(projects): first-trace checklist for new projects"`
+- [x] **Step 2: Run** `npx pnpm --filter dashboard exec vitest run test/setup-snippets.test.ts` — Expected: FAIL.
+- [x] **Step 3: Implement**; switch the settings page to `envSnippet`.
+- [x] **Step 4: Run** the test, typecheck, lint, and `npx pnpm --filter dashboard exec vitest run` (whole suite, includes the projects tests) — Expected: PASS.
+- [x] **Step 5: Check by hand**: sign up a fresh user locally, create a project, see the checklist; run the demo app against that project's keys and confirm the trace list replaces the checklist within a few seconds.
+- [x] **Step 6: Update README.** Commit — `git commit -m "feat(projects): first-trace checklist for new projects"`
 
 ---
 
@@ -441,10 +441,10 @@ test("init snippets use the env names the env snippet defines", () => {
 
 Apply the mockup's surface treatment (card radius 12px, chip style, muted lane-label typography, status chips in the trace table using `statusChip`) through existing tokens and `components/ui/*`; no new components beyond a `Chip` if the table and node would otherwise duplicate classes.
 
-- [ ] **Step 1:** Before changing anything, screenshot each page (chrome-devtools, 1280px and 390px, light and dark).
-- [ ] **Step 2:** Restyle.
-- [ ] **Step 3: Run** typecheck, lint, `npx pnpm e2e` — Expected: PASS. Screenshot again and compare: no layout breaks, no horizontal scroll at 390px, contrast ≥ 4.5:1 on text (chrome-devtools `lighthouse_audit` accessibility ≥ 95).
-- [ ] **Step 4: Update README** § Design tokens. Commit — `git commit -m "style: bring projects, traces, settings and auth in line with the explorer"`
+- [x] **Step 1:** Before changing anything, screenshot each page (chrome-devtools, 1280px and 390px, light and dark).
+- [x] **Step 2:** Restyle.
+- [x] **Step 3: Run** typecheck, lint, `npx pnpm e2e` — Expected: PASS. Screenshot again and compare: no layout breaks, no horizontal scroll at 390px, contrast ≥ 4.5:1 on text (chrome-devtools `lighthouse_audit` accessibility ≥ 95).
+- [x] **Step 4: Update README** § Design tokens. Commit — `git commit -m "style: bring projects, traces, settings and auth in line with the explorer"`
 
 ---
 
@@ -453,6 +453,6 @@ Apply the mockup's surface treatment (card radius 12px, chip style, muted lane-l
 **Files:**
 - Modify: `docs/superpowers/plans/2026-12-01-ui-redesign.md` (tick boxes)
 
-- [ ] **Step 1: Run everything** from the repo root: `npx pnpm typecheck && npx pnpm lint && npx pnpm test && npx pnpm e2e` — Expected: all PASS; paste the summary lines into the hand-off.
+- [x] **Step 1: Run everything** from the repo root: `npx pnpm typecheck && npx pnpm lint && npx pnpm test && npx pnpm e2e` — Expected: all PASS; paste the summary lines into the hand-off.
 - [ ] **Step 2:** Run `/code-review` on `feat/ui-redesign` against `developer`; fix confirmed findings.
 - [ ] **Step 3:** Write the teammate inspection summary (what changed, how to try `/demo` and Walk through, what to check) as the PR description draft for `feat/ui-redesign` → `developer`. Merging and the Render deploy wait for the human.

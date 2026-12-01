@@ -16,3 +16,8 @@ test("install uses the workspace, because the SDKs are not published to npm", ()
   expect(INSTALL_SNIPPET).toContain("@devlens/sdk-browser@workspace:*");
   expect(INSTALL_SNIPPET).toContain("@devlens/sdk-node@workspace:*");
 });
+
+test("the server snippet only configures the SDK when both keys are set, like the demo app", () => {
+  expect(NODE_INIT_SNIPPET).toMatch(/if \(endpoint && secretKey\)/);
+  expect(NODE_INIT_SNIPPET).not.toContain("!,");
+});

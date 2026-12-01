@@ -13,6 +13,13 @@ import { toFlow } from "@/lib/trace-graph";
 // Defined once, outside the component: React Flow warns if nodeTypes is a new object each render.
 const nodeTypes = { span: SpanNode, lane: LaneBand };
 const noop = () => {};
+/**
+ * An empty draw-delay map: "the draw-in is running, with no delays". It switches off the two
+ * endless animations that follow the draw-in in the explorer (the flowing dashes and the
+ * root-cause pulse), so the preview stops moving once its story is told. Motion that starts on
+ * its own and never ends would fail WCAG 2.2.2 (Pause, Stop, Hide) on the landing page.
+ */
+const STILL = new Map<string, number>();
 
 /**
  * The landing page's moving picture: a read-only lane graph of `spans` that plays the
@@ -41,7 +48,7 @@ export function TracePreview({ spans }: { spans: StoredSpan[] }) {
   const nodes: Node[] = useMemo(() => [...laneBands(flow.nodes.length), ...flow.nodes], [flow.nodes]);
   const edges = useMemo(() => {
     const onPath = new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id));
-    return styleEdges(flow.edges, new Map(spans.map((s) => [s.id, s])), onPath, null);
+    return styleEdges(flow.edges, new Map(spans.map((s) => [s.id, s])), onPath, STILL);
   }, [flow, spans]);
   const step = steps[index];
   const walk = useMemo(
@@ -53,7 +60,7 @@ export function TracePreview({ spans }: { spans: StoredSpan[] }) {
     <figure className="grid gap-3">
       <div inert className="h-44 overflow-hidden rounded-xl border bg-card [color-scheme:light_dark] sm:h-72">
         <SpanNodeActions.Provider
-          value={{ failureSpanId: steps.at(-1)?.spanId, select: noop, toggleCollapse: noop, move: noop, drawDelays: null, walk }}
+          value={{ failureSpanId: steps.at(-1)?.spanId, select: noop, toggleCollapse: noop, move: noop, drawDelays: STILL, walk }}
         >
           <ReactFlow
             nodes={nodes}

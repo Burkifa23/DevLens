@@ -31,3 +31,13 @@ test("a non-Prisma error quotes its message, or says only that it failed", () =>
   const silent = networkFailTrace.map((s, i) => (i === 1 ? { ...s, errorMessage: undefined } : s));
   expect(explainSteps(silent).at(-1)!.text).toBe("The browser sent POST /api/register. It failed. This is where it broke.");
 });
+
+test("a thrown error in a function that is the root cause keeps its message", () => {
+  const fnFails: typeof registrationTrace = [
+    { ...registrationTrace[2], parentSpanId: undefined, status: "error" },
+    { ...registrationTrace[3], errorMessage: "TypeError: cannot read properties of undefined (reading 'email')" },
+  ];
+  expect(explainSteps(fnFails).at(-1)!.text).toBe(
+    `The server ran RegistrationService.registerUser, which failed. It failed with "TypeError: cannot read properties of undefined (reading 'email')". This is where it broke.`,
+  );
+});

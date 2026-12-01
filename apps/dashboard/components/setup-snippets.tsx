@@ -42,11 +42,13 @@ const res = await track("Submit registration", (fetch) => fetch("/api/register",
 export const NODE_INIT_SNIPPET = `// lib/devlens.ts (import it first in every API route)
 import path from "node:path";
 import { configure } from "@devlens/sdk-node";
-configure({
-  endpoint: process.env.NEXT_PUBLIC_DEVLENS_ENDPOINT!,
-  secretKey: process.env.DEVLENS_SECRET_KEY!, // server only, never NEXT_PUBLIC_
-  repoRoot: path.resolve(process.cwd()),     // source paths become repo-relative
-});
+
+const endpoint = process.env.NEXT_PUBLIC_DEVLENS_ENDPOINT;
+const secretKey = process.env.DEVLENS_SECRET_KEY; // server only, never NEXT_PUBLIC_
+// Telemetry must never break your app: without keys, record nothing and carry on.
+if (endpoint && secretKey) {
+  configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd()) }); // repo-relative source paths
+}
 
 // lib/db.ts
 import { instrumentPrisma } from "@devlens/sdk-node";

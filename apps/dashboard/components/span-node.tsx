@@ -53,9 +53,13 @@ export function formatDuration(ms: number): string {
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`;
 }
 
-/** Moves keyboard focus to the node button of span `id`, if it is on the page. */
+/**
+ * Moves keyboard focus to the node button of span `id`, if it is on the page. `preventScroll`,
+ * because the browser's scroll-into-view would scroll React Flow's clipped container and shift
+ * the drawing; the explorer pans the graph itself instead.
+ */
 export function focusSpanNode(id: string): void {
-  document.querySelector<HTMLElement>(`[data-span-id="${CSS.escape(id)}"]`)?.focus();
+  document.querySelector<HTMLElement>(`[data-span-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 
 /**

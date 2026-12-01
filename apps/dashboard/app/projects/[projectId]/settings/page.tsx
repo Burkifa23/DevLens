@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KeyField } from "@/components/copy-button";
 import { envSnippet } from "@/components/setup-snippets";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsSection } from "@/components/settings-section";
 import { getOwnedProject } from "@/lib/projects";
 import { requestOrigin } from "@/lib/request-origin";
 import { requireUserId } from "@/lib/session";
@@ -26,9 +26,8 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   // The address this page is being viewed on, for the MCP setup command and the env snippet.
   const origin = await requestOrigin();
 
-
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
+    <main className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-10">
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
         <Link href="/projects" className="hover:text-foreground">
           Projects
@@ -39,74 +38,53 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         </Link>{" "}
         / <span className="text-foreground">Keys &amp; settings</span>
       </nav>
-      <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{project.name}: keys &amp; settings</h1>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>API keys</CardTitle>
-          <CardDescription>
-            The public key goes in browser code. The secret key was shown once, when you created the project; only
-            its hash is stored, so it cannot be shown again.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
+      {/* Ordered by what you need first: connect the app, connect the agent, then the reference details. */}
+      <div>
+        <SettingsSection title="Connect your app" description="Add these to the instrumented app's environment.">
+          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{envSnippet(project.publicKey, origin)}</pre>
+        </SettingsSection>
+
+        <ReadTokenCard projectId={project.id} hasToken={project.readTokenHash !== null} origin={origin} />
+
+        <SettingsSection
+          title="API keys"
+          description="The public key goes in browser code. The secret key was shown once, when you created the project; only its hash is stored, so it cannot be shown again."
+        >
           <div className="grid gap-1">
-            <span className="text-sm font-medium">Public key</span>
+            <span className="font-medium">Public key</span>
             <KeyField value={project.publicKey} label="Copy public key" />
           </div>
           <div className="grid gap-1">
-            <span className="text-sm font-medium">Secret key</span>
-            <p className="text-sm text-muted-foreground">Hidden. Lost it? Create a new project for now.</p>
+            <span className="font-medium">Secret key</span>
+            <p className="text-muted-foreground">Hidden. Lost it? Create a new project for now.</p>
           </div>
-        </CardContent>
-      </Card>
+        </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Allowed origins</CardTitle>
-          <CardDescription>Browsers on these sites may send spans with the public key.</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <SettingsSection title="Allowed origins" description="Browsers on these sites may send spans with the public key.">
           {project.allowedOrigins.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None: the public key can&apos;t be used from any browser yet.</p>
+            <p className="text-muted-foreground">None: the public key can&apos;t be used from any browser yet.</p>
           ) : (
-            <ul className="grid gap-1 font-mono text-sm">
+            <ul className="grid gap-1 font-mono">
               {project.allowedOrigins.map((o) => (
                 <li key={o}>{o}</li>
               ))}
             </ul>
           )}
-        </CardContent>
-      </Card>
+        </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Source links</CardTitle>
-          <CardDescription>Used to link failing spans to the exact line on GitHub.</CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm">
+        <SettingsSection title="Source links" description="Used to link failing spans to the exact line on GitHub.">
           {project.repoUrl ? (
             // Safe to render as a link: createProject only accepts https://github.com/owner/repo.
-            <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" className="font-mono text-primary underline-offset-4 hover:underline">
+            <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" className="font-mono underline underline-offset-4">
               {project.repoUrl}
             </a>
           ) : (
             <p className="text-muted-foreground">No repository set.</p>
           )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Connect your app</CardTitle>
-          <CardDescription>Add these to the instrumented app&apos;s environment.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{envSnippet(project.publicKey, origin)}</pre>
-        </CardContent>
-      </Card>
-
-      <ReadTokenCard projectId={project.id} hasToken={project.readTokenHash !== null} origin={origin} />
+        </SettingsSection>
+      </div>
     </main>
   );
 }

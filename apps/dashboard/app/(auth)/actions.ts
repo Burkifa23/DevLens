@@ -66,7 +66,7 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
     });
     return {};
   } catch (e) {
-    if (e instanceof AuthError) return { error: "Invalid email or password", email: String(formData.get("email") ?? "") };
+    if (e instanceof AuthError) return { error: "That email and password don't match an account. Check them and try again, or sign up.", email: String(formData.get("email") ?? "") };
     throw e;
   }
 }

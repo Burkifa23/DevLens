@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
+
+export const metadata: Metadata = { title: "Page not found" };
 
 /**
  * Shown for any unknown URL, and when a project or trace doesn't exist or isn't yours (the

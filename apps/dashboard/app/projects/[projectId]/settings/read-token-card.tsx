@@ -3,12 +3,12 @@
 import { useState, useTransition } from "react";
 import { CopyButton, KeyField } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsSection } from "@/components/settings-section";
 import { claudeCodeCommand, mcpJsonConfig } from "@/lib/mcp-setup";
 import { createReadTokenAction } from "../../actions";
 
 /**
- * "Agent access (MCP)" card on the settings page (Task 12). Creates or replaces the project's
+ * "Agent access (MCP)" section of the settings page (Task 12). Creates or replaces the project's
  * read token, then shows it once with two ways to register the DevLens MCP server (Task 13):
  * the Claude Code command, and the JSON config other MCP clients (Cursor, Claude Desktop,
  * VS Code, …) accept. Both come from lib/mcp-setup.ts.
@@ -33,15 +33,15 @@ export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: stri
   const json = token ? mcpJsonConfig(origin, token) : "";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Agent access (MCP)</CardTitle>
-        <CardDescription>
+    <SettingsSection
+      title="Agent access (MCP)"
+      description={
+        <>
           A read token lets your AI coding agent list this project&apos;s failing traces and fetch their context. It
           can only read, and only this project. Like the secret key, it is shown once and only its hash is stored.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+        </>
+      }
+    >
         {token ? (
           <>
             <div className="grid gap-1">
@@ -90,7 +90,6 @@ export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: stri
             {pending ? "Creating…" : hasToken || token ? "Replace read token" : "Create read token"}
           </Button>
         </div>
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 }

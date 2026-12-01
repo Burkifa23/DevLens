@@ -62,7 +62,7 @@ export function WalkThrough({
             </span>
           )}
         </h2>
-        <p className={cn("leading-relaxed", step.rootCause && "text-status-error")}>{step.text}</p>
+        <p className="leading-relaxed">{step.text}</p>
         {step.rootCause && step.source && (
           <p className="font-mono text-xs">
             {link ? (

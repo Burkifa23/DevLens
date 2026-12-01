@@ -8,7 +8,7 @@ import { formatTime } from "@/lib/format";
 import { formatDuration, KIND_STYLE } from "@/components/span-node";
 
 /**
- * Side panel showing the selected span(s): name, kind, status, duration, error, source,
+ * Side panel showing the inspected span (the root cause until another is clicked): name, kind, status, duration, error, source,
  * provenance and attributes.
  *
  * Everything shown is telemetry sent by SDKs, so it is rendered as plain text (React escapes
@@ -23,7 +23,7 @@ export function SpanInspector({
   collapsed,
   onToggleCollapse,
 }: {
-  /** The selected spans, root first. */
+  /** The span(s) to show, root first: in practice the one being inspected. */
   spans: StoredSpan[];
   /** Span id → validated GitHub URL, built on the server. */
   sourceLinks: Record<string, string>;
@@ -35,8 +35,9 @@ export function SpanInspector({
   if (spans.length === 0) {
     return (
       <aside data-testid="inspector" aria-label="Span details" className="rounded-lg border p-4 text-sm text-muted-foreground">
-        Select a span to see its details. Shift-click (or Shift+Enter) selects several; the export then includes only
-        those.
+        Click a span to see its details.
+        {/* Shift-click needs a keyboard, so this part is left out on touch screens. */}
+        <span className="pointer-coarse:hidden"> Shift-click (or Shift+Enter) picks spans for a custom export.</span>
       </aside>
     );
   }

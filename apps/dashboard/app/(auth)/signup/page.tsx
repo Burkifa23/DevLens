@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card";
 import { signUpAndLogIn } from "../actions";
 import { AuthForm } from "../auth-form";
 
@@ -11,7 +11,7 @@ export default function SignupPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Create an account</CardTitle>
+        <h1 className="font-heading text-xl leading-snug font-semibold">Create an account</h1>
         <CardDescription>Connect your app and start tracing failures.</CardDescription>
       </CardHeader>
       <CardContent>

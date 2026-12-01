@@ -17,7 +17,7 @@ import { prefersReducedMotion, REPLAY_STEP_MS, replayAutoplays, WalkThrough } fr
 import { explainSteps } from "@/lib/explain";
 import { drawDelayMs } from "@/lib/live";
 import {
-  defaultCollapsed, failurePath, neighbour, NODE_HEIGHT, NODE_WIDTH, spanDepths, toFlow,
+  defaultCollapsed, failurePath, neighbour, NODE_WIDTH, spanDepths, toFlow,
 } from "@/lib/trace-graph";
 import { cn } from "cn";
 
@@ -34,10 +34,30 @@ const DRAW_IN_MS = 1500;
 /**
  * How the graph fits its canvas. The lane layout is always three lanes tall but grows wider
  * with every span, so "fit everything" on a long trace or a phone would shrink nodes until
- * their text is unreadable. `minZoom` stops the fit at half size; beyond that you pan (or use
- * the minimap) to see the rest.
+ * their text is unreadable. `minZoom` stops the fit at three-quarter size (node titles stay
+ * about 10 px); beyond that you pan (or use the minimap) to see the rest.
  */
-const FIT_VIEW = { padding: 0.2, minZoom: 0.5 };
+const FIT_VIEW = { padding: 0.2, minZoom: 0.75 };
+
+/**
+ * Pans sideways so span `id` is in view without showing empty canvas past either end of the
+ * graph: the node is centred when there is room, else the view stops at the graph's edge. So
+ * the root cause (the last column) opens at the right edge with the path leading up to it
+ * visible, instead of centred next to half a canvas of nothing. Zoom and vertical position stay.
+ */
+function showNode(flow: ReactFlowInstance, id: string, canvasWidth: number, duration = 0): void {
+  const node = flow.getNode(id);
+  if (!node || canvasWidth === 0) return;
+  const { y, zoom } = flow.getViewport();
+  const bounds = flow.getNodesBounds(flow.getNodes());
+  const visible = canvasWidth / zoom;
+  const pad = 32;
+  const min = bounds.x - pad;
+  const max = bounds.x + bounds.width + pad - visible;
+  const centred = node.position.x + NODE_WIDTH / 2 - visible / 2;
+  const left = max < min ? (min + max) / 2 : Math.min(Math.max(centred, min), max);
+  void flow.setViewport({ x: -left * zoom, y, zoom }, { duration });
+}
 
 type ExportState = { status: "idle" | "pending" | "done" | "error"; message?: string };
 
@@ -46,12 +66,13 @@ type ExportState = { status: "idle" | "pending" | "done" | "error"; message?: st
  * mount, and the canvas can still be narrow then (before the page layout settles), which left
  * the graph squashed against the left edge. Must render inside <ReactFlow> to use its instance.
  *
- * When the whole graph doesn't fit (the fit stopped at `minZoom`, e.g. on a phone), it centres
- * `focusId` instead, the root cause, so the page opens on the part that matters rather than
- * on whatever happens to sit in the middle.
+ * When the whole graph doesn't fit (the fit stopped at `minZoom`, e.g. on a phone), it pans to
+ * `focusId` instead, the root cause (`showNode`), so the page opens on the part that matters
+ * rather than on whatever happens to sit in the middle.
  */
 function RefitOnResize({ target, focusId }: { target: RefObject<HTMLElement | null>; focusId?: string }) {
-  const { fitView, getNode, getZoom, setCenter } = useReactFlow();
+  const flow = useReactFlow();
+  const { fitView, getZoom } = flow;
   // No `useNodesInitialized` gate: it never turns true once the handle-less lane bands are in
   // the graph, and it isn't needed, because every node has an explicit width and height.
   useEffect(() => {
@@ -66,9 +87,8 @@ function RefitOnResize({ target, focusId }: { target: RefObject<HTMLElement | nu
       clearTimeout(timer);
       timer = setTimeout(() => (frame = requestAnimationFrame(() => {
         void fitView(FIT_VIEW).then(() => {
-          const focus = focusId ? getNode(focusId) : undefined;
-          if (!focus || getZoom() > FIT_VIEW.minZoom + 0.001) return; // everything fits
-          void setCenter(focus.position.x + NODE_WIDTH / 2, focus.position.y + NODE_HEIGHT / 2, { zoom: getZoom() });
+          if (!focusId || getZoom() > FIT_VIEW.minZoom + 0.001) return; // everything fits
+          showNode(flow as unknown as ReactFlowInstance, focusId, element.clientWidth);
         });
       })), 50);
     };
@@ -79,24 +99,20 @@ function RefitOnResize({ target, focusId }: { target: RefObject<HTMLElement | nu
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [target, fitView, focusId, getNode, getZoom, setCenter]);
+  }, [target, fitView, focusId, getZoom, flow]);
   return null;
 }
 
 /**
- * In Walk-through mode, keeps the current step's node in view: pans (without zooming) so it is
- * centred, smoothly unless the user asked for reduced motion. Must render inside <ReactFlow>.
+ * In Walk-through mode, keeps the current step's node in view (`showNode`: pans sideways, no
+ * zoom), smoothly unless the user asked for reduced motion. Must render inside <ReactFlow>.
  */
-function FollowStep({ nodeId }: { nodeId: string | null }) {
-  const { getNode, getZoom, setCenter } = useReactFlow();
+function FollowStep({ nodeId, target }: { nodeId: string | null; target: RefObject<HTMLElement | null> }) {
+  const flow = useReactFlow();
   useEffect(() => {
-    const node = nodeId ? getNode(nodeId) : undefined;
-    if (!node) return;
-    void setCenter(node.position.x + NODE_WIDTH / 2, node.position.y + NODE_HEIGHT / 2, {
-      zoom: getZoom(),
-      duration: prefersReducedMotion() ? 0 : 400,
-    });
-  }, [nodeId, getNode, getZoom, setCenter]);
+    if (!nodeId) return;
+    showNode(flow as unknown as ReactFlowInstance, nodeId, target.current?.clientWidth ?? 0, prefersReducedMotion() ? 0 : 400);
+  }, [nodeId, flow, target]);
   return null;
 }
 
@@ -109,15 +125,18 @@ const EXPORT_ERRORS: Record<number, string> = {
 
 /**
  * The interactive trace explorer (plan Task 10): a React Flow graph and a timeline of one
- * trace, a side panel for the selected spans, and the AI context export.
+ * trace, a side panel for the inspected span, and the AI context export.
  *
  * - Graph: Task 9's `toFlow` lays it out. "Focus failing path" (on by default when something
  *   failed) shows only the root→failure chain. Double-click a node to collapse its children;
  *   big traces start with their successful branches collapsed (`defaultCollapsed`).
- * - Selection: click selects one span; shift-click adds or removes one. The graph and the
- *   timeline share this one selection.
- * - Export: "Copy context for AI" and "Download JSON" both fetch the authenticated context
- *   endpoint (`contextUrl`) with the current selection and use its JSON unchanged. The
+ * - Inspecting vs exporting are separate: a click shows a span's details in the side panel
+ *   (the root cause is shown first) and never changes the export. Shift-click picks spans for
+ *   a custom export; the Copy button then names what it copies ("Copy 2 spans for AI"). The
+ *   graph and the timeline share both.
+ * - Export: "Copy … for AI" and "Download JSON" both fetch the authenticated context
+ *   endpoint (`contextUrl`) with the picked spans (none: the server's default) and use its
+ *   JSON unchanged. The
  *   browser never builds the export itself: one server builder means one place enforcing
  *   ownership, sanitizing and source-link rules. A failed request shows an error and copies
  *   nothing, so stale context is never handed to an agent.
@@ -149,7 +168,10 @@ export function TraceExplorer({
 
   const [focusFailure, setFocusFailure] = useState(hasError);
   const [collapsed, setCollapsed] = useState(() => defaultCollapsed(spans));
-  const [selected, setSelected] = useState<string[]>([]);
+  // The span shown in the side panel (the root cause until you click another) and the spans
+  // shift-clicked into a custom export. Separate, so reading a span never shrinks the export.
+  const [inspected, setInspected] = useState<string | null>(failureSpanId ?? null);
+  const [picked, setPicked] = useState<string[]>([]);
   const [tab, setTab] = useState<"graph" | "timeline">("graph");
   // Walk-through (only offered when something failed): which step is shown, and whether Replay
   // is stepping through on its own.
@@ -209,20 +231,22 @@ export function TraceExplorer({
     [mode, steps, stepIndex],
   );
 
-  const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const pickedSet = useMemo(() => new Set(picked), [picked]);
+  // What the timeline highlights: the inspected span and the picked ones.
+  const highlighted = useMemo(() => new Set(inspected ? [...picked, inspected] : picked), [picked, inspected]);
 
+  /** Click: inspect the span. Shift-click: also add it to (or remove it from) the custom export. */
   function select(id: string, additive: boolean) {
-    // In Walk-through mode a click on a step's node jumps to that step instead of selecting.
+    // In Walk-through mode a click on a step's node jumps to that step instead.
     if (walk) {
       const step = walk.stepOf.get(id);
       if (step !== undefined) goToStep(step - 1);
       return;
     }
-    setSelected((current) => {
-      if (!additive) return current.length === 1 && current[0] === id ? [] : [id];
-      return current.includes(id) ? current.filter((s) => s !== id) : [...current, id];
-    });
-    setExportState({ status: "idle" }); // a new selection means a different export
+    setInspected(id);
+    if (!additive) return;
+    setPicked((current) => (current.includes(id) ? current.filter((s) => s !== id) : [...current, id]));
+    setExportState({ status: "idle" }); // a new pick means a different export
   }
 
   function toggleCollapse(id: string) {
@@ -237,23 +261,22 @@ export function TraceExplorer({
 
   const flow = useMemo(() => toFlow(spans, { collapsed, focusFailure }), [spans, collapsed, focusFailure]);
   const spanNodes: SpanFlowNode[] = useMemo(
-    () => flow.nodes.map((n) => ({ ...n, type: "span" as const, selected: selectedSet.has(n.id) })),
-    [flow.nodes, selectedSet],
+    () => flow.nodes.map((n) => ({ ...n, type: "span" as const, selected: n.id === inspected })),
+    [flow.nodes, inspected],
   );
   const nodes: Node[] = useMemo(() => [...laneBands(spanNodes.length), ...spanNodes], [spanNodes]);
   const spanById = useMemo(() => new Map(spans.map((s) => [s.id, s])), [spans]);
 
   /**
    * Arrow keys on a node: move focus to the neighbouring node in the lane layout and pan so it
-   * is centred. The pan is ours (instantly, at the current zoom) because the browser's own
+   * is in view (`showNode`). The pan is ours (instantly, at the current zoom) because the browser's own
    * scroll-into-view can't move a React Flow viewport, and the node could end up off-screen.
    */
   function move(fromId: string, key: ArrowKey) {
     const to = neighbour(flow.nodes, fromId, key);
     if (!to) return;
     const node = flow.nodes.find((n) => n.id === to)!;
-    const instance = flowRef.current;
-    void instance?.setCenter(node.position.x + NODE_WIDTH / 2, node.position.y + NODE_HEIGHT / 2, { zoom: instance.getZoom() });
+    if (flowRef.current) showNode(flowRef.current, node.id, canvasRef.current?.clientWidth ?? 0);
     focusSpanNode(to);
   }
   const onPath = useMemo(() => new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id)), [flow.nodes]);
@@ -264,28 +287,28 @@ export function TraceExplorer({
   );
   const edges: Edge[] = useMemo(() => styleEdges(flow.edges, spanById, onPath, drawDelays), [flow.edges, onPath, drawDelays, spanById]);
 
-  // A selection without the failing span exports little; the status line says so.
+  // A pick without the failing span exports little; the status line says so.
   const missingFailure =
-    selected.length > 0 && failureSpanId && !selectedSet.has(failureSpanId)
+    picked.length > 0 && failureSpanId && !pickedSet.has(failureSpanId)
       ? spans.find((s) => s.id === failureSpanId)
       : undefined;
-
-  const selectedSpans = useMemo(
-    () =>
-      spans
-        .filter((s) => selectedSet.has(s.id))
-        .sort((a, b) => depths.get(a.id)! - depths.get(b.id)! || Date.parse(a.startTime) - Date.parse(b.startTime)),
-    [spans, selectedSet, depths],
-  );
+  const inspectedSpans = useMemo(() => spans.filter((s) => s.id === inspected), [spans, inspected]);
+  // The Copy button says what it copies, so the export is never a surprise.
+  const copyLabel =
+    picked.length > 0
+      ? `Copy ${picked.length} span${picked.length === 1 ? "" : "s"} for AI`
+      : hasError
+        ? "Copy failing path for AI"
+        : "Copy trace for AI";
 
   /**
    * Fetches the context for the current selection, as JSON or as the Markdown prompt
    * (the same JSON wrapped by the server), or reports why it couldn't.
    */
   async function fetchContext(format: "json" | "markdown"): Promise<string | null> {
-    // No selection → no `spans` parameter → the server's default (failure path, else all).
+    // Nothing picked → no `spans` parameter → the server's default (failure path, else all).
     const query = new URLSearchParams(format === "markdown" ? { format } : {});
-    if (selected.length > 0) query.set("spans", selected.join(","));
+    if (picked.length > 0) query.set("spans", picked.join(","));
     const url = query.size > 0 ? `${contextUrl}?${query}` : contextUrl;
     setExportState({ status: "pending" });
     try {
@@ -374,22 +397,24 @@ export function TraceExplorer({
           </div>
         )}
 
-        <label className={cn("flex items-center gap-2 text-sm", !hasError && "text-muted-foreground")}>
-          <input
-            type="checkbox"
-            checked={focusFailure && hasError}
-            disabled={!hasError}
-            onChange={(e) => setFocusFailure(e.target.checked)}
-            className="size-4 accent-current"
-          />
-          Focus failing path
-        </label>
+        {/* Only where it means something: a failed trace, on the graph. */}
+        {hasError && tab === "graph" && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={focusFailure}
+              onChange={(e) => setFocusFailure(e.target.checked)}
+              className="size-4 accent-current"
+            />
+            Focus failing path
+          </label>
+        )}
 
         {!demo && (
           <div className="flex flex-wrap items-center gap-2 md:ml-auto">
             {/* The product's punchline, so the one filled button on the page. */}
             <Button type="button" size="sm" onClick={copyContext} disabled={pending}>
-              <Copy aria-hidden /> Copy context for AI
+              <Copy aria-hidden /> {copyLabel}
             </Button>
             <Button type="button" variant="ghost" size="sm" onClick={downloadContext} disabled={pending}>
               <Download aria-hidden /> Download JSON
@@ -415,19 +440,23 @@ export function TraceExplorer({
         {exportState.status === "pending"
           ? "Preparing context…"
           : (exportState.message ??
-            (selected.length > 0
-              ? `Export will include the ${selected.length} selected span${selected.length === 1 ? "" : "s"}.` +
-                (missingFailure ? ` It leaves out the failing span (${missingFailure.name}).` : "")
-              : hasError
-                ? "Export will include the failing path."
-                : "Export will include every span."))}
+            (picked.length > 0 ? (
+              `Export will include the ${picked.length} span${picked.length === 1 ? "" : "s"} you picked.` +
+              (missingFailure ? ` It leaves out the failing span (${missingFailure.name}).` : "")
+            ) : (
+              <>
+                {hasError ? "Export will include the failing path." : "Export will include every span."}
+                {/* Shift-click needs a keyboard, so the hint is left out on touch screens. */}
+                <span className="pointer-coarse:hidden"> Shift-click spans to export only those.</span>
+              </>
+            )))}
       </p>
-        {/* Clicking a node to inspect it also narrows the export; this undoes that in one step. */}
-        {selected.length > 0 && exportState.status !== "pending" && (
+        {/* Undo a custom pick in one step. */}
+        {picked.length > 0 && exportState.status !== "pending" && (
           <button
             type="button"
             onClick={() => {
-              setSelected([]);
+              setPicked([]);
               setExportState({ status: "idle" });
             }}
             className="text-sm font-medium underline underline-offset-4"
@@ -449,9 +478,10 @@ export function TraceExplorer({
               id="panel-graph"
               role="tabpanel"
               aria-labelledby="tab-graph"
-              className="h-96 overflow-hidden rounded-lg border [color-scheme:light_dark]"
+              // 28rem: the three lanes at the minimum zoom, with room around them.
+              className="h-[28rem] overflow-hidden rounded-lg border [color-scheme:light_dark]"
             >
-              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, drawDelays, walk }}>
+              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, drawDelays, walk, picked: pickedSet }}>
                 <ReactFlow
                   // Remount when focus changes so the view re-fits the new set of nodes.
                   key={String(focusFailure)}
@@ -480,7 +510,7 @@ export function TraceExplorer({
                   }}
                 >
                   <RefitOnResize target={canvasRef} focusId={failureSpanId} />
-                  {walk && <FollowStep nodeId={walk.currentId} />}
+                  {walk && <FollowStep nodeId={walk.currentId} target={canvasRef} />}
                   <Background />
                   <Controls showInteractive={false} />
                   {flow.nodes.length >= 12 && (
@@ -509,7 +539,7 @@ export function TraceExplorer({
             </section>
           ) : (
             <section id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" className="rounded-lg border p-2">
-              <TraceWaterfall spans={spans} selected={selectedSet} onSelect={select} />
+              <TraceWaterfall spans={spans} selected={highlighted} onSelect={select} />
             </section>
           )}
         </div>
@@ -528,14 +558,14 @@ export function TraceExplorer({
                 </Link>
               ) : (
                 <Button type="button" size="sm" onClick={copyContext} disabled={pending}>
-                  <Copy aria-hidden /> Copy context for AI
+                  <Copy aria-hidden /> {copyLabel}
                 </Button>
               )
             }
           />
         ) : (
           <SpanInspector
-            spans={selectedSpans}
+            spans={inspectedSpans}
             sourceLinks={sourceLinks}
             collapsible={collapsible}
             collapsed={collapsed}

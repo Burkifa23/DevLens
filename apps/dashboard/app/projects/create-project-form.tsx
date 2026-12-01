@@ -44,7 +44,7 @@ export function CreateProjectForm() {
       <form action={formAction} className="grid gap-4">
         <div className="grid gap-2">
           <Label htmlFor="name">Project name</Label>
-          <Input id="name" name="name" required maxLength={100} placeholder="Demo app" defaultValue={state.values?.name} />
+          <Input id="name" name="name" autoComplete="off" required maxLength={100} defaultValue={state.values?.name} />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="origins">Allowed origins</Label>

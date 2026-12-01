@@ -9,7 +9,7 @@ test("the demo explorer works signed out", async ({ page }) => {
   await page.goto(`${state.dashboard}/demo`);
   await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByTestId("span-node-error")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Copy context for AI" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /for AI/ })).toHaveCount(0);
   await expect(page.getByText(/to export a failure like this/)).toBeVisible(); // export swapped for a sign-up prompt
   await page.getByRole("radio", { name: "Walk through" }).click();
   await page.getByRole("button", { name: "Step 5", exact: true }).click();

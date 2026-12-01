@@ -37,7 +37,7 @@ export function LiveRefresh({ firstPage }: { firstPage: boolean }) {
   if (!firstPage) return null;
   return (
     <Button type="button" variant="outline" aria-pressed={!paused} onClick={() => setPaused((p) => !p)}>
-      <span aria-hidden className={cn("size-2 rounded-full", paused ? "bg-muted-foreground" : "bg-status-ok animate-pulse")} />
+      <span aria-hidden className={cn("size-2 rounded-full", paused ? "bg-muted-foreground" : "bg-status-ok")} />
       {/* The state is in the words too, not only in the dot. */}
       {paused ? "Live updates paused" : "Live updates on"}
     </Button>

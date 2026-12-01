@@ -85,7 +85,8 @@
      the white background, the WCAG minimum for a control's boundary. --border stays light for
      purely decorative dividers. */
   --input: oklch(0.66 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Focus rings use the text colour (at 50% in most components): about 4:1 on the page. */
+  --ring: oklch(0.145 0 0);
   --status-ok: oklch(0.56 0.13 155);
   --status-error: var(--destructive);
   --kind-browser: oklch(0.58 0.14 230);
@@ -133,7 +134,7 @@
   --border: oklch(1 0 0 / 10%);
   /* About 3:1 against the dark background, like the light value: control edges must be visible. */
   --input: oklch(0.48 0 0);
-  --ring: oklch(0.556 0 0);
+  --ring: oklch(0.985 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -152,7 +153,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -195,6 +196,15 @@
 }
 .devlens-row-new { animation: devlens-row-new 2s ease-out; }
 
+/* React Flow's zoom buttons: bordered like the app's other controls, so they don't vanish in dark mode. */
+.react-flow__controls {
+  box-shadow: none;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 2px);
+  overflow: hidden;
+}
+.react-flow__controls-button { border-color: var(--border); }
+
 /* Graph draw-in, applied inline by the explorer with a per-depth delay (lib/live.ts drawDelayMs). */
 @keyframes devlens-node-in {
   from { opacity: 0; transform: scale(0.96); }
@@ -203,19 +213,20 @@
   from { opacity: 0; }
 }
 /* Failing nodes and edges start neutral and turn red after they appear: the failure lights up last. */
-@keyframes devlens-fail-border {
-  from { border-color: var(--border); }
+@keyframes devlens-fail-fill {
+  from { border-color: var(--border); background-color: var(--card); color: var(--card-foreground); }
 }
 @keyframes devlens-fail-stroke {
   from { stroke: var(--border); }
 }
 
-/* The root cause (end of the failing path) pulses slowly once the graph has drawn. Under reduced
-   motion the global rule below stops the pulse, and this ring stays as a still marker instead. */
+/* The root cause (end of the failing path) pulses three times once the graph has drawn, then
+   rests: the filled slab already marks it. Under reduced motion the global rule below stops the
+   pulse, and this ring stays as a still marker instead. */
 @keyframes devlens-root-pulse {
   50% { box-shadow: 0 0 0 6px color-mix(in oklch, var(--status-error) 30%, transparent); }
 }
-.devlens-root-cause { animation: devlens-root-pulse 1.6s ease-in-out infinite; }
+.devlens-root-cause { animation: devlens-root-pulse 1.6s ease-in-out 3; }
 @media (prefers-reduced-motion: reduce) {
   .devlens-root-cause { box-shadow: 0 0 0 4px color-mix(in oklch, var(--status-error) 30%, transparent); }
 }

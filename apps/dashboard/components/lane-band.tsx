@@ -1,6 +1,6 @@
 "use client";
 
-import type { Edge, Node, NodeProps } from "@xyflow/react";
+import { useViewport, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import type { StoredSpan } from "@devlenshq/shared";
 import { edgeLabel } from "@/lib/span-labels";
 import { COLUMN_GAP, LANE_HEIGHT, LANES, laneOf, NODE_WIDTH, type Lane } from "@/lib/trace-graph";
@@ -15,11 +15,21 @@ export type LaneFlowNode = Node<{ lane: Lane }, "lane">;
  * One lane's background band with its label ("Browser", "Server", "Database"), drawn behind the
  * span nodes. It is a React Flow node so it pans and zooms with the graph, but it is not
  * interactive: no handles, not focusable, and pointer events pass through to the canvas.
+ *
+ * The label sticks to the canvas's left edge: when the graph is panned (a long trace, or one
+ * opened on its root cause), it slides along its band instead of scrolling out of view, so you
+ * always know which lane you are looking at.
  */
-export function LaneBand({ data }: NodeProps<LaneFlowNode>) {
+export function LaneBand({ data, positionAbsoluteX }: NodeProps<LaneFlowNode>) {
+  const { x, zoom } = useViewport();
+  // The canvas's left edge in graph coordinates, relative to this band; 12 screen px of margin.
+  const left = Math.max(12, -x / zoom - positionAbsoluteX + 12 / zoom);
   return (
     <div className="size-full border-b border-dashed border-border bg-muted/30">
-      <span className="absolute left-3 top-1 text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
+      <span
+        className="absolute top-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground"
+        style={{ left }}
+      >
         {LANE_LABEL[data.lane]}
       </span>
     </div>

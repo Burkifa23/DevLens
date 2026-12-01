@@ -1,5 +1,5 @@
 /**
- * "Copy context for AI" and "Download JSON" in a real browser (Task 11 Step 1b): both call the
+ * "Copy … for AI" and "Download JSON" in a real browser (Task 11 Step 1b): both call the
  * same authenticated context endpoint with the current selection, use its answer unchanged,
  * never leak the user's data, and never hand over stale context after an error.
  */
@@ -18,10 +18,10 @@ function jsonInPrompt(markdown: string): unknown {
 
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
-/** Clicks Copy, checks which context URL it requested, and returns the clipboard text. */
+/** Clicks Copy (labelled with what it copies), checks which context URL it requested, and returns the clipboard text. */
 async function copy(page: Page, spans?: string) {
   const request = page.waitForRequest((r) => r.url().includes("/context?"));
-  await page.getByRole("button", { name: "Copy context for AI" }).click();
+  await page.getByRole("button", { name: spans ? "Copy 1 span for AI" : "Copy failing path for AI" }).click();
   const url = new URL((await request).url());
   expect(url.searchParams.get("format")).toBe("markdown");
   expect(url.searchParams.get("spans")).toBe(spans ?? null);
@@ -50,8 +50,12 @@ test("copy and download match the context endpoint, for the default export and a
   expect(expected.spans.every((s: { ingestSource?: string }) => s.ingestSource)).toBe(true); // provenance kept
   expect(copied).not.toContain(email);
 
-  // One selected span: only that span, and the same answer as asking the endpoint directly.
+  // Clicking a span only inspects it: the export stays the failing path.
   await page.getByTestId("span-node-error").click();
+  await expect(page.getByRole("button", { name: "Copy failing path for AI" })).toBeVisible();
+
+  // One shift-clicked span: only that span, and the same answer as asking the endpoint directly.
+  await page.getByTestId("span-node-error").click({ modifiers: ["Shift"] });
   const spanId = (await page.request.get(contextUrl).then((r) => r.json())).failure.spanId as string;
   const selected = await (await page.request.get(`${contextUrl}?spans=${spanId}`)).json();
   expect(selected.spans).toHaveLength(1);
@@ -62,7 +66,7 @@ test("copy and download match the context endpoint, for the default export and a
 test("401 and 404 show an error and never copy stale context", async ({ page, context }) => {
   await openDuplicateRegistrationTrace(page, `stale-${Date.now()}@test.dev`);
   await page.evaluate(() => navigator.clipboard.writeText("SENTINEL"));
-  const copyButton = page.getByRole("button", { name: "Copy context for AI" });
+  const copyButton = page.getByRole("button", { name: "Copy failing path for AI" });
 
   // Session gone (signed out elsewhere): a real 401 from the server.
   await context.clearCookies();

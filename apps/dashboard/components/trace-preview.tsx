@@ -20,6 +20,8 @@ const noop = () => {};
  * its own and never ends would fail WCAG 2.2.2 (Pause, Stop, Hide) on the landing page.
  */
 const STILL = new Map<string, number>();
+/** The preview never has a custom export. */
+const NONE_PICKED = new Set<string>();
 
 /** Below this canvas width the whole graph would be too small to read. */
 const NARROW_PX = 640;
@@ -94,7 +96,7 @@ export function TracePreview({ spans }: { spans: StoredSpan[] }) {
     <figure className="grid gap-3">
       <div ref={frameRef} inert className="h-56 overflow-hidden rounded-xl border bg-card [color-scheme:light_dark] sm:h-80">
         <SpanNodeActions.Provider
-          value={{ failureSpanId: steps.at(-1)?.spanId, select: noop, toggleCollapse: noop, move: noop, drawDelays: STILL, walk }}
+          value={{ failureSpanId: steps.at(-1)?.spanId, select: noop, toggleCollapse: noop, move: noop, drawDelays: STILL, walk, picked: NONE_PICKED }}
         >
           <ReactFlow
             nodes={nodes}

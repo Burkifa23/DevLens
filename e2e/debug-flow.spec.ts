@@ -12,8 +12,7 @@ test("duplicate registration is traceable end to end", async ({ page }) => {
 
   await loginToDashboard(page);
   await page.getByRole("link", { name: /Demo/ }).click();
-  await page.getByLabel("Errors only").check();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("link", { name: "Failed only" }).click();
   // Server spans arrive in the background too; the live list (Task 14) picks the trace up.
   await page.getByRole("table").getByRole("link", { name: /Submit registration/ }).first().click({ timeout: 20_000 });
 
@@ -56,8 +55,7 @@ async function openDuplicateRegistration(page: Page) {
   await registerOnDemo(page, email);
   await loginToDashboard(page);
   await page.getByRole("link", { name: /Demo/ }).click();
-  await page.getByLabel("Errors only").check();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("link", { name: "Failed only" }).click();
   await page.getByRole("table").getByRole("link", { name: /Submit registration/ }).first().click({ timeout: 20_000 });
   await expect(page.getByTestId("span-node-error")).toContainText("DemoUser.create");
 }

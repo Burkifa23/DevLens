@@ -3,7 +3,7 @@
 import { AlertCircle } from "lucide-react";
 import { useMemo } from "react";
 import type { StoredSpan } from "@devlenshq/shared";
-import { toWaterfall } from "@/lib/trace-graph";
+import { failurePath, toWaterfall } from "@/lib/trace-graph";
 import { formatDuration, KIND_STYLE } from "@/components/span-node";
 import { cn } from "cn";
 
@@ -25,6 +25,9 @@ export function TraceWaterfall({
   onSelect: (id: string, additive: boolean) => void;
 }) {
   const rows = useMemo(() => toWaterfall(spans), [spans]);
+  // The root cause's bar is solid foreground, like its filled node in the graph; other failed
+  // spans keep their kind colour and the red icon, so red doesn't flood the timeline.
+  const rootCauseId = useMemo(() => failurePath(spans).at(-1)?.id, [spans]);
 
   return (
     <ol aria-label="Timeline" className="grid gap-1">
@@ -50,7 +53,7 @@ export function TraceWaterfall({
               </span>
               <span className="relative h-4 rounded-sm bg-muted/60" aria-hidden>
                 <span
-                  className={cn("absolute inset-y-0 rounded-sm", failed ? "bg-status-error" : KIND_STYLE[span.kind].bar)}
+                  className={cn("absolute inset-y-0 rounded-sm", span.id === rootCauseId ? "bg-foreground" : KIND_STYLE[span.kind].bar)}
                   style={{ left: `${offsetPct}%`, width: `${widthPct}%` }}
                 />
               </span>

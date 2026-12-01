@@ -2,7 +2,7 @@ import type { StoredSpan } from "@devlenshq/shared";
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
 import { createProject } from "@/lib/projects";
-import { getTraceSpans, listTraces } from "@/lib/traces";
+import { failedTraceCounts, getTraceSpans, listTraces, traceVerdicts } from "@/lib/traces";
 
 // Task 8 needs several separate traces (different trace ids, different times), so its
 // sample traces live here rather than in fixtures/traces.ts, whose traces share one id.
@@ -117,6 +117,25 @@ test("never leaks another project's spans", async () => {
   await seedSpans(otherProjectId, [okTrace]);
   expect(await getTraceSpans(projectId, okTrace.id)).toEqual([]);
   expect(await listTraces(projectId, {})).toEqual([]);
+});
+
+test("traceVerdicts says where each failed trace broke, only for this project's traces", async () => {
+  await seedSpans(projectId, [okTrace, failedRegistrationTrace]);
+  const ids = [failedRegistrationTrace.id, okTrace.id];
+  const verdicts = await traceVerdicts(projectId, ids);
+  expect(verdicts.get(failedRegistrationTrace.id)).toMatchObject({ name: "DemoUser.create", where: "registration.ts:14" });
+  expect(verdicts.has(okTrace.id)).toBe(false);
+  expect((await traceVerdicts(otherProjectId, ids)).size).toBe(0);
+  expect((await traceVerdicts(projectId, [])).size).toBe(0);
+});
+
+test("failedTraceCounts counts failed traces per project since a time", async () => {
+  await seedSpans(projectId, [okTrace, failedRegistrationTrace]); // the failure starts at T0 + 60 s
+  const counts = await failedTraceCounts([projectId, otherProjectId], new Date(T0));
+  expect(counts.get(projectId)).toBe(1); // one failed trace, though four of its spans failed
+  expect(counts.has(otherProjectId)).toBe(false);
+  expect((await failedTraceCounts([projectId], new Date(T0 + 120_000))).size).toBe(0);
+  expect((await failedTraceCounts([], new Date(T0))).size).toBe(0);
 });
 
 // Beyond the plan's two tests: the summary maths, paging and search edge cases.

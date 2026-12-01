@@ -69,8 +69,8 @@ export default async function AiAgents() {
       <ol>
         <li>Open the project&apos;s <strong>Keys &amp; settings</strong> and choose <strong>Create read token</strong>. Copy the token (<code>rt_…</code>): it is shown once.</li>
         <li>
-          The MCP server runs from a copy of the DevLens repository (it isn&apos;t on npm yet). Clone it, run{" "}
-          <code>pnpm install</code>, and use Node.js 22.18 or newer.
+          Make sure Node.js 20 or newer is installed. The server is the npm package <code>@devlenshq/mcp</code>; your
+          agent starts it with <code>npx</code>, which downloads it the first time. There is nothing else to install.
         </li>
         <li>Register it with your agent. Settings shows both forms with your token filled in.</li>
       </ol>

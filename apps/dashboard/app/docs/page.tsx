@@ -55,11 +55,46 @@ export default function DocsOverview() {
       </ol>
 
       <H2 id="requirements">What it works with</H2>
-      <ul>
-        <li>Next.js with the App Router (tested with Next.js 16). Instrumented API routes run on the Node.js runtime, not Edge.</li>
-        <li>Node.js 22.18 or newer on the server.</li>
-        <li>Prisma for database spans (tested with Prisma 7). Optional: without it you still get browser, request and function spans.</li>
-      </ul>
+      <p>DevLens is made of parts that depend on different things. Today:</p>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Part</th>
+              <th scope="col">Works with</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Browser SDK</td>
+              <td>Any web frontend: React, Vue, Svelte or plain JavaScript. The examples use Next.js, but nothing in the SDK needs it.</td>
+            </tr>
+            <tr>
+              <td>Server SDK</td>
+              <td>
+                Node.js 22.18 or newer. Built and tested for Next.js route handlers (Next.js 16, Node.js runtime, not
+                Edge). <code>withDevLens</code> wraps any async function that takes a standard <code>Request</code> and
+                returns a <code>Response</code>, so other Fetch-style servers can call it too, but only Next.js is
+                tested. Express-style <code>(req, res)</code> handlers and other languages are not supported yet.
+              </td>
+            </tr>
+            <tr>
+              <td>Database steps</td>
+              <td>Prisma (tested with Prisma 7). Other ORMs and drivers still get request and function steps, just no database steps.</td>
+            </tr>
+            <tr>
+              <td>Dashboard, AI export and MCP server</td>
+              <td>Anything above: they only see the recorded steps. The MCP server works with any agent that supports MCP.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>Other languages.</strong> The next step is to accept traces in the OpenTelemetry format, the industry
+        standard with official SDKs for Python, Go, Java, .NET, Ruby, PHP and more. Your backend would then send traces
+        with its usual OpenTelemetry setup, and the browser SDK would link to them through the same{" "}
+        <code>traceparent</code> header DevLens already uses. This is planned, not built.
+      </p>
 
       <H2 id="pages">In these docs</H2>
       <ul>

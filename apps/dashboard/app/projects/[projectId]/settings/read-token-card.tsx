@@ -54,8 +54,8 @@ export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: stri
               <KeyField value={token} label="Copy read token" />
             </div>
             <p className="text-sm text-muted-foreground">
-              Works with any MCP-capable agent. Replace <code className="font-mono">&lt;path to your DevLens clone&gt;</code>{" "}
-              in either setup below.
+              Works with any MCP-capable agent. Both setups below run the server from npm with{" "}
+              <code className="font-mono">npx</code>, so all you need is Node.js 20 or newer.
             </p>
             <div className="grid gap-2">
               <span className="text-sm font-medium">Claude Code: run in your project folder</span>

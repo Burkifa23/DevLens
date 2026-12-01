@@ -62,7 +62,7 @@ export const POST = withDevLens("POST /api/register", async (req) => { /* your h
 
 /**
  * Installing the SDKs from npm. They are built and published from `packages/` (see
- * docs/architecture.md "Publishing the SDKs"); `@devlenshq/shared` comes along as a dependency.
+ * docs/architecture.md "Publishing the SDKs and the MCP server"); `@devlenshq/shared` comes along as a dependency.
  */
 export const INSTALL_SNIPPET = "npm install @devlenshq/sdk-browser @devlenshq/sdk-node";
 

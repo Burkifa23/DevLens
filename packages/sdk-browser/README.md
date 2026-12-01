@@ -8,7 +8,7 @@ The browser half of DevLens instrumentation. It records each user action you wra
 npm install @devlenshq/sdk-browser
 ```
 
-`@devlenshq/shared` (the span contract) is installed with it. Inside this repository the package is used straight from `src/` as a workspace dependency; the npm copy is built JavaScript with type declarations (see "Publishing the SDKs" in docs/architecture.md).
+`@devlenshq/shared` (the span contract) is installed with it. Inside this repository the package is used straight from `src/` as a workspace dependency; the npm copy is built JavaScript with type declarations (see "Publishing the SDKs and the MCP server" in docs/architecture.md).
 
 ## Usage
 

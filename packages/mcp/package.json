@@ -1,20 +1,39 @@
 {
   "name": "@devlenshq/mcp",
   "version": "0.1.0",
-  "private": true,
+  "description": "DevLens MCP server: lets an AI coding agent (Claude Code, Cursor, VS Code, \u2026) read a DevLens project's failing traces.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Burkifa23/DevLens.git",
+    "directory": "packages/mcp"
+  },
   "type": "module",
-  "description": "DevLens MCP server: lets an AI coding agent read a project's failing traces",
+  "bin": {
+    "devlens-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint src"
   },
-  "devDependencies": {
-    "@types/node": "^22",
-    "vitest": "^3.2.0"
-  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "vitest": "^3.2.0"
   }
 }

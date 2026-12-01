@@ -1,5 +1,6 @@
-# Task 11 CI: every push and pull request gets migrations, typecheck, lint and tests against a
-# throwaway Postgres 16. No secrets needed: everything points at the service container.
+# Task 11 CI: every push and pull request gets migrations, typecheck, lint, unit tests and the
+# end-to-end suite against a throwaway Postgres 16. No secrets needed: everything points at the
+# service container.
 name: CI
 
 on:
@@ -28,12 +29,12 @@ jobs:
       AUTH_SECRET: ci-only-secret-not-used-anywhere-else
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Version comes from package.json "packageManager".
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22 # latest 22.x, which satisfies engines ">=22.18"
           cache: pnpm
@@ -60,3 +61,17 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+
+      # End to end: production builds of both apps on ports 3100/3101 against devlens_test,
+      # driven by Chromium. `pnpm e2e` prepares the database and keys first (e2e/prepare.ts).
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

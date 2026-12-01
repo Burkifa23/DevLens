@@ -13,3 +13,4 @@ playwright-report/
 generated/
 # Local, per-session agent plans (not shared with the team)
 /plans/
+e2e/.state.json

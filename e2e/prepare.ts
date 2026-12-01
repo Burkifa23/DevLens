@@ -1,0 +1,62 @@
+/**
+ * Prepares a clean world for the end-to-end tests (Task 11). Run by `pnpm e2e` before Playwright,
+ * from apps/dashboard (so `@/` imports and its packages resolve):
+ *
+ * 1. Points everything at the dashboard's `*_test` database (the same guard as the unit tests),
+ *    applies migrations and wipes it.
+ * 2. Creates a login user and a "Demo" project whose allowed origin is the e2e demo (port 3101).
+ * 3. Writes e2e/.state.json (gitignored): the keys and login the Playwright config and tests need.
+ *
+ * Ports 3100/3101, not 3000/3001, so e2e never reuses a developer's running dev servers, which
+ * point at the development database.
+ */
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { testDatabaseUrl } from "../apps/dashboard/test/test-db-url";
+
+const dashboardDir = path.join(__dirname, "..", "apps", "dashboard");
+export const E2E = {
+  dashboard: "http://localhost:3100",
+  demo: "http://localhost:3101",
+  email: "e2e@devlens.test",
+  password: "e2e-password-not-a-secret",
+};
+
+async function main() {
+  const url = testDatabaseUrl();
+  // As in vitest.config.ts: the Prisma CLI wants sslmode=require, the pg driver verify-full.
+  process.env.DIRECT_URL = url;
+  process.env.DATABASE_URL = url.replace("sslmode=require", "sslmode=verify-full");
+  execFileSync(path.join(dashboardDir, "node_modules", ".bin", "prisma"), ["migrate", "deploy"], {
+    cwd: dashboardDir,
+    stdio: "inherit",
+  });
+
+  // Imported only now, so the Prisma client is created with the test database URL.
+  const { prisma } = await import("../apps/dashboard/lib/db");
+  const { createProject } = await import("../apps/dashboard/lib/projects");
+  const bcrypt = createRequire(path.join(dashboardDir, "package.json"))("bcryptjs") as typeof import("bcryptjs");
+
+  try {
+    await prisma.$executeRaw`TRUNCATE TABLE "Span", "Project", "User" CASCADE`;
+    const user = await prisma.user.create({
+      data: { email: E2E.email, passwordHash: await bcrypt.hash(E2E.password, 4) }, // low cost: test-only account
+    });
+    const { project, secretKey } = await createProject(user.id, "Demo", [E2E.demo], "https://github.com/Burkifa23/DevLens");
+    writeFileSync(
+      path.join(__dirname, ".state.json"),
+      JSON.stringify({ ...E2E, projectId: project.id, publicKey: project.publicKey, secretKey, databaseUrl: url }, null, 2),
+      { mode: 0o600 },
+    );
+    console.log(`e2e: prepared project ${project.id} in the test database`);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

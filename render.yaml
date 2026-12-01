@@ -1,0 +1,56 @@
+# Render Blueprint (Task 11 Step 4): both apps as long-lived Node web services.
+# In Render: New → Blueprint → this repository. Values marked `sync: false` are secrets or
+# deploy-specific URLs that Render asks for once; they are never stored in the repository.
+#
+# Order on first deploy:
+#   1. Create both services from this blueprint (the demo has no keys yet; it still runs).
+#   2. Open the dashboard's shell (or run locally against the production DB) and run
+#      `pnpm --filter dashboard db:seed` with DEMO_ORIGIN set: it prints the demo's keys once.
+#   3. Set NEXT_PUBLIC_DEVLENS_KEY and DEVLENS_SECRET_KEY on the demo service and redeploy it:
+#      NEXT_PUBLIC_* values are baked in at build time, so a redeploy is required.
+services:
+  - type: web
+    name: devlens-dashboard
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter dashboard exec prisma migrate deploy && pnpm --filter dashboard build
+    startCommand: pnpm --filter dashboard start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_OPTIONS
+        value: --enable-source-maps
+      - key: DATABASE_URL # Neon pooled URL (host has "-pooler"), database devlens
+        sync: false
+      - key: DIRECT_URL # Neon direct URL, same database, ends ?sslmode=require&connect_timeout=15
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: SEED_PASSWORD # password for demo@devlens.test, used only when you run the seed
+        sync: false
+      - key: DEMO_ORIGIN # the demo service's URL, e.g. https://devlens-demo.onrender.com
+        sync: false
+
+  - type: web
+    name: devlens-demo
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter demo-app exec prisma migrate deploy && pnpm --filter demo-app build
+    startCommand: pnpm --filter demo-app exec next start -p $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_OPTIONS
+        value: --enable-source-maps # span sources point at .ts lines, not compiled chunks
+      - key: DATABASE_URL # Neon pooled URL, database demo
+        sync: false
+      - key: DIRECT_URL # Neon direct URL, database demo
+        sync: false
+      - key: NEXT_PUBLIC_DEVLENS_ENDPOINT # the dashboard's URL + /api/ingest
+        sync: false
+      - key: NEXT_PUBLIC_DEVLENS_KEY # pk_… printed by the seed
+        sync: false
+      - key: DEVLENS_SECRET_KEY # sk_… printed by the seed
+        sync: false

@@ -1,0 +1,22 @@
+import { prisma } from "@/lib/db";
+
+export const runtime = "nodejs";
+// Always run the check: a cached "up" would hide an outage from Render and the uptime monitor.
+export const dynamic = "force-dynamic";
+
+/**
+ * `GET /api/health` (Task 11): is the dashboard running and can it reach its database?
+ * Render's health check and the uptime monitor call it.
+ *
+ * Runs `SELECT 1`: `200 { ok: true, db: "up" }` or `503 { ok: false, db: "down" }`.
+ * The body never includes error text, versions or settings. A database error can contain the
+ * host or user name, and this URL is public.
+ */
+export async function GET() {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    return Response.json({ ok: true, db: "up" }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return Response.json({ ok: false, db: "down" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+}

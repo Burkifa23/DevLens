@@ -1,4 +1,4 @@
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { prismaCode } from "@/lib/span-labels";
 import { failurePath } from "@/lib/trace-graph";
 

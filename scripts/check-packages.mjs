@@ -21,9 +21,9 @@ const root = path.resolve(import.meta.dirname, "..");
 const PACKAGES = ["shared", "sdk-browser", "sdk-node"];
 /** What a user must be able to import from each package. */
 const EXPECTED_EXPORTS = {
-  "@devlens/shared": ["SpanSchema", "sanitizeSpan", "parseTraceparent"],
-  "@devlens/sdk-browser": ["init", "track"],
-  "@devlens/sdk-node": ["configure", "span", "withDevLens", "instrumentPrisma"],
+  "@devlenshq/shared": ["SpanSchema", "sanitizeSpan", "parseTraceparent"],
+  "@devlenshq/sdk-browser": ["init", "track"],
+  "@devlenshq/sdk-node": ["configure", "span", "withDevLens", "instrumentPrisma"],
 };
 
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

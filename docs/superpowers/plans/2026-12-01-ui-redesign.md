@@ -40,7 +40,7 @@
 - Test: `apps/dashboard/test/span-labels.test.ts`
 
 **Interfaces:**
-- Consumes: `StoredSpan` from `@devlens/shared`; fixtures `registrationTrace`, `networkFailTrace` from `test/fixtures/traces.ts`.
+- Consumes: `StoredSpan` from `@devlenshq/shared`; fixtures `registrationTrace`, `networkFailTrace` from `test/fixtures/traces.ts`.
 - Produces:
   - `prismaCode(message: string | undefined): string | null`
   - `statusChip(span: StoredSpan): string | null` — `String(httpStatus)` if that attribute is a number; else the Prisma code; else `"error"` if `status === "error"`; else `null`.
@@ -311,7 +311,7 @@ await expect(page.getByTestId("inspector")).toBeVisible();
 - Modify: `apps/dashboard/README.md` (new § Demo and landing), `docs/architecture.md` (public route + bundled fixture)
 
 **Interfaces:**
-- Consumes: `TraceExplorer`; `SpanSchema` from `@devlens/shared`.
+- Consumes: `TraceExplorer`; `SpanSchema` from `@devlenshq/shared`.
 - Produces:
   - `demoTrace: StoredSpan[]` — the duplicate-registration story with the same names, kinds, attributes and error text as `registrationTrace` in `test/fixtures/traces.ts`, but its own fixed trace id `"de300000000000000000000000000001"` and timestamps. Defined independently (app code must not import from `test/`).
   - `TraceExplorer` gains `demo?: boolean`. When true: no export buttons and no export status line; instead a line "Sign up to export this for your AI agent" with a link to `/signup`; `contextUrl` is unused.
@@ -407,7 +407,7 @@ test("the landing page offers both paths and previews a failing trace", async ({
 - Produces (in `setup-snippets.tsx`; the string builders are plain functions so Vitest can test them):
   - `envSnippet(publicKey: string): string` — exactly the three lines the settings page builds today (`NEXT_PUBLIC_DEVLENS_ENDPOINT`, `NEXT_PUBLIC_DEVLENS_KEY`, `DEVLENS_SECRET_KEY`), moved, not changed.
   - `BROWSER_INIT_SNIPPET: string` and `NODE_INIT_SNIPPET: string` — the usage blocks from `packages/sdk-browser/README.md` and `packages/sdk-node/README.md` (`init({...})` with `NEXT_PUBLIC_DEVLENS_ENDPOINT` / `NEXT_PUBLIC_DEVLENS_KEY`; `configure({...})` with `NEXT_PUBLIC_DEVLENS_ENDPOINT` and `DEVLENS_SECRET_KEY`, matching `apps/demo-app/lib/devlens.ts`), plus `withDevLens` and `instrumentPrisma` one-liners.
-  - `FirstTraceChecklist({ projectId, publicKey }: { projectId: string; publicKey: string })` — `<ol aria-label="Get your first trace">` with three items: "Add your keys" (env snippet in a `<pre>` with `CopyButton`), "Install the SDKs" (`pnpm add @devlens/sdk-browser @devlens/sdk-node`, then the two init snippets), "Record a trace" ("Use your app; this page updates by itself when the first trace arrives." — the page's existing `LiveRefresh` does the refreshing).
+  - `FirstTraceChecklist({ projectId, publicKey }: { projectId: string; publicKey: string })` — `<ol aria-label="Get your first trace">` with three items: "Add your keys" (env snippet in a `<pre>` with `CopyButton`), "Install the SDKs" (`pnpm add @devlenshq/sdk-browser @devlenshq/sdk-node`, then the two init snippets), "Record a trace" ("Use your app; this page updates by itself when the first trace arrives." — the page's existing `LiveRefresh` does the refreshing).
 - `EmptyState` renders `FirstTraceChecklist` when not filtered; the filtered message is unchanged.
 
 - [x] **Step 1: Write the failing unit test** `test/setup-snippets.test.ts`:

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, expect, test } from "vitest";
-import { formatTraceparent, IngestBatchSchema, type IngestBatch, type Span } from "@devlens/shared";
+import { formatTraceparent, IngestBatchSchema, type IngestBatch, type Span } from "@devlenshq/shared";
 import { flush } from "./context.ts";
 import { configure, span, withDevLens } from "./index.ts";
 

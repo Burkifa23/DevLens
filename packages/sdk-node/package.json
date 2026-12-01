@@ -1,5 +1,5 @@
 {
-  "name": "@devlens/sdk-node",
+  "name": "@devlenshq/sdk-node",
   "version": "0.1.0",
   "description": "DevLens server SDK for Next.js: records route handlers, service functions and Prisma queries as spans linked to the browser's trace.",
   "license": "MIT",
@@ -33,7 +33,7 @@
     "bench": "vitest bench --run"
   },
   "dependencies": {
-    "@devlens/shared": "workspace:*"
+    "@devlenshq/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22",

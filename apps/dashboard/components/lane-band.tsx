@@ -1,7 +1,7 @@
 "use client";
 
 import type { Edge, Node, NodeProps } from "@xyflow/react";
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { edgeLabel } from "@/lib/span-labels";
 import { COLUMN_GAP, LANE_HEIGHT, LANES, laneOf, NODE_WIDTH, type Lane } from "@/lib/trace-graph";
 

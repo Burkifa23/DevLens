@@ -13,7 +13,7 @@ test("init snippets use the env names the env snippet defines", () => {
 });
 
 test("install is a plain npm install of the published SDKs", () => {
-  expect(INSTALL_SNIPPET).toBe("npm install @devlens/sdk-browser @devlens/sdk-node");
+  expect(INSTALL_SNIPPET).toBe("npm install @devlenshq/sdk-browser @devlenshq/sdk-node");
 });
 
 test("the server snippet only configures the SDK when both keys are set, like the demo app", () => {

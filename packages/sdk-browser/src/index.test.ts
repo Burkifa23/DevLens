@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { formatTraceparent, IngestBatchSchema, type IngestBatch, type Span } from "@devlens/shared";
+import { formatTraceparent, IngestBatchSchema, type IngestBatch, type Span } from "@devlenshq/shared";
 import { init, track } from "./index.ts";
 
 const ENDPOINT = "http://dashboard.test/api/ingest";

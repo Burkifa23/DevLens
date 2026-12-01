@@ -1,5 +1,5 @@
 /**
- * `@devlens/sdk-node` — records server requests, service functions and Prisma
+ * `@devlenshq/sdk-node` — records server requests, service functions and Prisma
  * queries as spans and sends them to the DevLens dashboard with the secret key.
  * See packages/sdk-node/README.md.
  */

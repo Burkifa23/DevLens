@@ -1,5 +1,5 @@
 {
-  "name": "@devlens/shared",
+  "name": "@devlenshq/shared",
   "version": "0.1.0",
   "description": "DevLens span contract: the Span schema, W3C traceparent helpers and the sanitizer shared by the SDKs and the dashboard.",
   "license": "MIT",

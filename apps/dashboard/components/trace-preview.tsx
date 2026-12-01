@@ -3,7 +3,7 @@
 import "@xyflow/react/dist/style.css";
 import { ReactFlow, useReactFlow, type Node } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { LaneBand, laneBands, styleEdges } from "@/components/lane-band";
 import { SpanNode, SpanNodeActions } from "@/components/span-node";
 import { prefersReducedMotion, REPLAY_STEP_MS } from "@/components/walk-through";

@@ -1,6 +1,6 @@
 /**
  * SDK overhead (Task 11 Step 1b): the same request handler with and without DevLens.
- * Run with `pnpm --filter @devlens/sdk-node bench`. Delivery is stubbed, so this measures the
+ * Run with `pnpm --filter @devlenshq/sdk-node bench`. Delivery is stubbed, so this measures the
  * SDK's own work per request (spans, context, stack capture, queueing), not network time.
  */
 import { bench, describe } from "vitest";

@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { newSpanId, newTraceId, type Span, type SpanKind } from "@devlens/shared";
+import { newSpanId, newTraceId, type Span, type SpanKind } from "@devlenshq/shared";
 import { createExporter, type Exporter } from "./exporter.ts";
 import { setRepoRoot, sourceFromStack } from "./stack.ts";
 

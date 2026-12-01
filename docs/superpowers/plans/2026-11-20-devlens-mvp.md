@@ -90,7 +90,7 @@ Task 1 lands first; then 2→3→4 and 5/6 run in parallel; 7 needs 4–6; 8–1
 - Test: `packages/shared/src/*.test.ts`
 
 **Interfaces:**
-- Produces (from `@devlens/shared`):
+- Produces (from `@devlenshq/shared`):
   - `SpanKind = "browser" | "http" | "function" | "database"`; `SpanStatus = "ok" | "error"`
   - `SpanSchema` (zod) and `type Span = { id: string /*16 hex*/; traceId: string /*32 hex*/; parentSpanId?: string; name: string /*1..200*/; kind: SpanKind; startTime: string /*ISO*/; durationMs: number /*int ≥0*/; status: SpanStatus; errorMessage?: string; source?: { file: string; line: number }; attributes: Record<string, string | number | boolean> }` (wire input); `StoredSpan = Span & { ingestSource: "browser-public" | "server-secret" }` for reads/visualizations/exports. The ingest server derives `ingestSource` from the verified key; reject any client-supplied provenance field.
   - `SpanSchema` and batch schema are strict (reject unknown top-level fields, including provenance); at most 20 attributes, keys ≤64 characters, string values ≤2000 characters, errorMessage ≤8000 characters and source.file ≤500 characters; request byte limit remains authoritative. Reject nonfinite durations/numbers.
@@ -142,11 +142,11 @@ test("truncates long strings to 500 chars", () => {
 });
 ```
 
-- [x] **Step 3: Run** `pnpm --filter @devlens/shared test` — Expected: FAIL (modules missing).
+- [x] **Step 3: Run** `pnpm --filter @devlenshq/shared test` — Expected: FAIL (modules missing).
 
 - [x] **Step 4: Implement** `span.ts`, `traceparent.ts`, `sanitize.ts`. Use an explicit allowlist of diagnostic attributes (`method`, `path`, `httpStatus`, `model`, `operation`, `commitSha`); drop unknown keys, strip query/fragment/userinfo from request URLs and avoid dynamic identifiers in names/paths. Stack locations must be repo-relative, with no absolute paths, traversal, URL schemes or control characters; line must be a positive integer. Free-text redaction is best effort, not a guarantee of removing all PII; callers must use static labels and safe messages. Sensitive-key regex: `/pass|secret|token|auth|cookie|session|email|card/i`. Sanitizer applies to `name`, `errorMessage`, string attribute values.
 
-- [x] **Step 5: Run** `pnpm --filter @devlens/shared test` — Expected: PASS.
+- [x] **Step 5: Run** `pnpm --filter @devlenshq/shared test` — Expected: PASS.
 
 - [ ] **Step 6: Suggested commit checkpoint (only if authorized)** `feat(shared): monorepo scaffold and trace contract`
 
@@ -311,7 +311,7 @@ test("re-sent batch is idempotent", async () => {
 
 **Interfaces:**
 - Consumes: `Span`, `newSpanId`, `newTraceId`, `parseTraceparent` (Task 1); ingest contract (Task 4).
-- Produces (from `@devlens/sdk-node`):
+- Produces (from `@devlenshq/sdk-node`):
   - `configure(opts: { endpoint: string; secretKey: string; repoRoot?: string /*default process.cwd()*/; commitSha?: string; fetch?: typeof fetch }): void` — when `commitSha` is set, every span gets `attributes.commitSha` (used by the dashboard to build GitHub source links).
   - `withDevLens<C>(name: string, handler: (req: Request, ctx: C) => Promise<Response>): (req: Request, ctx: C) => Promise<Response>` — `kind: "http"` span; continues `traceparent` if valid, else new trace; `status = "error"` when handler throws or response status ≥ 500 (returned 4xx stay `ok`); attributes `{ method, path, httpStatus }`; on throw sets `errorMessage` and `source = sourceFromStack(err.stack)`, then rethrows unchanged; schedules a bounded exporter flush without awaiting it.
   - `span<T>(name: string, fn: () => Promise<T>): Promise<T>` — `kind: "function"` child of current span; captures call-site `source`.
@@ -365,7 +365,7 @@ test("source is repo-relative and spans carry commitSha", async () => {
 });
 ```
 
-- [x] **Step 2: Run** `pnpm --filter @devlens/sdk-node test` — Expected: FAIL. **Step 3: Implement.** **Step 4: Run** — Expected: PASS.
+- [x] **Step 2: Run** `pnpm --filter @devlenshq/sdk-node test` — Expected: FAIL. **Step 3: Implement.** **Step 4: Run** — Expected: PASS.
 
 - [ ] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(sdk-node): request, function and prisma spans`
 
@@ -379,7 +379,7 @@ test("source is repo-relative and spans carry commitSha", async () => {
 
 **Interfaces:**
 - Consumes: `Span`, `newTraceId`, `newSpanId`, `formatTraceparent` (Task 1); ingest contract (Task 4).
-- Produces (from `@devlens/sdk-browser`):
+- Produces (from `@devlenshq/sdk-browser`):
   - `init(opts: { endpoint: string; publicKey: string; traceOrigins?: string[] }): void` — `traceOrigins` defaults to `[]` and lists exact cross-origin application API origins approved for propagation (distinct from dashboard ingest allowedOrigins); same-origin propagates by default. Also registers `window` `error` and `unhandledrejection` listeners, each recorded as a standalone root span `name: "uncaught error"`, `status: "error"`.
   - `track<T>(name: string, fn: (fetch: typeof window.fetch) => Promise<T>): Promise<T>` — root `kind: "browser"` span; the `fetch` passed in creates a child span `"fetch <METHOD> <path>"`, sets `traceparent` to that child's id only for same-origin or explicitly allowlisted destinations (never for `mode: "no-cors"`), records `httpStatus`, marks error on network failure or `!res.ok`. Root span is error if `fn` throws or any child failed. Preserve response/rejection behavior and existing Request/init headers; do not add trace headers to unapproved destinations or exporter calls.
   - Exporter follows the shared SDK delivery policy, including the pagehide beacon/keepalive limit; `Content-Type: text/plain`. Never throws. Implement/export the same `createExporter(opts)` interface as Task 5 in this package, including `droppedCount`, plus `sendOnPageHide()`; `init` registers one `pagehide` listener that calls it on the current exporter, so re-initialising never sends more than one batch.
@@ -419,7 +419,7 @@ test("only kind 'browser' is ever emitted", async () => {
 });
 ```
 
-- [x] **Step 2: Run** `pnpm --filter @devlens/sdk-browser test` — Expected: FAIL. **Step 3: Implement.** **Step 4: Run** — Expected: PASS.
+- [x] **Step 2: Run** `pnpm --filter @devlenshq/sdk-browser test` — Expected: FAIL. **Step 3: Implement.** **Step 4: Run** — Expected: PASS.
 
 - [ ] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(sdk-browser): tracked actions and error capture`
 
@@ -437,7 +437,7 @@ test("only kind 'browser' is ever emitted", async () => {
   - `POST /api/register` `{ email, name }` → `span("RegistrationService.registerUser")` → `prisma.demoUser.create`; Prisma `P2002` → `409 { error: "Email already registered" }`; success → `201`.
   - `POST /api/report` → throws `TypeError` from `services/report.ts` (unhandled → 500, has a source frame).
   - Home page: registration form (submits via `track("Submit registration", ...)`), "Generate report" button, "Register twice concurrently" button (fires two `track("Submit registration (concurrent)", ...)` calls at once with different emails — used by Task 11).
-- Env: `NEXT_PUBLIC_DEVLENS_ENDPOINT`, `NEXT_PUBLIC_DEVLENS_KEY` (pk), `DEVLENS_SECRET_KEY` (sk), `DATABASE_URL` (→ `demo` db). `lib/devlens.ts` calls `configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd(), "../.."), commitSha: process.env.RENDER_GIT_COMMIT })` so source paths look like `apps/demo-app/services/registration.ts` (Render sets `RENDER_GIT_COMMIT` on deploy; locally it is unset and no links are made). `next.config.ts`: `transpilePackages: ["@devlens/sdk-browser", "@devlens/sdk-node", "@devlens/shared"]`, `experimental.serverSourceMaps: true`; run both `dev` and `start` with `NODE_OPTIONS=--enable-source-maps`. The flag alone does not fix `err.stack` inside Next 16; it makes Node keep the chunks' source maps, which `sourceFromStack` (Task 5) uses to map frames back to `.ts` files.
+- Env: `NEXT_PUBLIC_DEVLENS_ENDPOINT`, `NEXT_PUBLIC_DEVLENS_KEY` (pk), `DEVLENS_SECRET_KEY` (sk), `DATABASE_URL` (→ `demo` db). `lib/devlens.ts` calls `configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd(), "../.."), commitSha: process.env.RENDER_GIT_COMMIT })` so source paths look like `apps/demo-app/services/registration.ts` (Render sets `RENDER_GIT_COMMIT` on deploy; locally it is unset and no links are made). `next.config.ts`: `transpilePackages: ["@devlenshq/sdk-browser", "@devlenshq/sdk-node", "@devlenshq/shared"]`, `experimental.serverSourceMaps: true`; run both `dev` and `start` with `NODE_OPTIONS=--enable-source-maps`. The flag alone does not fix `err.stack` inside Next 16; it makes Node keep the chunks' source maps, which `sourceFromStack` (Task 5) uses to map frames back to `.ts` files.
 
 - Implementation notes (2026-11-28): `services/report.ts` added (named above but missing from Files). The route calls `span("RegistrationService.registerUser", …)` and the service runs `prisma.demoUser.create` on line 14, matching the Task 9 fixture. The seed creates the "Demo" project only once (the secret key is hashed, so it can only be printed at creation). The `demo` database lives on the same Neon project as the dashboard.
 - [x] **Step 1: Build it.** Dashboard seed (Task 2) gains a project for the demo user with origin `http://localhost:3001` and prints its keys.
@@ -658,7 +658,7 @@ test("signed-out users cannot open a trace", async ({ page }) => {
 
 - [x] **Step 1b: Required browser integration cases.** Add real HTTP fixture APIs on a distinct origin: one allows OPTIONS with caller origin/method/`traceparent`, one denies that header. Verify same-origin and approved cross-origin trace correlation; denied preflight yields browser-only network failure and no business-request retry; an unapproved origin receives no added `traceparent` and its normal request still succeeds. Verify Request/init headers and no-cors behavior. Add explorer tests that copy and download call the same context endpoint with selected IDs, the downloaded JSON and the JSON block in the copied Markdown both equal its JSON response including source links/provenance, both handle 401/404 without stale output, and neither includes unselected siblings or PII. Verify cyclic parent claims terminate safely. Record demo workload (including concurrent registrations) accepted/dropped volumes at the 600/min limit and on/off SDK overhead; each owner fixes its integration failures before sign-off.
   - Done 2026-12-01 (scope agreed with Albert). `e2e/cross-origin.spec.ts` uses test-only fixtures (`e2e/fixtures/server.mts`: SDK page on :3102, API on :3103, unapproved origin via 127.0.0.1:3103): approved origin gets `traceparent` and joins the stored trace; Request headers kept; denied preflight is one OPTIONS, no retry, browser-only failed trace; unapproved origin gets no header and succeeds. Same-origin correlation: `debug-flow.spec.ts`. no-cors: covered by `packages/sdk-browser` unit tests. `e2e/export.spec.ts`: Copy/Download hit the same endpoint with the selection, JSON equal to the endpoint's (source, provenance), selection-only, no PII; 401 (cookies cleared) and 404 show errors and leave the clipboard untouched. Cyclic parents: unit tests (`trace-graph.test.ts`, `context.test.ts`).
-  - Measured: burst of 700 spans in a minute → 600 accepted, 100 rejected (429); 100-span batch latency 272/378/389 ms min/median/max against Neon from a laptop, 30/37/62 ms in CI against a local Postgres (`e2e/ingest-limit.spec.ts`). SDK overhead ≈ 0.09 ms per request (http + function span; 95 µs vs 1.6 µs for an empty handler; `pnpm --filter @devlens/sdk-node bench`).
+  - Measured: burst of 700 spans in a minute → 600 accepted, 100 rejected (429); 100-span batch latency 272/378/389 ms min/median/max against Neon from a laptop, 30/37/62 ms in CI against a local Postgres (`e2e/ingest-limit.spec.ts`). SDK overhead ≈ 0.09 ms per request (http + function span; 95 µs vs 1.6 µs for an empty handler; `pnpm --filter @devlenshq/sdk-node bench`).
   - Open: once in ~4 local runs the browser SDK's 2 s flush timer didn't fire and spans waited until page close (e2e timeout). Not reproduced in 3 reruns; CI retries once. Investigate in `packages/sdk-browser` exporter before calling the SDK delivery policy verified.
 
 - [x] **Step 2: Run** `pnpm e2e` — Expected: PASS (fix any integration gaps in the owning task's code).
@@ -747,7 +747,7 @@ test("agent requests have their own budget", ...)                           // 6
 ### Task 13: MCP server package
 
 **Files:**
-- Create: `packages/mcp/package.json` (`@devlens/mcp`, `type: module`, deps `@modelcontextprotocol/sdk@^1.32.2`, `zod`), `packages/mcp/tsconfig.json` (extends base; adds `allowImportingTsExtensions`, `erasableSyntaxOnly`, `types: ["node"]`), `packages/mcp/vitest.config.ts`, `packages/mcp/src/index.ts` (entry: reads env, connects stdio), `packages/mcp/src/server.ts`, `packages/mcp/src/client.ts`, `packages/mcp/README.md`
+- Create: `packages/mcp/package.json` (`@devlenshq/mcp`, `type: module`, deps `@modelcontextprotocol/sdk@^1.32.2`, `zod`), `packages/mcp/tsconfig.json` (extends base; adds `allowImportingTsExtensions`, `erasableSyntaxOnly`, `types: ["node"]`), `packages/mcp/vitest.config.ts`, `packages/mcp/src/index.ts` (entry: reads env, connects stdio), `packages/mcp/src/server.ts`, `packages/mcp/src/client.ts`, `packages/mcp/README.md`
 - Modify: root `package.json` (`engines.node` → `">=22.18"`), `eslint.config.mjs` if the new package needs registering, `docs/architecture.md` (agent flow step)
 - Test: `packages/mcp/src/server.test.ts`, `packages/mcp/src/client.test.ts`
 
@@ -778,9 +778,9 @@ test("rejects a malformed traceId without calling DevLens", ...)
 test("maps 401 to a rotation hint and never echoes the token", ...)  // JSON.stringify(result) has no token
 ```
 
-- [x] **Step 2: Run** `pnpm install && pnpm --filter @devlens/mcp test` — Expected: FAIL (modules missing).
+- [x] **Step 2: Run** `pnpm install && pnpm --filter @devlenshq/mcp test` — Expected: FAIL (modules missing).
 - [x] **Step 3: Implement** `client.ts`, `server.ts`, `index.ts`.
-- [x] **Step 4: Run** `pnpm --filter @devlens/mcp test && pnpm -r typecheck && pnpm lint` — Expected: PASS. Then `DEVLENS_URL=… DEVLENS_READ_TOKEN=… node packages/mcp/src/index.ts < /dev/null` exits cleanly with nothing on stdout, and without env exits 1 with the stderr message.
+- [x] **Step 4: Run** `pnpm --filter @devlenshq/mcp test && pnpm -r typecheck && pnpm lint` — Expected: PASS. Then `DEVLENS_URL=… DEVLENS_READ_TOKEN=… node packages/mcp/src/index.ts < /dev/null` exits cleanly with nothing on stdout, and without env exits 1 with the stderr message.
 - [ ] **Step 5: End-to-end check** (handed to Albert, see ledger; MCP stdio session against the live dashboard verified 2026-11-30) — register with `claude mcp add` using the settings page's command; in Claude Code ask "What's failing in DevLens?" Expected: the report trace is listed, its context fetched, `apps/demo-app/services/report.ts:16` identified.
 - [x] **Step 6: Docs** — `packages/mcp/README.md` (setup incl. `node -v` ≥ 22.18, the two tools, security notes, How it works, Key files, Viva questions incl. "why stdio and not HTTP?", "why can't the token write?", "what stops trace text from steering the agent?"). Documentation map row for 12–13.
 - [x] **Step 7: Commit (authorized)** `feat(mcp): stdio MCP server with read-only trace tools`

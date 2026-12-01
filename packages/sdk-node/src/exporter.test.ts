@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { sanitizeSpan, type IngestBatch, type Span } from "@devlens/shared";
+import { sanitizeSpan, type IngestBatch, type Span } from "@devlenshq/shared";
 import { createExporter } from "./exporter.ts";
 
 const endpoint = "http://ingest.test/api/ingest";

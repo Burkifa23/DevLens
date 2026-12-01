@@ -1,9 +1,9 @@
 /**
- * `@devlens/sdk-browser` — records user actions, their `fetch` calls and
+ * `@devlenshq/sdk-browser` — records user actions, their `fetch` calls and
  * uncaught errors as `browser` spans, and sends them to the DevLens dashboard
  * with the public key. See packages/sdk-browser/README.md.
  */
-import { formatTraceparent, newSpanId, newTraceId, type Span } from "@devlens/shared";
+import { formatTraceparent, newSpanId, newTraceId, type Span } from "@devlenshq/shared";
 import { createExporter, type BrowserExporter } from "./exporter.ts";
 
 export { createExporter, type BrowserExporter, type Exporter, type ExporterOptions } from "./exporter.ts";

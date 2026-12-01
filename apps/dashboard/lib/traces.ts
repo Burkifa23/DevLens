@@ -1,4 +1,4 @@
-import type { IngestSource, SpanKind, SpanStatus, StoredSpan } from "@devlens/shared";
+import type { IngestSource, SpanKind, SpanStatus, StoredSpan } from "@devlenshq/shared";
 import { prisma } from "@/lib/db";
 
 /**

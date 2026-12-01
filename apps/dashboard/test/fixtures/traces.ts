@@ -15,7 +15,7 @@
  * - Prisma errors are trimmed on every span to "<code>: <final reason line>" (Prisma 7 wording).
  * If an SDK changes one of these, update the fixture with Member 1.
  */
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const T0 = Date.parse("2026-11-23T10:00:00.000Z");

@@ -6,7 +6,7 @@
  * trace always gives the same words, each word can be traced back to a field, and nothing
  * can be made up. That makes it safe to show to a developer and easy to explain in a viva.
  */
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { failurePath } from "@/lib/trace-graph";
 import { PRISMA_MEANINGS, prismaCode } from "@/lib/span-labels";
 

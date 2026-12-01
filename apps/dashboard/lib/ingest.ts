@@ -1,4 +1,4 @@
-import { IngestBatchSchema, sanitizeSpan, type IngestSource, type Span } from "@devlens/shared";
+import { IngestBatchSchema, sanitizeSpan, type IngestSource, type Span } from "@devlenshq/shared";
 import { prisma } from "@/lib/db";
 import { hashKey } from "@/lib/projects";
 import { allowSpans } from "@/lib/rate-limit";

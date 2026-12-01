@@ -1,4 +1,4 @@
-# @devlens/mcp — DevLens for AI coding agents
+# @devlenshq/mcp — DevLens for AI coding agents
 
 An [MCP](https://modelcontextprotocol.io) server that lets an AI coding agent read a DevLens project's failing traces itself, instead of you copying the context in. Ask "what's failing in DevLens?" and the agent lists the failures, fetches one trace's context, opens the failing `file:line` and proposes a fix.
 

@@ -9,7 +9,7 @@
  * (`server-only` isn't a dependency of this app, so this rule is enforced by review: Task 10's
  * client components import `lib/trace-graph`, never this file.)
  */
-import { sanitizeSpan, type SpanKind, type SpanStatus, type StoredSpan } from "@devlens/shared";
+import { sanitizeSpan, type SpanKind, type SpanStatus, type StoredSpan } from "@devlenshq/shared";
 import { failurePath, spanDepths } from "./trace-graph";
 
 /**

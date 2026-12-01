@@ -10,7 +10,7 @@
  * as an orphan) and against cycles (the loop is cut, so nothing can hang the page).
  */
 import type { Edge, Node } from "@xyflow/react";
-import type { SpanKind, StoredSpan } from "@devlens/shared";
+import type { SpanKind, StoredSpan } from "@devlenshq/shared";
 
 /** Width and height of one span node in the graph, in pixels. */
 export const NODE_WIDTH = 240;

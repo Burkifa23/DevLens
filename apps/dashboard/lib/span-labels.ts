@@ -7,7 +7,7 @@
  * attributes read here. When the data isn't there, the label is `null`: the explorer shows
  * nothing rather than a guess, because a wrong label would send a developer to the wrong place.
  */
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 
 /**
  * Short meanings of the Prisma error codes the demo and common apps hit, used in the

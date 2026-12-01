@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { auth } from "@/auth";
 import { GET } from "@/app/api/projects/[projectId]/traces/[traceId]/context/route";
 import { prisma } from "@/lib/db";

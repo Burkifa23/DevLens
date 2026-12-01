@@ -1,4 +1,4 @@
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
 import { createProject } from "@/lib/projects";

@@ -1,4 +1,4 @@
-import { sanitizeSpan, type Span } from "@devlens/shared";
+import { sanitizeSpan, type Span } from "@devlenshq/shared";
 
 /** Where and how an exporter delivers spans. `configure()` maps `secretKey` to `key`. */
 export interface ExporterOptions {

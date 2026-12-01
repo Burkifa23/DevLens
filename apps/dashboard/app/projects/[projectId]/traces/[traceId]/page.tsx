@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { FailureVerdict } from "@/components/failure-verdict";
 import { TraceExplorer } from "@/components/trace-explorer";
 import { sourceUrl } from "@/lib/context";

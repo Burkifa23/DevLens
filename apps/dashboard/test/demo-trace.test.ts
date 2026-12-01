@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { SpanSchema } from "@devlens/shared";
+import { SpanSchema } from "@devlenshq/shared";
 import { demoTrace } from "@/lib/demo-trace";
 import { explainSteps } from "@/lib/explain";
 import { failurePath } from "@/lib/trace-graph";

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { init } from "@devlens/sdk-browser";
+import { init } from "@devlenshq/sdk-browser";
 
 /**
  * Starts the browser SDK once the page loads. It uses the project's **public** key,

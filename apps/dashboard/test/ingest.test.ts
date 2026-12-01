@@ -1,4 +1,4 @@
-import type { Span } from "@devlens/shared";
+import type { Span } from "@devlenshq/shared";
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
 import { handleIngest } from "@/lib/ingest";

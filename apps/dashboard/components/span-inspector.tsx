@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, ExternalLink } from "lucide-react";
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { Button } from "@/components/ui/button";
 import { PathText } from "@/components/path-text";
 import { formatTime } from "@/lib/format";

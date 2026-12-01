@@ -2,7 +2,7 @@
 
 import { AlertCircle } from "lucide-react";
 import { useMemo } from "react";
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 import { toWaterfall } from "@/lib/trace-graph";
 import { formatDuration, KIND_STYLE } from "@/components/span-node";
 import { cn } from "cn";

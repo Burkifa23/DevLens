@@ -94,7 +94,7 @@ Failing-path edges are red; outside reduced motion they get a flowing dash.
 On a project with no traces and no filters, replacing the current empty state:
 
 1. Env snippet with the public key (extracted from the settings page into a shared component, used by both).
-2. Install and init snippets for `@devlens/sdk-browser` and `@devlens/sdk-node`.
+2. Install and init snippets for `@devlenshq/sdk-browser` and `@devlenshq/sdk-node`.
 3. "Waiting for your first trace…" with the existing `LiveRefresh`; the normal list renders once a trace exists.
 
 ### Restyle (P2)

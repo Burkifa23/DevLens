@@ -1,5 +1,5 @@
 import "@/lib/devlens";
-import { span, withDevLens } from "@devlens/sdk-node";
+import { span, withDevLens } from "@devlenshq/sdk-node";
 import { Prisma } from "@/generated/prisma/client";
 import { registerUser, type RegistrationInput } from "@/services/registration";
 

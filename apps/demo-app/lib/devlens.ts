@@ -1,7 +1,7 @@
 // Server-side DevLens setup. Every API route imports this file first, so the Node SDK is
 // configured once per server process before any request is wrapped.
 import path from "node:path";
-import { configure } from "@devlens/sdk-node";
+import { configure } from "@devlenshq/sdk-node";
 
 const endpoint = process.env.NEXT_PUBLIC_DEVLENS_ENDPOINT;
 const secretKey = process.env.DEVLENS_SECRET_KEY; // sk_…: server only, never NEXT_PUBLIC_

@@ -1,4 +1,4 @@
-import { parseTraceparent, type Span } from "@devlens/shared";
+import { parseTraceparent, type Span } from "@devlenshq/shared";
 import {
   contextOf,
   endSpan,

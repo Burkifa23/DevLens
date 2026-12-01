@@ -20,7 +20,7 @@ export function envSnippet(publicKey: string, dashboardUrl = "<dashboard URL>"):
 export const BROWSER_INIT_SNIPPET = `// app/devlens-init.tsx (render <DevLensInit /> once in your root layout)
 "use client";
 import { useEffect } from "react";
-import { init } from "@devlens/sdk-browser";
+import { init } from "@devlenshq/sdk-browser";
 
 export function DevLensInit() {
   useEffect(() => {
@@ -33,7 +33,7 @@ export function DevLensInit() {
 }
 
 // Wherever a user action calls your API:
-import { track } from "@devlens/sdk-browser";
+import { track } from "@devlenshq/sdk-browser";
 const res = await track("Submit registration", (fetch) => fetch("/api/register", { method: "POST", body }));`;
 
 /**
@@ -42,7 +42,7 @@ const res = await track("Submit registration", (fetch) => fetch("/api/register",
  */
 export const NODE_INIT_SNIPPET = `// lib/devlens.ts (import it first in every API route)
 import path from "node:path";
-import { configure } from "@devlens/sdk-node";
+import { configure } from "@devlenshq/sdk-node";
 
 const endpoint = process.env.NEXT_PUBLIC_DEVLENS_ENDPOINT;
 const secretKey = process.env.DEVLENS_SECRET_KEY; // server only, never NEXT_PUBLIC_
@@ -52,19 +52,19 @@ if (endpoint && secretKey) {
 }
 
 // lib/db.ts
-import { instrumentPrisma } from "@devlens/sdk-node";
+import { instrumentPrisma } from "@devlenshq/sdk-node";
 export const prisma = instrumentPrisma(new PrismaClient({ adapter }));
 
 // app/api/register/route.ts
-import { withDevLens } from "@devlens/sdk-node";
+import { withDevLens } from "@devlenshq/sdk-node";
 export const runtime = "nodejs";
 export const POST = withDevLens("POST /api/register", async (req) => { /* your handler */ });`;
 
 /**
  * Installing the SDKs from npm. They are built and published from `packages/` (see
- * docs/architecture.md "Publishing the SDKs"); `@devlens/shared` comes along as a dependency.
+ * docs/architecture.md "Publishing the SDKs"); `@devlenshq/shared` comes along as a dependency.
  */
-export const INSTALL_SNIPPET = "npm install @devlens/sdk-browser @devlens/sdk-node";
+export const INSTALL_SNIPPET = "npm install @devlenshq/sdk-browser @devlenshq/sdk-node";
 
 /** A code block with a copy button. */
 function Snippet({ code, label }: { code: string; label: string }) {

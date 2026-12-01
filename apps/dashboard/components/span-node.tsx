@@ -3,7 +3,7 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { AlertCircle, Braces, Database, Globe, Server } from "lucide-react";
 import { createContext, useContext } from "react";
-import type { SpanKind } from "@devlens/shared";
+import type { SpanKind } from "@devlenshq/shared";
 import { statusChip } from "@/lib/span-labels";
 import type { SpanNodeData } from "@/lib/trace-graph";
 import { cn } from "cn";

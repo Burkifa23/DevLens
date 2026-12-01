@@ -1,4 +1,4 @@
-import { span } from "@devlens/sdk-node";
+import { span } from "@devlenshq/sdk-node";
 import type { prisma as dashboardPrisma } from "@/lib/db";
 
 /**

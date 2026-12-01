@@ -1,14 +1,14 @@
-# @devlens/sdk-browser
+# @devlenshq/sdk-browser
 
 The browser half of DevLens instrumentation. It records each user action you wrap with `track` and each `fetch` that action makes, as `browser` spans. It adds the W3C `traceparent` header so the server's spans join the same trace, records uncaught errors, and sends everything to the dashboard with the project's **public** key.
 
 ## Install
 
 ```sh
-npm install @devlens/sdk-browser
+npm install @devlenshq/sdk-browser
 ```
 
-`@devlens/shared` (the span contract) is installed with it. Inside this repository the package is used straight from `src/` as a workspace dependency; the npm copy is built JavaScript with type declarations (see "Publishing the SDKs" in docs/architecture.md).
+`@devlenshq/shared` (the span contract) is installed with it. Inside this repository the package is used straight from `src/` as a workspace dependency; the npm copy is built JavaScript with type declarations (see "Publishing the SDKs" in docs/architecture.md).
 
 ## Usage
 
@@ -16,7 +16,7 @@ npm install @devlens/sdk-browser
 // app/devlens-init.tsx
 "use client";
 import { useEffect } from "react";
-import { init } from "@devlens/sdk-browser";
+import { init } from "@devlenshq/sdk-browser";
 
 export function DevLensInit() {
   useEffect(() => {
@@ -31,7 +31,7 @@ export function DevLensInit() {
 ```
 
 ```ts
-import { track } from "@devlens/sdk-browser";
+import { track } from "@devlenshq/sdk-browser";
 
 const res = await track("Submit registration", (fetch) =>
   fetch("/api/register", { method: "POST", headers: { "content-type": "application/json" }, body }),
@@ -82,7 +82,7 @@ If the API omits `traceparent`, the browser blocks the request. The fetch span r
 | `src/exporter.test.ts` | Delivery-policy tests, including beacon and keepalive behaviour |
 | `vitest.config.ts` | Runs the tests in jsdom |
 
-Run `pnpm --filter @devlens/sdk-browser test`.
+Run `pnpm --filter @devlenshq/sdk-browser test`.
 
 ## Viva questions
 

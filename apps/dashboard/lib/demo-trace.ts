@@ -11,7 +11,7 @@
  * times are made up. It holds no email address or other personal data, and it is bundled with
  * the app, so `/demo` needs no login and no database.
  */
-import type { StoredSpan } from "@devlens/shared";
+import type { StoredSpan } from "@devlenshq/shared";
 
 const TRACE_ID = "de300000000000000000000000000001";
 const T0 = Date.parse("2026-12-01T09:30:00.000Z");

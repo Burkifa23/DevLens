@@ -16,7 +16,7 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 
 ```
 ┌──────────────── demo-app (port 3001) ────────────────┐
-│ Browser: @devlens/sdk-browser  ── fetch + traceparent ─┼─► Next.js API: @devlens/sdk-node
+│ Browser: @devlenshq/sdk-browser  ── fetch + traceparent ─┼─► Next.js API: @devlenshq/sdk-node
 └───────────┬──────────────────────────────────────────┘           │ (http, function, database spans)
             │ spans (public key)                                    │ spans (secret key)
             ▼                                                       ▼
@@ -103,7 +103,7 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 
 ### Publishing the SDKs
 
-Outside apps install the SDKs from npm (`npm install @devlens/sdk-browser @devlens/sdk-node`); `@devlens/shared` comes with them.
+Outside apps install the SDKs from npm (`npm install @devlenshq/sdk-browser @devlenshq/sdk-node`); `@devlenshq/shared` comes with them.
 
 - **Two shapes of one package.** In the repo, each package's `exports` points at `src/index.ts`, so the dashboard, the demo app and the tests use the TypeScript source with no build step. On `pnpm pack`/`publish`, `publishConfig.exports` replaces it with `dist/index.js` + `dist/index.d.ts`, built by `tsc -p tsconfig.build.json` (run automatically by `prepack`). pnpm also rewrites `workspace:*` to the real version.
 - **Imports name real `.ts` files** (`"./span.ts"`). Next's Turbopack resolves them, and the build's `rewriteRelativeImportExtensions` turns them into `./span.js`, which plain Node ESM needs. (`.js`-style imports compile too, but Turbopack can't map them back to `.ts` inside workspace packages.)

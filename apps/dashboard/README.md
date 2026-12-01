@@ -76,7 +76,7 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 - **Why is the public key safe in browser code?** It can only submit `browser` spans, and only from the project's allowed origins (enforced in ingest, Task 4). It can't read anything. A non-browser client can fake the `Origin` header, so this limits honest browsers; it isn't authentication.
 - **Why must the repo URL match `https://github.com/owner/repo` exactly?** It is rendered as a link. A looser check could store `javascript:alert(1)`, which would run code when clicked (stored XSS).
 - **What does a brand-new project show?** Instead of an empty table, a three-step "Get your first trace" checklist: the env snippet (public key filled in, secret key only as a placeholder, because it is never shown twice), SDK setup, and "use your app". The trace list page already refreshes itself (`LiveRefresh`), so the first trace replaces the checklist within a few seconds, with no extra code.
-- **How do outside apps get the SDKs?** From npm: `npm install @devlens/sdk-browser @devlens/sdk-node`. Inside this repo the packages point at their TypeScript source, so the demo app and tests need no build; publishing builds them to JavaScript (see docs/architecture.md "Publishing the SDKs").
+- **How do outside apps get the SDKs?** From npm: `npm install @devlenshq/sdk-browser @devlenshq/sdk-node`. Inside this repo the packages point at their TypeScript source, so the demo app and tests need no build; publishing builds them to JavaScript (see docs/architecture.md "Publishing the SDKs").
 - **Why does someone else's project return 404 instead of 403?** A 403 would confirm that the id exists. A 404 reveals nothing.
 - **Why normalize origins with `new URL(o).origin`?** Browsers send the `Origin` header as scheme + host + port only, lowercase, with no path or trailing slash. Storing the same form makes ingest's check an exact string match.
 
@@ -87,7 +87,7 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 `POST /api/ingest` is the only way spans get into DevLens. Both SDKs send `{ "key": "...", "spans": [...] }` as JSON with `Content-Type: text/plain`. That content type keeps the browser request a CORS "simple request", so there is no preflight `OPTIONS` round trip. `handleIngest` runs the checks cheapest first, so bad requests are rejected before they cost a database query:
 
 1. **Size**: the body is read in chunks and abandoned as soon as it passes 1 MiB → `413`. It does not trust `Content-Length`, which a client can omit or fake.
-2. **JSON + schema**: `IngestBatchSchema` from `@devlens/shared` is strict: 1–500 spans, size limits, and no unknown fields. A forged `ingestSource` field is rejected → `400`.
+2. **JSON + schema**: `IngestBatchSchema` from `@devlenshq/shared` is strict: 1–500 spans, size limits, and no unknown fields. A forged `ingestSource` field is rejected → `400`.
 3. **Key**: `pk_…` is looked up as-is, `sk_…` by its SHA-256 hash → `401` if neither matches.
 4. **Public key rules**: the `Origin` header must be one of the project's allowed origins (a missing or `"null"` Origin never matches), and every span must be `kind: "browser"` → `403`.
 5. **Rate limit**: at most 600 spans per project per minute. Duplicates count, and a rejected batch doesn't → `429`.

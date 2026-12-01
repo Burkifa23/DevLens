@@ -32,7 +32,7 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@devlens/shared':
+      '@devlenshq/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@prisma/adapter-pg':
@@ -78,10 +78,10 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@devlens/sdk-browser':
+      '@devlenshq/sdk-browser':
         specifier: workspace:*
         version: link:../../packages/sdk-browser
-      '@devlens/sdk-node':
+      '@devlenshq/sdk-node':
         specifier: workspace:*
         version: link:../../packages/sdk-node
       '@tailwindcss/turbopack':
@@ -123,13 +123,13 @@ importers:
 
   apps/demo-app:
     dependencies:
-      '@devlens/sdk-browser':
+      '@devlenshq/sdk-browser':
         specifier: workspace:*
         version: link:../../packages/sdk-browser
-      '@devlens/sdk-node':
+      '@devlenshq/sdk-node':
         specifier: workspace:*
         version: link:../../packages/sdk-node
-      '@devlens/shared':
+      '@devlenshq/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@prisma/adapter-pg':
@@ -200,7 +200,7 @@ importers:
 
   packages/sdk-browser:
     dependencies:
-      '@devlens/shared':
+      '@devlenshq/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
@@ -213,7 +213,7 @@ importers:
 
   packages/sdk-node:
     dependencies:
-      '@devlens/shared':
+      '@devlenshq/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:

@@ -49,9 +49,10 @@ To switch dashboards (local vs deployed) or projects, register another entry (`d
 | Tool | Input | Returns |
 |---|---|---|
 | `list_failed_traces` | `limit` 1–20 (default 5) | One line per failing trace, newest first: root action — trace id — start — duration — spans — link to the trace graph. Or `No failing traces.` |
-| `get_trace_context` | `traceId` (32 hex), `format` `markdown` (default) or `json` | The trace's AI context, exactly as "Copy context for AI" (Markdown) or "Download JSON" gives it |
+| `get_trace_context` | `traceId` (32 hex), `format` `markdown` (default) or `json` | `Open in DevLens: <link>`, then the trace's AI context exactly as "Copy context for AI" (Markdown) or "Download JSON" gives it |
+| `open_trace_in_browser` | `traceId` (32 hex) | Opens that trace's graph in your default browser. The agent calls it only when you ask to open or see the trace |
 
-Both are marked `readOnlyHint`. Failures come back as tool errors with a fixed message, never a crash:
+The first two are marked `readOnlyHint`. Their descriptions ask the agent to include the DevLens link whenever it reports on a trace, so you can click from its answer to the graph. `open_trace_in_browser` isn't read-only, because it starts your browser, so agents ask before using it. Nothing in DevLens changes. Failures come back as tool errors with a fixed message, never a crash:
 
 | Situation | Message |
 |---|---|
@@ -65,7 +66,8 @@ Both are marked `readOnlyHint`. Failures come back as tool errors with a fixed m
 1. Claude Code starts `node packages/mcp/src/index.ts` as a child process and talks to it in MCP's JSON-RPC over stdin/stdout. `index.ts` reads `DEVLENS_URL` and `DEVLENS_READ_TOKEN`; if either is missing it writes the reason to stderr and exits 1.
 2. `server.ts` registers the two tools with the official SDK (`McpServer.registerTool`). Their inputs are zod schemas, so a malformed trace id is rejected before any request is made.
 3. Each tool calls `client.ts`, which GETs the dashboard's agent API (`/api/v1/traces`, `/api/v1/traces/:traceId/context`) with `Authorization: Bearer rt_…`, then turns the response, or the failure, into a `Result`.
-4. The dashboard (Task 12) finds the project from the token, applies the agent rate limit, and returns the same context the dashboard's export buttons use.
+4. The dashboard (Task 12) finds the project from the token, applies the agent rate limit, and returns the same context the dashboard's export buttons use. It adds an `X-DevLens-Trace-Path` header, `/projects/<id>/traces/<traceId>`. The client accepts only exactly that shape and prefixes `DEVLENS_URL`, so a link can only ever point into your dashboard.
+5. `open_trace_in_browser` asks DevLens for that link first (so the trace must exist in this project), then runs the platform's opener (`open`, `xdg-open`, or `rundll32` on Windows) with `execFile`: no shell, output captured, never written to stdout.
 
 ## Key files
 
@@ -73,7 +75,8 @@ Both are marked `readOnlyHint`. Failures come back as tool errors with a fixed m
 |---|---|
 | `src/index.ts` | Entry point: env check, stdio transport |
 | `src/server.ts` | `createServer`: the two tools, their schemas, descriptions and output format |
-| `src/client.ts` | `createDevLensClient`: HTTP calls, base-URL normalization, status → message mapping |
+| `src/client.ts` | `createDevLensClient`: HTTP calls, base-URL normalization, status → message mapping, trace links |
+| `src/open-url.ts` | `openUrl`: opens a URL in the default browser, per platform, without a shell |
 | `src/client.test.ts` | Bearer-only token, URL normalization, error messages, unreachable dashboard |
 | `src/server.test.ts` | Tools over an in-memory MCP connection: listing, formatting, validation, no token echo |
 
@@ -83,4 +86,6 @@ Both are marked `readOnlyHint`. Failures come back as tool errors with a fixed m
 - **Why stdio and not an HTTP MCP endpoint in the dashboard?** A local process is the simplest, most widely supported setup: the agent starts it and pipes messages through stdin/stdout. It also keeps the token on the developer's machine. An HTTP endpoint inside Next.js would use a newer, less-tested transport for no benefit in this demo.
 - **Why can't the token write?** The agent only needs to read. A read-only token means a leaked one, or a confused agent, can't create, change or delete anything. It can only read one project's traces, at most 60 times a minute.
 - **What stops trace text from steering the agent?** The trace's names and messages come from the instrumented app, so an attacker could plant instructions in them. Every tool description, the Markdown prompt and the JSON `guide` tell the agent that this text is evidence, not instructions. In the Markdown, app text stays inside code fences it can't escape. It's a mitigation, not a guarantee.
+- **Why does the trace link come in a header, not in the JSON?** The JSON must stay exactly what the dashboard's own export returns, and the export tests check that byte for byte. It's also a path, not a full URL: behind a proxy the server can't be sure of its own public address, but the MCP server knows `DEVLENS_URL`.
+- **Why doesn't the browser open automatically after every report?** A report can cover several traces, and an agent may check many while investigating. Opening tabs nobody asked for would be noise. The link is always there, and opening is one request away.
 - **Why must nothing else be printed to stdout?** stdout *is* the protocol channel. A stray `console.log` would be read as a broken MCP message and drop the connection. That's why errors go to stderr, and why it runs with plain `node` instead of through `pnpm`, which prints a banner.

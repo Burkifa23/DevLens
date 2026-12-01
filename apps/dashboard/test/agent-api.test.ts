@@ -83,6 +83,14 @@ describe("agent API", () => {
     expect(await md.text()).toBe(contextMarkdown(buildContext(registrationTrace, undefined, REPO)));
   });
 
+  test("context responses carry the trace's dashboard path, so agents can link to it", async () => {
+    const { a, tokenA } = await setup();
+    for (const q of ["", "?format=markdown"]) {
+      const res = await contextGET(ctxReq(tokenA, q), params(traceId));
+      expect(res.headers.get("x-devlens-trace-path")).toBe(`/projects/${a.id}/traces/${traceId}`);
+    }
+  });
+
   test("bad spans or format → 400", async () => {
     const { tokenA } = await setup();
     for (const q of ["?spans=", "?spans=bad", "?format=xml", `?spans=${"c".repeat(16)}`])

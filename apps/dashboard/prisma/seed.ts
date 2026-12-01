@@ -3,9 +3,8 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/db";
 import { createProject } from "../lib/projects";
+import { demoSeedSettings } from "./seed-settings";
 
-// The demo app's origin: the only Origin allowed to send browser spans with the public key.
-const DEMO_ORIGIN = "http://localhost:3001";
 
 async function main() {
   const email = "demo@devlens.test";
@@ -27,7 +26,10 @@ async function main() {
     return;
   }
 
-  const { project, secretKey } = await createProject(user.id, "Demo", [DEMO_ORIGIN]);
+  // The demo app's origin(s) (the only Origins allowed to send browser spans with the public key)
+  // and the repo for GitHub source links: from DEMO_ORIGIN / DEMO_REPO_URL, local defaults otherwise.
+  const { origins, repoUrl } = demoSeedSettings(process.env);
+  const { project, secretKey } = await createProject(user.id, "Demo", origins, repoUrl);
   console.log("Created Demo project. Put these in apps/demo-app/.env (shown once):");
   console.log(`NEXT_PUBLIC_DEVLENS_KEY="${project.publicKey}"`);
   console.log(`DEVLENS_SECRET_KEY="${secretKey}"`);

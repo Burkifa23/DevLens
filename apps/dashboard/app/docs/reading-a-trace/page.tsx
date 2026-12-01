@@ -17,13 +17,20 @@ export default function ReadingATrace() {
       <p>
         Each project lists its traces, newest first. A failed row says <strong>what broke</strong>: the step where the
         failure ended and its error code, for example <code>DemoUser.create P2002</code>, so you can tell failures apart
-        without opening each one. <strong>Failed only</strong> hides the successful traces, and the search box finds
-        traces by any step&apos;s name. With <strong>Live updates on</strong>, the list refreshes itself every three
-        seconds while the tab is visible.
+        without opening each one. Times read &ldquo;5 min ago&rdquo;; hover for the exact time in UTC.
       </p>
+      <ul>
+        <li><strong>All</strong>: every trace. The search box finds traces by any step&apos;s name.</li>
+        <li><strong>Failed only</strong>: just the failures.</li>
+        <li>
+          <strong>By failure</strong>: one row per thing that broke, with how many times and how recently. Five
+          identical <code>DemoUser.create P2002</code> failures are one bug, so they are one row; it opens the newest.
+        </li>
+      </ul>
       <p>
-        The projects page shows how many traces failed in each project in the last 24 hours, so you know where to look
-        first.
+        With <strong>Live updates on</strong>, the list refreshes itself every three seconds while the tab is visible.
+        The projects page shows how many traces failed in each project in the last 24 hours, and when each last
+        received a trace.
       </p>
 
       <H2 id="verdict">The verdict</H2>
@@ -63,8 +70,8 @@ export default function ReadingATrace() {
         </table>
       </div>
       <p>
-        <strong>Focus failing path</strong> (on by default for failed traces) hides everything that isn&apos;t on the
-        way to the root cause. Large traces start with their successful branches collapsed. Drag to pan, scroll or
+        <strong>Focus failing path</strong>, in the graph&apos;s corner (on by default for failed traces), hides everything
+        that isn&apos;t on the way to the root cause. Large traces start with their successful branches collapsed. Drag to pan, scroll or
         pinch to zoom, and use the arrow keys to move between cards.
       </p>
 
@@ -79,14 +86,16 @@ export default function ReadingATrace() {
       <H2 id="walk-through">The walk-through</H2>
       <p>
         <strong>Walk through</strong> tells the failing path as a short story, one step per card, from the click to the
-        root cause. Every sentence is built from recorded fields only: nothing is guessed and no AI writes it.{" "}
-        <strong>Replay</strong> plays the steps by itself (it stays put if your system asks for reduced motion).
+        root cause, with the recorded evidence under each step (kind, duration, code, file and line). Every sentence is
+        built from recorded fields only: nothing is guessed and no AI writes it. <strong>Replay</strong>, in the
+        walk-through panel, plays the steps by itself (it stays put if your system asks for reduced motion).
       </p>
 
       <H2 id="timeline">The timeline</H2>
       <p>
         <strong>Timeline</strong> shows the same steps as bars against a time axis: when each started and how long it
-        took. Use it when the question is &ldquo;what was slow&rdquo; rather than &ldquo;what broke&rdquo;.
+        took; the root cause is the one red bar. Use it when the question is &ldquo;what was slow&rdquo; rather than
+        &ldquo;what broke&rdquo;. On phones, traces open on the timeline, with the graph one tap away.
       </p>
 
       <H2 id="moving-between-failures">Moving between failures</H2>

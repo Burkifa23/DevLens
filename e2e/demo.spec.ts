@@ -12,7 +12,7 @@ test("the demo explorer works signed out", async ({ page }) => {
   await expect(page.getByRole("button", { name: /for AI/ })).toHaveCount(0);
   await expect(page.getByText(/to export a failure like this/)).toBeVisible(); // export swapped for a sign-up prompt
   await page.getByRole("radio", { name: "Walk through" }).click();
-  await page.getByRole("button", { name: "Step 5", exact: true }).click();
+  await page.getByRole("button", { name: /^Step 5:/ }).click();
   await expect(page.getByTestId("walk-through")).toContainText("services/registration.ts:14");
 });
 
@@ -61,7 +61,7 @@ test("clicking the landing trace hands control to the visitor, and reduced motio
   await page.goto(state.dashboard);
   const panel = page.getByTestId("walk-through");
   await expect(panel).toContainText("Step 2 of 5", { timeout: 10_000 });
-  await page.getByRole("button", { name: "Step 4", exact: true }).click(); // jump, like in the dashboard
+  await page.getByRole("button", { name: /^Step 4:/ }).click(); // jump, like in the dashboard
   await page.waitForTimeout(3_500);
   await expect(panel).toContainText("Step 4 of 5"); // no longer playing
   await expect(page.getByRole("button", { name: "Replay" })).toBeVisible();

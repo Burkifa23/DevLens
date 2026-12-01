@@ -228,6 +228,10 @@
   overflow: hidden;
 }
 .react-flow__controls-button { border-color: var(--border); }
+/* 44 px touch targets for the zoom buttons on phones. */
+@media (max-width: 639px) {
+  .react-flow__controls-button { width: 44px; height: 44px; }
+}
 
 /* Graph draw-in, applied inline by the explorer with a per-depth delay (lib/live.ts drawDelayMs). */
 @keyframes devlens-node-in {

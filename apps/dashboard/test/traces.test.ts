@@ -2,7 +2,7 @@ import type { StoredSpan } from "@devlenshq/shared";
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
 import { createProject } from "@/lib/projects";
-import { adjacentFailures, failedTraceCounts, getTraceSpans, listTraces, traceVerdicts } from "@/lib/traces";
+import { adjacentFailures, failedTraceCounts, getTraceSpans, lastTraceTimes, listFailureGroups, listTraces, traceVerdicts } from "@/lib/traces";
 
 // Task 8 needs several separate traces (different trace ids, different times), so its
 // sample traces live here rather than in fixtures/traces.ts, whose traces share one id.
@@ -152,6 +152,33 @@ test("adjacentFailures finds the next newer and older failed trace, skipping OK 
   expect(await adjacentFailures(projectId, third.id)).toEqual({ newer: null, older: second.id });
   expect(await adjacentFailures(projectId, ok.id)).toEqual({ newer: second.id, older: first.id });
   expect(await adjacentFailures(otherProjectId, second.id)).toEqual({ newer: null, older: null }); // not its trace
+});
+
+test("listFailureGroups: one row per thing that broke, with a count, the latest time and the newest trace", async () => {
+  // Three failures of the same insert (one newer) and one different failure, plus an OK trace.
+  const insert = (id: string, offset: number) =>
+    chain(id, offset, [
+      { name: "Submit registration", kind: "browser", status: "error", durationMs: 10 },
+      { name: "DemoUser.create", kind: "database", status: "error", durationMs: 5, errorMessage: "P2002: Unique constraint failed", attributes: { model: "DemoUser", operation: "create" } },
+    ]);
+  const other = chain("4".repeat(32), 50_000, [{ name: "Load stats", kind: "browser", status: "error", durationMs: 5, errorMessage: "TypeError: Failed to fetch" }]);
+  await seedSpans(projectId, [insert("1".repeat(32), 10_000), insert("2".repeat(32), 20_000), insert("3".repeat(32), 90_000), other, okTrace]);
+  await seedSpans(otherProjectId, [insert("5".repeat(32), 99_000)]);
+
+  const groups = await listFailureGroups(projectId);
+  expect(groups).toEqual([
+    expect.objectContaining({ name: "DemoUser.create", badge: "P2002", count: 3, newestTraceId: "3".repeat(32) }),
+    expect.objectContaining({ name: "Load stats", badge: null, count: 1, newestTraceId: "4".repeat(32) }),
+  ]);
+  expect(groups[0]!.lastSeen).toEqual(new Date(T0 + 90_000));
+});
+
+test("lastTraceTimes: when each project last received a trace", async () => {
+  await seedSpans(projectId, [okTrace, failedRegistrationTrace]);
+  const times = await lastTraceTimes([projectId, otherProjectId]);
+  expect(times.get(projectId)).toEqual(new Date(T0 + 60_000 + 40)); // the latest span start
+  expect(times.has(otherProjectId)).toBe(false);
+  expect((await lastTraceTimes([])).size).toBe(0);
 });
 
 // Beyond the plan's two tests: the summary maths, paging and search edge cases.

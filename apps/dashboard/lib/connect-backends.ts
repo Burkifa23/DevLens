@@ -1,4 +1,4 @@
-import { BROWSER_INIT_SNIPPET, envSnippet, INSTALL_SNIPPET, NODE_INIT_SNIPPET } from "@/lib/snippets";
+import { BROWSER_INIT_SNIPPET, envSnippet, INSTALL_SNIPPET, NEXT_SETUP_FILES, NODE_INIT_SNIPPET, type SetupFile } from "@/lib/snippets";
 import type { StackSlug } from "@/components/stack-logos";
 
 /**
@@ -23,7 +23,15 @@ export type BackendId = (typeof BACKENDS)[number]["id"];
  * The things to do for one backend: install, environment, run (or the code to add), and for
  * OpenTelemetry stacks the browser SDK, so the click that started a request joins the trace.
  */
-export type ConnectSteps = { install: string; env: string; run: string; note?: string; browser?: { install: string; code: string } };
+export type ConnectSteps = {
+  install: string;
+  env: string;
+  run: string;
+  /** When set (Next.js), the setup code as one block per file, shown instead of `run`. */
+  files?: readonly SetupFile[];
+  note?: string;
+  browser?: { install: string; code: string };
+};
 
 /** The keys and address to fill in. The secret key is known only right after creating the project. */
 export type ConnectKeys = { origin: string; publicKey: string; secretKey?: string };
@@ -83,6 +91,7 @@ function otelSteps(backend: BackendId, keys: ConnectKeys): ConnectSteps {
         install: INSTALL_SNIPPET,
         env: envSnippet(keys.publicKey, keys.origin, keys.secretKey),
         run: `${BROWSER_INIT_SNIPPET}\n\n${NODE_INIT_SNIPPET}`,
+        files: NEXT_SETUP_FILES,
         note: "The DevLens SDKs record the browser too, with file:line from your TypeScript source.",
       };
     case "python":

@@ -30,7 +30,7 @@ export default function Security() {
             <tr>
               <td>Secret key <code>sk_…</code></td>
               <td>Your server&apos;s environment only.</td>
-              <td>Send any spans. Shown once, stored as a hash.</td>
+              <td>Send any spans. Shown once, stored as a hash; replace it from Keys &amp; settings if lost or leaked (the old one stops at once).</td>
             </tr>
             <tr>
               <td>Read token <code>rt_…</code></td>

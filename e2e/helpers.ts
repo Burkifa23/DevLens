@@ -13,6 +13,7 @@ export const state = JSON.parse(readFileSync("e2e/.state.json", "utf8")) as {
   password: string;
   projectId: string;
   publicKey: string;
+  secretKey: string;
   loadSecretKey: string;
 };
 

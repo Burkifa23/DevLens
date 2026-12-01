@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Play, Square } from "lucide-react";
 import { PathText } from "@/components/path-text";
 import { Button } from "@/components/ui/button";
 import type { Step } from "@/lib/explain";
@@ -56,6 +56,8 @@ export function WalkThrough({
   onIndex,
   sourceLinks,
   endAction,
+  replay,
+  facts,
 }: {
   steps: Step[];
   index: number;
@@ -63,6 +65,10 @@ export function WalkThrough({
   sourceLinks: Record<string, string>;
   /** Shown under the root cause on the last step: the next thing to do with this finding. */
   endAction?: React.ReactNode;
+  /** Replay (plays the steps by itself) or Stop while it plays: owned by the explorer. */
+  replay?: { playing: boolean; onToggle: () => void };
+  /** Span id → a line of recorded evidence for that step ("Database · 113 ms · P2002 · registration.ts:14"). */
+  facts?: Record<string, string>;
 }) {
   const step = steps[index];
   const link = sourceLinks[step.spanId];
@@ -78,6 +84,7 @@ export function WalkThrough({
           )}
         </h2>
         <p className="leading-relaxed">{step.text}</p>
+        {facts?.[step.spanId] && <p className="font-mono text-xs text-muted-foreground">{facts[step.spanId]}</p>}
         {step.rootCause && step.source && (
           <p className="font-mono text-xs">
             {link ? (
@@ -101,7 +108,8 @@ export function WalkThrough({
             <button
               key={s.spanId}
               type="button"
-              aria-label={`Step ${i + 1}`}
+              aria-label={`Step ${i + 1}: ${s.title}`}
+              title={s.title}
               aria-current={i === index ? "step" : undefined}
               onClick={() => onIndex(i)}
               // A 24px hit area around a 10px dot, so it is easy to tap.
@@ -127,9 +135,23 @@ export function WalkThrough({
           <ChevronRight aria-hidden />
         </Button>
       </div>
-      <p className="text-center text-xs text-muted-foreground tabular-nums">
-        Step {index + 1} of {steps.length}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground tabular-nums">
+          Step {index + 1} of {steps.length}
+        </p>
+        {replay && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={replay.onToggle}
+            aria-label={replay.playing ? "Stop replay" : "Replay"}
+            className="max-sm:h-11"
+          >
+            {replay.playing ? <Square aria-hidden /> : <Play aria-hidden />} {replay.playing ? "Stop" : "Replay"}
+          </Button>
+        )}
+      </div>
     </aside>
   );
 }

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SettingsSection } from "@/components/settings-section";
-import { formatDate } from "@/lib/format";
 import { listProjects } from "@/lib/projects";
 import { requireUserId } from "@/lib/session";
-import { failedTraceCounts } from "@/lib/traces";
+import { failedTraceCounts, lastTraceTimes } from "@/lib/traces";
+import { formatDate, formatRelative, formatTime } from "@/lib/format";
 import { CreateProjectForm } from "./create-project-form";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -17,6 +17,7 @@ export default async function ProjectsPage() {
   const userId = await requireUserId();
   const projects = await listProjects(userId);
   const failed = await failedTraceCounts(projects.map((p) => p.id)); // the last 24 hours
+  const lastTrace = await lastTraceTimes(projects.map((p) => p.id));
 
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-10">
@@ -40,7 +41,16 @@ export default async function ProjectsPage() {
                   <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                     <FailedRecently count={failed.get(p.id) ?? 0} />
                     <span>
-                      {p.allowedOrigins.length} origin{p.allowedOrigins.length === 1 ? "" : "s"}
+                      {lastTrace.has(p.id) ? (
+                        <>
+                          Last trace{" "}
+                          <time dateTime={lastTrace.get(p.id)!.toISOString()} title={formatTime(lastTrace.get(p.id)!)}>
+                            {formatRelative(lastTrace.get(p.id)!)}
+                          </time>
+                        </>
+                      ) : (
+                        "No traces yet"
+                      )}
                     </span>
                     <time dateTime={p.createdAt.toISOString()}>Created {formatDate(p.createdAt)}</time>
                   </span>

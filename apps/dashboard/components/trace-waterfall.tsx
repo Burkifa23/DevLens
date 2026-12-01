@@ -14,8 +14,8 @@ import { cn } from "cn";
  * Grafana Tempo).
  *
  * A time axis on top gives the bars a scale (round ticks from `timeTicks`), and each row shows
- * its duration. Bars use the span-kind accent; the root cause's bar is solid foreground, like
- * its filled node in the graph, and failed spans carry a red icon. Each row is a button that
+ * its duration. Bars use the span-kind accent; the root cause's bar is the one red bar (where
+ * it broke), and failed spans carry a red icon. Each row is a button that
  * inspects the span (shift-click picks it for export), shared with the graph.
  */
 export function TraceWaterfall({
@@ -84,7 +84,7 @@ export function TraceWaterfall({
               </span>
               <span className="relative h-4 rounded-sm bg-muted/60" aria-hidden>
                 <span
-                  className={cn("absolute inset-y-0 rounded-sm", span.id === rootCauseId ? "bg-foreground" : KIND_STYLE[span.kind].bar)}
+                  className={cn("absolute inset-y-0 rounded-sm", span.id === rootCauseId ? "bg-status-error" : KIND_STYLE[span.kind].bar)}
                   style={{ left: `${offsetPct}%`, width: `${widthPct}%` }}
                 />
               </span>

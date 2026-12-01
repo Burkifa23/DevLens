@@ -33,13 +33,14 @@ export default function Troubleshooting() {
             </tr>
             <tr>
               <td><code>401</code></td>
-              <td>The key isn&apos;t recognised: a typo, or a key from another DevLens dashboard. Copy the public key again from Keys &amp; settings and restart the dev server so Next.js picks up the new environment.</td>
+              <td>The key isn&apos;t recognised: a typo, or a key from another DevLens dashboard. Copy the public key again from Keys &amp; settings and restart the dev server so Next.js picks up the new environment. A lost secret key can be replaced there too.</td>
             </tr>
             <tr>
               <td><code>403</code></td>
               <td>
                 The page&apos;s address isn&apos;t one of the project&apos;s allowed origins. They must match exactly,
-                including the port: <code>http://localhost:3000</code> is not <code>http://127.0.0.1:3000</code>.
+                including the port: <code>http://localhost:3000</code> is not <code>http://127.0.0.1:3000</code>. Edit them in
+                Keys &amp; settings.
               </td>
             </tr>
             <tr>

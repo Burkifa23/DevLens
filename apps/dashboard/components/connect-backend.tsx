@@ -70,7 +70,19 @@ export function ConnectBackend({ keys, initial = "nextjs" }: { keys: ConnectKeys
         </li>
         <li className="grid min-w-0 gap-2">
           <h3 className="text-sm font-semibold">{backend === "nextjs" || !chosen.zeroCode ? "3. Add the setup code" : "3. Start your app"}</h3>
-          <CodeBlock code={steps.run} label={backend === "nextjs" || !chosen.zeroCode ? `Setup code (${chosen.label})` : `Start (${chosen.label})`} />
+          {steps.files ? (
+            // One block per file, each with its own Copy, so nothing gets pasted into the wrong file.
+            <ul className="grid min-w-0 gap-4">
+              {steps.files.map((f) => (
+                <li key={f.path} className="grid min-w-0 gap-1.5">
+                  <p className="text-sm text-muted-foreground">{f.note}</p>
+                  <CodeBlock code={f.code} label={f.path} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <CodeBlock code={steps.run} label={!chosen.zeroCode ? `Setup code (${chosen.label})` : `Start (${chosen.label})`} />
+          )}
         </li>
         {steps.browser && (
           <li className="grid min-w-0 gap-2">

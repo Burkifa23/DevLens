@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { createProject, getOwnedProject, hashKey, listProjects } from "@/lib/projects";
+import { createProject, getOwnedProject, hashKey, listProjects, ProjectInputError, rotateSecretKey, updateProjectSettings } from "@/lib/projects";
 import { prisma } from "@/lib/db";
 
 let userA: string;
@@ -63,4 +63,36 @@ test("listProjects returns the owner's projects, newest first, without the key h
   const list = await listProjects(userA);
   expect(list.map((p) => p.name)).toEqual(["New", "Old"]);
   expect(list[0]).not.toHaveProperty("secretKeyHash");
+});
+
+test("updateProjectSettings changes origins and repo with the same rules as creating, only for the owner", async () => {
+  const owner = await prisma.user.create({ data: { email: "o@b.co", passwordHash: "x" } });
+  const other = await prisma.user.create({ data: { email: "x@b.co", passwordHash: "x" } });
+  const { project } = await createProject(owner.id, "Demo", ["http://localhost:3000"]);
+
+  const updated = await updateProjectSettings(owner.id, project.id, {
+    allowedOrigins: ["https://shop.example.com/checkout", "", "https://shop.example.com"],
+    repoUrl: "https://github.com/acme/shop",
+  });
+  expect(updated).toMatchObject({ allowedOrigins: ["https://shop.example.com"], repoUrl: "https://github.com/acme/shop" });
+  // Clearing the repo is allowed; a bad origin or repo is a ProjectInputError, as on create.
+  expect((await updateProjectSettings(owner.id, project.id, { allowedOrigins: [], repoUrl: "" }))?.repoUrl).toBeNull();
+  await expect(updateProjectSettings(owner.id, project.id, { allowedOrigins: ["javascript:alert(1)"], repoUrl: "" })).rejects.toThrow(ProjectInputError);
+  await expect(updateProjectSettings(owner.id, project.id, { allowedOrigins: [], repoUrl: "https://evil.example/x" })).rejects.toThrow(ProjectInputError);
+  // Someone else's project: nothing changes, and it looks like it doesn't exist.
+  expect(await updateProjectSettings(other.id, project.id, { allowedOrigins: [], repoUrl: "" })).toBeNull();
+});
+
+test("rotateSecretKey returns a new key once, stores only its hash, and the old key stops working", async () => {
+  const owner = await prisma.user.create({ data: { email: "o@b.co", passwordHash: "x" } });
+  const other = await prisma.user.create({ data: { email: "x@b.co", passwordHash: "x" } });
+  const { project, secretKey: oldKey } = await createProject(owner.id, "Demo", []);
+
+  const newKey = await rotateSecretKey(owner.id, project.id);
+  expect(newKey).toMatch(/^sk_[0-9a-f]{32}$/);
+  expect(newKey).not.toBe(oldKey);
+  const stored = await prisma.project.findUniqueOrThrow({ where: { id: project.id } });
+  expect(stored.secretKeyHash).toBe(hashKey(newKey!));
+  expect(JSON.stringify(stored)).not.toContain(newKey!);
+  expect(await rotateSecretKey(other.id, project.id)).toBeNull();
 });

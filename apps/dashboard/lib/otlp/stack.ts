@@ -48,9 +48,19 @@ const LIBRARY_PATH =
 const LIBRARY_NAMESPACE =
   /^(java|javax|jdk|sun|kotlin|kotlinx|scala|org\.springframework|org\.hibernate|org\.apache|org\.h2|com\.zaxxer|com\.mysql|org\.postgresql|io\.opentelemetry|System|Microsoft|Npgsql)\./;
 
+/** A frame's file as a path: Node ES modules print `file:///srv/app/x.js` URLs, percent-encoded. */
+function asPath(file: string): string {
+  if (!file.startsWith("file://")) return file;
+  try {
+    return decodeURIComponent(new URL(file).pathname);
+  } catch {
+    return file;
+  }
+}
+
 /** Makes `file` relative to `repoRoot` with "/" separators, or returns null when that isn't possible. */
 function relative(file: string, repoRoot: string | undefined): string | null {
-  const path = file.replaceAll("\\", "/");
+  const path = asPath(file).replaceAll("\\", "/");
   const absolute = path.startsWith("/") || /^[a-z]:\//i.test(path);
   if (!absolute) return path; // already relative (e.g. a Java file name)
   if (!repoRoot) return null;
@@ -58,10 +68,15 @@ function relative(file: string, repoRoot: string | undefined): string | null {
   return path.toLowerCase().startsWith(root.toLowerCase()) ? path.slice(root.length) : null;
 }
 
-/** The same rule as the shared sanitizer: relative, no "..", no scheme or drive, no control characters. */
+/**
+ * The same rule as the shared sanitizer (relative, no "..", no scheme or drive, no control
+ * characters), plus: no pseudo-files in angle brackets, such as Python's `<string>` or
+ * SQLAlchemy's `<sqlalchemy generated … wrapper>`, which aren't files in the repository.
+ */
 function isSafe(file: string): boolean {
   return (
     file.length > 0 &&
+    !file.startsWith("<") &&
     !file.startsWith("/") &&
     !/^[a-z][a-z0-9+.-]*:/i.test(file) &&
     !file.split("/").includes("..") &&

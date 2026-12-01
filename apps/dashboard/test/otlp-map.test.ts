@@ -219,3 +219,61 @@ test("spans from several resources are all mapped, each with its own resource", 
   });
   expect(result.spans.map((s) => s.attributes.commitSha)).toEqual([undefined, sha]);
 });
+
+test("only the first line of an error message is kept: SQL, parameters and DETAIL lines carry values", () => {
+  const message = `(sqlite3.IntegrityError) UNIQUE constraint failed: users.email
+[SQL: INSERT INTO users (email) VALUES (?)]
+[parameters: ('a@b.c',)]`;
+  const { spans } = mapOtlpRequest(
+    req([
+      otlpSpan({
+        status: { code: 2, message },
+        events: [{ name: "exception", attributes: { "exception.type": "sqlalchemy.exc.IntegrityError", "exception.message": message } }],
+      }),
+      otlpSpan({
+        spanId: "00f067aa0ba902b8",
+        status: { code: 2, message: 'duplicate key value violates unique constraint "users_email_key"\nDETAIL:  Key (email)=(a@b.c) already exists.' },
+      }),
+    ]),
+  );
+  expect(spans[0]!.errorMessage).toBe("sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) UNIQUE constraint failed: users.email");
+  expect(spans[1]!.errorMessage).toBe('duplicate key value violates unique constraint "users_email_key"');
+  expect(JSON.stringify(spans)).not.toContain("a@b.c");
+});
+
+test("SQLAlchemy style: operation is its first word, the table comes from the statement, the statement is dropped", () => {
+  const { spans } = mapOtlpRequest(
+    req([
+      otlpSpan({
+        name: "INSERT app.db",
+        kind: 3,
+        attributes: { "db.system": "sqlite", "db.name": "app.db", "db.operation": "INSERT app.db", "db.statement": "INSERT INTO users (email) VALUES (?)" },
+      }),
+      otlpSpan({ spanId: "00f067aa0ba902b8", attributes: { "db.system": "postgresql", "db.statement": 'UPDATE "public"."accounts" SET balance = 5 WHERE id = 7' } }),
+      otlpSpan({ spanId: "00f067aa0ba902b9", attributes: { "db.system": "mysql", "db.statement": "SELECT id FROM `orders` WHERE email = 'a@b.c'" } }),
+      otlpSpan({ spanId: "00f067aa0ba902ba", attributes: { "db.system": "sqlite", "db.statement": "PRAGMA table_info(users)" } }),
+    ]),
+  );
+  expect(spans.map((s) => s.attributes)).toEqual([
+    { model: "users", operation: "INSERT" },
+    { model: "accounts", operation: "UPDATE" },
+    { model: "orders", operation: "SELECT" },
+    {},
+  ]);
+  expect(JSON.stringify(spans)).not.toMatch(/VALUES|balance|a@b\.c|WHERE/);
+});
+
+test("quoted values in SQL error messages are hidden; ordinary quoted names elsewhere are kept", () => {
+  const h2 = `org.h2.jdbc.JdbcSQLIntegrityConstraintViolationException: Unique index or primary key violation: "PUBLIC.CONSTRAINT_INDEX_4 ON PUBLIC.USERS(EMAIL NULLS FIRST) VALUES ( /* 2 */ 'alice@example.com' )"; SQL statement:`;
+  const { spans } = mapOtlpRequest(
+    req([
+      otlpSpan({ attributes: { "db.system": "h2" }, status: { code: 2, message: h2 } }),
+      otlpSpan({ spanId: "00f067aa0ba902b8", status: { code: 2, message: "Duplicate entry 'Alice Smith' for key 'users.name'" } }),
+      otlpSpan({ spanId: "00f067aa0ba902b9", status: { code: 2, message: "KeyError: 'email'" } }),
+    ]),
+  );
+  expect(spans[0]!.errorMessage).toContain("VALUES ( /* 2 */ '…' )");
+  expect(spans[1]!.errorMessage).toBe("Duplicate entry '…' for key '…'");
+  expect(spans[2]!.errorMessage).toBe("KeyError: 'email'");
+  expect(JSON.stringify(spans)).not.toMatch(/alice|Alice Smith/);
+});

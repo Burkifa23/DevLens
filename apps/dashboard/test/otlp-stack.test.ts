@@ -70,3 +70,22 @@ test("garbage and empty input give undefined", () => {
   expect(sourceFromStacktrace("")).toBeUndefined();
   expect(sourceFromStacktrace("Error: boom")).toBeUndefined();
 });
+
+test("pseudo-files in angle brackets (<string>, <sqlalchemy generated …>) are not source files", () => {
+  const st = `Traceback (most recent call last):
+  File "/srv/app/services/registration.py", line 3, in register_user
+  File "<string>", line 2, in _flush
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) UNIQUE constraint failed: users.email`;
+  expect(sourceFromStacktrace(st, "/srv/app")).toEqual({ file: "services/registration.py", line: 3 });
+});
+
+test("node ES modules: file:// URLs in frames are read as paths", () => {
+  const st = `Error: UNIQUE constraint failed: users.email
+    at StatementSync.run (node:internal/sqlite:1:1)
+    at registerUser (file:///srv/app/src/register.js:9:47)
+    at file:///srv/app/src/server.js:12:7`;
+  expect(sourceFromStacktrace(st, "/srv/app")).toEqual({ file: "src/register.js", line: 9 });
+  // Percent-encoded characters (a space in a folder name) are decoded.
+  expect(sourceFromStacktrace("    at f (file:///srv/my%20app/x.js:3:1)", "/srv/my app")).toEqual({ file: "x.js", line: 3 });
+});

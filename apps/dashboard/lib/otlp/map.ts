@@ -28,6 +28,23 @@ function kindOf(span: OtlpSpan): Span["kind"] {
   return "function";
 }
 
+/** The statements DevLens reads an operation and a table from; anything else (PRAGMA, CALL, …) gives neither. */
+const DML = /^\s*(SELECT|INSERT|UPDATE|DELETE)\b/i;
+/** The table after INSERT INTO / UPDATE / DELETE FROM / FROM, unquoted, schema dropped: `"public"."accounts"` → accounts. */
+const TABLE = /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|FROM)\s+((?:[`"[]?\w+[`"\]]?\.)*[`"[]?\w+[`"\]]?)/i;
+
+/**
+ * Only the table name and the operation keyword are read from a statement; the statement itself
+ * (which can hold values) is never kept. Instrumentations that set db.collection.name or
+ * db.sql.table don't need this; SQLAlchemy's, for one, only sets the statement.
+ */
+function fromStatement(statement: string | undefined): { model?: string; operation?: string } {
+  const dml = statement ? DML.exec(statement) : null;
+  if (!statement || !dml) return {};
+  const table = TABLE.exec(statement)?.[1]?.split(".").pop()?.replace(/[`"[\]]/g, "");
+  return { operation: dml[1]!.toUpperCase(), ...(table && { model: table }) };
+}
+
 /** The allowlisted attributes, and nothing else. */
 function attributesOf(span: OtlpSpan, commitSha: string | undefined): Span["attributes"] {
   const a = span.attributes;
@@ -35,8 +52,10 @@ function attributesOf(span: OtlpSpan, commitSha: string | undefined): Span["attr
   const method = str(attr(a, "http.request.method", "http.method"));
   const path = str(attr(a, "url.path", "http.target", "http.route"));
   const httpStatus = int(attr(a, "http.response.status_code", "http.status_code"));
-  const model = str(attr(a, "db.collection.name", "db.sql.table"));
-  const operation = str(attr(a, "db.operation.name", "db.operation"));
+  const parsed = fromStatement(str(attr(a, "db.query.text", "db.statement")));
+  const model = str(attr(a, "db.collection.name", "db.sql.table")) ?? parsed.model;
+  // Some instrumentations put more than the keyword here (SQLAlchemy: "INSERT app.db").
+  const operation = str(attr(a, "db.operation.name", "db.operation"))?.split(/\s+/)[0] ?? parsed.operation;
   if (method) out.method = method.slice(0, 2000);
   if (path) out.path = pathOnly(path).slice(0, 2000);
   if (httpStatus !== undefined) out.httpStatus = httpStatus;
@@ -46,16 +65,36 @@ function attributesOf(span: OtlpSpan, commitSha: string | undefined): Span["attr
   return out;
 }
 
-/** "Type: message" from the first exception event, else the status message, else nothing. */
+/**
+ * The first line of a message. Database drivers append the statement and its values on later
+ * lines (SQLAlchemy's "[SQL: …]" and "[parameters: ('a@b.c',)]", Postgres's "DETAIL: Key
+ * (email)=(a@b.c)"), the OTel counterpart of what the Node SDK cuts from Prisma errors.
+ */
+const firstLine = (text: string | undefined): string | undefined => str(text?.split(/\r?\n/)[0]?.trim());
+
+/** Messages that are SQL errors, whose quoted parts are values (H2: VALUES ( 'a@b.c' ), MySQL: Duplicate entry 'a@b.c'). */
+const SQL_ERROR = /\b(SQL|VALUES|Duplicate entry|constraint)\b/i;
+
+/**
+ * Hides single-quoted literals ('a@b.c' → '…') in a database span's message, or in any message
+ * that reads like a SQL error. Some drivers put the submitted value in the first line, which
+ * `firstLine` keeps. Other messages keep their quotes ("KeyError: 'email'" names a key, not a value).
+ */
+function hideSqlValues(message: string | undefined, database: boolean): string | undefined {
+  if (!message || !(database || SQL_ERROR.test(message))) return message;
+  return message.replace(/'(?:[^'\\]|\\.|'')*'/g, "'…'");
+}
+
+/** "Type: message" from the first exception event, else the status message (first lines only), else nothing. */
 function errorMessageOf(span: OtlpSpan): string | undefined {
   const exception = span.events.find((e) => e.name === "exception");
   if (exception) {
-    const type = str(exception.attributes["exception.type"]);
-    const message = str(exception.attributes["exception.message"]);
+    const type = firstLine(str(exception.attributes["exception.type"]));
+    const message = firstLine(str(exception.attributes["exception.message"]));
     const text = type && message ? `${type}: ${message}` : (message ?? type);
     if (text) return text;
   }
-  return str(span.status.message);
+  return firstLine(span.status.message);
 }
 
 /** `code.file.path`/`code.line.number` (or the older `code.filepath`/`code.lineno`), else the exception's stack trace. */
@@ -91,7 +130,7 @@ function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string
   if (start <= ZERO || end < start) return null;
 
   const failed = span.status.code === STATUS_CODE_ERROR;
-  const errorMessage = failed ? errorMessageOf(span)?.slice(0, 8000) : undefined;
+  const errorMessage = failed ? hideSqlValues(errorMessageOf(span), kindOf(span) === "database")?.slice(0, 8000) : undefined;
   const source = failed || span.attributes["code.file.path"] !== undefined || span.attributes["code.filepath"] !== undefined
     ? sourceOf(span, repoRoot)
     : undefined;

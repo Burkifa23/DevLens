@@ -1,47 +1,75 @@
-import bcrypt from "bcryptjs";
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { z } from "zod";
-import { prisma } from "@/lib/db";
+import GitHub from "next-auth/providers/github";
+import { verifyCredentials } from "@/lib/credentials";
+import { fetchGitHubEmails, findOrCreateGitHubUser, pickVerifiedEmail } from "@/lib/github-login";
+import { clientIp } from "@/lib/login-guard";
+import { sessionIsCurrent } from "@/lib/session-version";
 
-const CredentialsSchema = z.object({
-  email: z.email().transform((e) => e.trim().toLowerCase()),
-  password: z.string().min(1).max(72),
-});
+/** Thrown when an email or IP has failed too many logins (lib/login-guard.ts); the form says so. */
+export class LoginRateLimited extends CredentialsSignin {
+  code = "rate_limited";
+}
 
-// A real bcrypt hash of a random string. Comparing against it when the email
-// is unknown makes "no such user" take as long as "wrong password", so login
-// timing does not reveal which emails are registered.
-const DUMMY_HASH = "$2b$12$1PLfzKOIz8Sk6mgfM.BlOuxIj0/zg2iG.7boq.pdrLmZKCYti39Ii";
+/** GitHub login is offered only when its OAuth app is configured (AUTH_GITHUB_ID / AUTH_GITHUB_SECRET). */
+export const githubLoginEnabled = Boolean(process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET);
+
 
 /**
- * Auth.js setup for the dashboard: email + password login, sessions stored in
- * a signed JWT cookie (no session table needed).
+ * Auth.js setup for the dashboard.
  *
- * - `auth()` reads the session (server components, actions, `proxy.ts`)
- * - `signIn` / `signOut` are called from server actions
- * - `handlers` serve `/api/auth/*`
+ * - **Email + password** (`verifyCredentials`): bcrypt, one answer for any wrong email or
+ *   password, and brute-force limits per email and per IP.
+ * - **GitHub** (when configured): linked to a DevLens account only through GitHub's *verified*
+ *   primary email; a new email gets a new account without a password.
+ * - **Sessions** are signed JWT cookies (no session table) that last 7 days and are refreshed
+ *   daily while in use. Each carries the user's `sessionVersion`, checked on every request, so
+ *   "Log out everywhere" (which bumps it) ends every session on every device.
+ *
+ * `auth()` reads the session (server components, actions, `proxy.ts`); `signIn` / `signOut` are
+ * called from server actions; `handlers` serve `/api/auth/*`.
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt" },
-  pages: { signIn: "/login" },
+  session: { strategy: "jwt", maxAge: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
+  pages: { signIn: "/login", error: "/login" },
   // Render runs the app behind its own proxy, so trust its Host header.
   trustHost: true,
   providers: [
     Credentials({
       credentials: { email: {}, password: {} },
-      /** Returns the user when email + password match, otherwise null (Auth.js then reports a login error). */
-      async authorize(raw) {
-        const parsed = CredentialsSchema.safeParse(raw);
-        if (!parsed.success) return null;
-        const { email, password } = parsed.data;
-        const user = await prisma.user.findUnique({ where: { email } });
-        const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-        return user && ok ? { id: user.id, email: user.email } : null;
+      /** The user when email + password match; null (one generic error) otherwise; throws when rate-limited. */
+      async authorize(raw, request) {
+        const result = await verifyCredentials(raw, clientIp(request?.headers));
+        if (result === "rate-limited") throw new LoginRateLimited();
+        return result;
       },
     }),
+    ...(githubLoginEnabled ? [GitHub] : []),
   ],
   callbacks: {
+    /** GitHub: allow the login only with a verified primary email, and remember it for `jwt`. */
+    async signIn({ user, account }) {
+      if (account?.provider !== "github") return true;
+      const emails = account.access_token ? await fetchGitHubEmails(account.access_token) : null;
+      const email = emails ? pickVerifiedEmail(emails) : null;
+      if (!email) return false; // shown on /login as "AccessDenied"
+      user.email = email;
+      return true;
+    },
+    /**
+     * On login, puts the DevLens user id and session version in the cookie (for GitHub, after
+     * finding or creating the account). On every later request, checks the version is still
+     * current; if not (log out everywhere, or a deleted user), returning null ends the session.
+     */
+    async jwt({ token, user, account }) {
+      if (account?.provider === "github" && user?.email) {
+        const dbUser = await findOrCreateGitHubUser(user.email);
+        return { ...token, sub: dbUser.id, email: dbUser.email, sv: dbUser.sessionVersion };
+      }
+      if (user) return { ...token, sub: user.id, sv: (user as { sessionVersion?: number }).sessionVersion ?? 0 };
+      if (!token.sub || !(await sessionIsCurrent(token.sub, typeof token.sv === "number" ? token.sv : -1))) return null;
+      return token;
+    },
     /** Exposes the user id (stored as the JWT `sub`) on `session.user.id`. */
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;

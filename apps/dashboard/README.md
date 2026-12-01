@@ -17,8 +17,15 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 
 1. **Sign up** (`/signup`): `signUp` validates the form with zod (valid email; password 10–72 bytes, because bcrypt ignores anything past 72 bytes), lowercases the email, and stores a bcrypt hash at cost 12. A duplicate email is caught from the database's unique constraint (Prisma error `P2002`), so two simultaneous sign-ups can't both succeed. The signup form then logs the new user straight in.
 2. **Log in** (`/login`): Auth.js's Credentials provider looks up the user and compares the password with bcrypt. Wrong email and wrong password give the same message and take the same time (unknown emails are compared against a dummy hash), so the form can't be used to discover who has an account.
-3. **Session**: Auth.js stores the session in a signed, http-only JWT cookie. No session table is needed. The user id is the JWT `sub` and is exposed as `session.user.id`.
-4. **Protecting pages**: `proxy.ts` (Next.js 16's new name for `middleware.ts`) redirects signed-out visitors of `/projects/*` to `/login`. That's only a quick first check. The real check is `requireUserId()`, which every protected page, server action and route handler must call itself.
+3. **Session**: Auth.js stores the session in a signed, http-only JWT cookie, with no session table. The user id is the JWT `sub`, exposed as `session.user.id`.
+   - **Lifetime:** 7 days, refreshed daily while in use.
+   - **Revocation:** a signed cookie can't be deleted from the server, so each one carries the user's `sessionVersion`, and the `jwt` callback checks it on every request (`sessionIsCurrent`). **Log out everywhere** (`/account`) bumps the version (`revokeSessions`), which ends every session on every device. A deleted user's cookies die the same way.
+4. **Protecting pages**: `proxy.ts` (Next.js 16's new name for `middleware.ts`) redirects signed-out visitors of `/projects/*` and `/account` to `/login`. That's only a quick first check. The real check is `requireUserId()`, which every protected page, server action and route handler must call itself.
+5. **Brute-force limit** (`lib/login-guard.ts`): failed logins are counted per email (5) and per IP (30) in a 15-minute window. Past either limit, the login form says "Too many attempts…", and even the right password waits. Only failures count, so a user who types it right is never slowed. The check runs in `verifyCredentials` (called by Auth.js's `authorize`, so a raw POST to `/api/auth/callback/credentials` is limited too) and again in the login action, so the form can say why. It's in memory, one instance only, like the ingest limiter.
+6. **GitHub login** (`lib/github-login.ts`), shown only when `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET` are set.
+   - The `signIn` callback asks GitHub for the user's emails and accepts only the **verified primary** one: an unverified address could belong to someone else and would hand them that account.
+   - The `jwt` callback links it to the DevLens account with that email, or creates one without a password (`passwordHash` is null, so password login never works for it).
+   - Errors from the GitHub round trip come back to `/login?error=…` and are shown in words.
 
 ### Key files
 

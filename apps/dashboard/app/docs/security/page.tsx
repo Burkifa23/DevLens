@@ -46,6 +46,19 @@ export default function Security() {
         links to your code.
       </p>
 
+      <H2 id="accounts">Your DevLens account</H2>
+      <ul>
+        <li>
+          Log in with email and password, or with GitHub when this dashboard has it set up. GitHub logins use your
+          GitHub account&apos;s <strong>verified</strong> primary email, and join the DevLens account with that email.
+        </li>
+        <li>Passwords are stored only as bcrypt hashes. After 5 wrong passwords, an account waits 15 minutes.</li>
+        <li>
+          A login lasts 7 days, renewed while you use it. <strong>Log out everywhere</strong>, on your Account page, ends
+          every session on every device at once: use it after losing a laptop or using a shared computer.
+        </li>
+      </ul>
+
       <H2 id="never-stored">What is never stored</H2>
       <ul>
         <li>Request and response bodies, form values, cookies and headers (other than the trace link).</li>

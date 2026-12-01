@@ -1,0 +1,62 @@
+# Task 11 CI: every push and pull request gets migrations, typecheck, lint and tests against a
+# throwaway Postgres 16. No secrets needed: everything points at the service container.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: devlens
+          POSTGRES_PASSWORD: devlens
+          POSTGRES_DB: devlens
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U devlens" --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      PG: postgresql://devlens:devlens@localhost:5432
+      # Both apps' Prisma config reads DIRECT_URL (typecheck runs `prisma generate`), per app below.
+      AUTH_SECRET: ci-only-secret-not-used-anywhere-else
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Version comes from package.json "packageManager".
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # latest 22.x, which satisfies engines ">=22.18"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The dashboard tests wipe every table, so they get their own *_test database.
+      - name: Create test and demo databases
+        run: |
+          psql "$PG/devlens" -c "CREATE DATABASE devlens_test"
+          psql "$PG/devlens" -c "CREATE DATABASE demo"
+
+      - name: Write app env files
+        run: |
+          printf 'DATABASE_URL="%s"\nDIRECT_URL="%s"\nTEST_DATABASE_URL="%s"\nAUTH_SECRET="%s"\n' \
+            "$PG/devlens" "$PG/devlens" "$PG/devlens_test" "$AUTH_SECRET" > apps/dashboard/.env
+          printf 'DATABASE_URL="%s"\nDIRECT_URL="%s"\n' "$PG/demo" "$PG/demo" > apps/demo-app/.env
+
+      - name: Migrate both apps
+        run: |
+          pnpm --filter dashboard exec prisma migrate deploy
+          pnpm --filter demo-app exec prisma migrate deploy
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test

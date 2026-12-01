@@ -32,9 +32,18 @@ async function main() {
   // As in vitest.config.ts: the Prisma CLI wants sslmode=require, the pg driver verify-full.
   process.env.DIRECT_URL = url;
   process.env.DATABASE_URL = url.replace("sslmode=require", "sslmode=verify-full");
-  execFileSync(path.join(dashboardDir, "node_modules", ".bin", "prisma"), ["migrate", "deploy"], {
+  // On Windows, node_modules/.bin holds a `prisma.cmd` script shim rather than a program, and
+  // Node can only start .cmd files through a shell. The arguments are fixed, so the shell is safe.
+  // The path is relative to `cwd` there, because the shell would split an absolute path at any
+  // space in the folder names (e.g. "C:\Users\Joy Addy\...").
+  const windows = process.platform === "win32";
+  const prismaCli = windows
+    ? path.join("node_modules", ".bin", "prisma.cmd")
+    : path.join(dashboardDir, "node_modules", ".bin", "prisma");
+  execFileSync(prismaCli, ["migrate", "deploy"], {
     cwd: dashboardDir,
     stdio: "inherit",
+    shell: windows,
   });
 
   // Imported only now, so the Prisma client is created with the test database URL.

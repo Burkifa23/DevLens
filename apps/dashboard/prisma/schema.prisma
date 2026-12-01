@@ -12,14 +12,38 @@ datasource db {
 
 /// A dashboard user. Only a bcrypt hash of the password is stored.
 model User {
-  id             String    @id @default(cuid())
-  email          String    @unique
+  id              String       @id @default(cuid())
+  email           String       @unique
   /// Null for accounts that only ever log in with GitHub.
-  passwordHash   String?
+  passwordHash    String?
   /// Bumped by "Log out everywhere": every session cookie carrying an older version stops working.
-  sessionVersion Int       @default(0)
-  createdAt      DateTime  @default(now())
-  projects       Project[]
+  sessionVersion  Int          @default(0)
+  /// When the user proved they own `email` (a confirm link, a password reset, or GitHub's verified
+  /// email). Null: unproven, so GitHub login won't join this account without clearing its password.
+  emailVerifiedAt DateTime?
+  createdAt       DateTime     @default(now())
+  projects        Project[]
+  emailTokens     EmailToken[]
+}
+
+/// What an emailed link is for.
+enum EmailTokenPurpose {
+  verify_email
+  reset_password
+}
+
+/// One emailed link (confirm email or reset password). Only the SHA-256 of the link's token is
+/// stored, so a database leak can't be turned into working links. Deleted when used.
+model EmailToken {
+  id        String            @id @default(cuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   EmailTokenPurpose
+  tokenHash String            @unique
+  expiresAt DateTime
+  createdAt DateTime          @default(now())
+
+  @@index([userId, purpose])
 }
 
 /// One monitored application. The secret key is stored only as a SHA-256 hash (Task 3).

@@ -1,4 +1,5 @@
 import type { Span } from "@devlenshq/shared";
+import { gzipSync } from "node:zlib";
 import protobuf from "protobufjs";
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
@@ -152,4 +153,38 @@ test("spans are sanitized on the way in (emails in messages redacted)", async ()
   const span = { ...jsonSpan(), status: { code: 2, message: "duplicate key for alice@example.com" } };
   await handleOtlpIngest(postJson([span]));
   expect((await prisma.span.findFirstOrThrow()).errorMessage).not.toContain("alice@example.com");
+});
+
+test("gzip-compressed bodies (OTEL_EXPORTER_OTLP_COMPRESSION=gzip) are accepted; other encodings get 415", async () => {
+  const gz = gzipSync(Buffer.from(JSON.stringify(jsonRequest([jsonSpan({ spanId: "00000000000000c1" })]))));
+  const req = new Request("http://localhost:3000/api/otlp/v1/traces", {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-encoding": "gzip", "x-devlens-key": sk },
+    body: gz,
+  });
+  expect((await handleOtlpIngest(req)).status).toBe(200);
+  expect(await prisma.span.findFirstOrThrow()).toMatchObject({ id: "00000000000000c1" });
+  const br = new Request("http://localhost:3000/api/otlp/v1/traces", {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-encoding": "br", "x-devlens-key": sk },
+    body: "x",
+  });
+  expect((await handleOtlpIngest(br)).status).toBe(415);
+});
+
+test("a gzip body that expands past 1 MiB is refused with 413 (no zip bomb)", async () => {
+  const bomb = gzipSync(Buffer.alloc(5 * 1024 * 1024, 0x20));
+  const req = new Request("http://localhost:3000/api/otlp/v1/traces", {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-encoding": "gzip", "x-devlens-key": sk },
+    body: bomb,
+  });
+  expect((await handleOtlpIngest(req)).status).toBe(413);
+});
+
+test("a batch with more spans than a minute's budget gets 413 (never retried forever), not 429", async () => {
+  const res = await handleOtlpIngest(postJson(Array.from({ length: 601 }, () => jsonSpan())));
+  expect(res.status).toBe(413);
+  expect(await res.json()).toEqual({ error: expect.stringContaining("600") });
+  expect(await prisma.span.count()).toBe(0);
 });

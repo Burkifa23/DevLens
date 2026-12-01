@@ -117,3 +117,12 @@ test("encodeExportResponse: empty bytes when nothing was rejected, partialSucces
   const decoded = Response.toObject(Response.decode(encodeExportResponse(3, "x")), { longs: Number });
   expect(decoded).toEqual({ partialSuccess: { rejectedSpans: 3, errorMessage: "x" } });
 });
+
+test("decimal or exponent numbers in time and int fields don't break the whole body", () => {
+  const body = jsonBody()
+    .replace('"startTimeUnixNano":"1796119200000000000"', '"startTimeUnixNano":1.7961192e18')
+    .replace('{"intValue":"409"}', '{"intValue":409.0}');
+  const span = decodeOtlpJson(body).resourceSpans[0]!.spans[0]!;
+  expect(span.startTimeUnixNano).toBe("1.7961192e18"); // kept as text; the mapping rejects just this span
+  expect(span.attributes["http.response.status_code"]).toBe(409);
+});

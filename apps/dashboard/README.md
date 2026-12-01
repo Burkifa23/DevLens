@@ -128,7 +128,12 @@ When the Origin was accepted, every response from step 4 on carries `Access-Cont
 
    Everything else is dropped, and each result must pass `SpanSchema`.
 4. **Where it broke, in any language.** `sourceFromStacktrace` (`stack.ts`) reads Python, Java, .NET, Go, Node, Ruby and PHP stack formats. It skips library frames (by path, or by namespace for Java and .NET) and makes the path relative with the `devlens.repo_root` resource attribute. If no frame qualifies, it leaves the source out.
-5. **Answers OTel exporters understand.** It replies 200 with an `ExportTraceServiceResponse` in the request's own format, with `partialSuccess.rejectedSpans` for spans it couldn't map, and 429 with `Retry-After: 60`.
+5. **Hostile or odd input stays cheap and contained.**
+   - Stack traces are read only up to 64 KiB, 500 lines and 1,000 characters per line, so a 1 MiB trace can't stall the server in a regex.
+   - Out-of-range times, durations and line numbers reject one span, not the batch.
+   - gzip bodies are accepted, and limited to 1 MiB after decompression.
+   - A batch over 600 spans gets 413, because it could never fit the per-minute budget.
+6. **Answers OTel exporters understand.** It replies 200 with an `ExportTraceServiceResponse` in the request's own format, with `partialSuccess.rejectedSpans` for spans it couldn't map, and 429 with `Retry-After: 60`.
 
 ### Key files
 

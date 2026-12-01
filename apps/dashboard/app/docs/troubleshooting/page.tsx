@@ -102,7 +102,8 @@ export default function Troubleshooting() {
           <tbody>
             <tr><td><code>401</code></td><td>The <code>x-devlens-key</code> header is missing or wrong. Check <code>OTEL_EXPORTER_OTLP_TRACES_HEADERS</code>.</td></tr>
             <tr><td><code>403</code></td><td>A public key (<code>pk_…</code>) was used. OpenTelemetry needs the secret key (<code>sk_…</code>).</td></tr>
-            <tr><td><code>415</code></td><td>The exporter isn&apos;t using HTTP. Set <code>OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf</code> (gRPC isn&apos;t supported).</td></tr>
+            <tr><td><code>415</code></td><td>The exporter isn&apos;t using HTTP, or compresses with something other than gzip. Set <code>OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf</code> (gRPC isn&apos;t supported); <code>OTEL_EXPORTER_OTLP_COMPRESSION</code> may be <code>gzip</code> or <code>none</code>.</td></tr>
+            <tr><td><code>413</code></td><td>The request is over 1 MiB (after decompression), or holds more than 600 spans. Lower <code>OTEL_BSP_MAX_EXPORT_BATCH_SIZE</code> (the default, 512, fits).</td></tr>
             <tr><td><code>404</code></td><td>The endpoint is wrong. It must end in <code>/api/otlp/v1/traces</code>, and be set with the <code>_TRACES_</code> variable, which is used as is.</td></tr>
             <tr><td><code>200</code> with <code>rejectedSpans</code></td><td>Some spans had invalid ids, times or names and were dropped; the rest were stored.</td></tr>
           </tbody>

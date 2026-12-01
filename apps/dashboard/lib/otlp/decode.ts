@@ -117,7 +117,10 @@ function normalize(message: unknown): OtlpTracesRequest {
  * `JSON.parse`, so number literals in those fields are turned into strings in the raw text first.
  */
 export function decodeOtlpJson(text: string): OtlpTracesRequest {
-  const safe = text.replace(/("(?:startTimeUnixNano|endTimeUnixNano|timeUnixNano|intValue)"\s*:\s*)(-?\d+)/g, '$1"$2"');
+  const safe = text.replace(
+    /("(?:startTimeUnixNano|endTimeUnixNano|timeUnixNano|intValue)"\s*:\s*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+    '$1"$2"',
+  );
   let message: unknown;
   try {
     message = JSON.parse(safe);
@@ -130,13 +133,13 @@ export function decodeOtlpJson(text: string): OtlpTracesRequest {
 /** Decodes an OTLP/protobuf body (`ExportTraceServiceRequest`). */
 export function decodeOtlpProtobuf(bytes: Uint8Array): OtlpTracesRequest {
   const { Request } = types();
-  let message: protobuf.Message;
+  let message: Raw;
   try {
-    message = Request.decode(bytes);
+    message = Request.toObject(Request.decode(bytes), { longs: String, enums: Number, bytes: Array });
   } catch {
     throw new OtlpDecodeError("The body is not a valid OTLP protobuf message");
   }
-  return normalize(Request.toObject(message, { longs: String, enums: Number, bytes: Array }));
+  return normalize(message);
 }
 
 /**

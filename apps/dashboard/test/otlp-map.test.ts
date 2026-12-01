@@ -327,3 +327,29 @@ test("database span names that hold a statement are replaced by operation and ta
   expect(spans.map((s) => s.name)).toEqual(["INSERT users", "SELECT orders"]);
   expect(JSON.stringify(spans)).not.toContain("a@b.c");
 });
+
+test("Postgres: a double-quoted value after a colon is hidden, a quoted constraint name is kept", () => {
+  const { spans } = mapOtlpRequest(
+    req([
+      otlpSpan({ attributes: { "db.system": "postgresql" }, status: { code: 2, message: 'invalid input syntax for type integer: "Alice Smith"' } }),
+      otlpSpan({ spanId: "00f067aa0ba902b8", attributes: { "db.system": "postgresql" }, status: { code: 2, message: 'duplicate key value violates unique constraint "users_email_key"' } }),
+    ]),
+  );
+  expect(spans[0]!.errorMessage).toBe('invalid input syntax for type integer: "…"');
+  expect(spans[1]!.errorMessage).toBe('duplicate key value violates unique constraint "users_email_key"');
+});
+
+test("any line break ends the first line (\\r, U+2028, U+2029, U+0085), not only \\n", () => {
+  for (const br of ["\r", "\u2028", "\u2029", "\u0085"]) {
+    const { spans } = mapOtlpRequest(req([otlpSpan({ status: { code: 2, message: `boom${br}[parameters: ('a@b.c',)]` } })]));
+    expect(spans[0]!.errorMessage).toBe("boom");
+  }
+});
+
+test("a source path over 500 characters drops the source, not the span", () => {
+  const { spans, rejected } = mapOtlpRequest(
+    req([otlpSpan({ attributes: { "code.filepath": `app/${"d/".repeat(300)}x.py`, "code.lineno": 3 } })]),
+  );
+  expect(rejected).toBe(0);
+  expect(spans[0]!.source).toBeUndefined();
+});

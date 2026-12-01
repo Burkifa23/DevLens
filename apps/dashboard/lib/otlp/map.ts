@@ -70,7 +70,8 @@ function attributesOf(span: OtlpSpan, commitSha: string | undefined): Span["attr
  * lines (SQLAlchemy's "[SQL: …]" and "[parameters: ('a@b.c',)]", Postgres's "DETAIL: Key
  * (email)=(a@b.c)"), the OTel counterpart of what the Node SDK cuts from Prisma errors.
  */
-const firstLine = (text: string | undefined): string | undefined => str(text?.split(/\r?\n/)[0]?.trim());
+const firstLine = (text: string | undefined): string | undefined =>
+  str(text?.split(/\r\n|[\r\n\u2028\u2029\u0085]/)[0]?.trim());
 
 /** The longest error message stored (the span schema's limit). */
 const MAX_MESSAGE = 8000;
@@ -80,12 +81,19 @@ const SQL_ERROR = /\b(SQL|VALUES|Duplicate entry|constraint)\b/i;
 
 /**
  * Hides single-quoted literals ('a@b.c' → '…') in a database span's message, or in any message
- * that reads like a SQL error. Some drivers put the submitted value in the first line, which
+ * that reads like a SQL error, and double-quoted ones right after a colon (Postgres's style). Some drivers put the submitted value in the first line, which
  * `firstLine` keeps. Other messages keep their quotes ("KeyError: 'email'" names a key, not a value).
  */
 function hideSqlValues(message: string | undefined, database: boolean): string | undefined {
   if (!message || !(database || SQL_ERROR.test(message))) return message;
-  return message.replace(/'(?:[^'\\]|\\.|'')*'/g, "'…'");
+  return (
+    message
+      .replace(/'(?:[^'\\]|\\.|'')*'/g, "'…'")
+      // Postgres quotes a rejected value after a colon (invalid input syntax for type integer: "abc");
+      // a quoted name after a word (constraint "users_email_key") is kept, and so is quoted SQL text
+      // (H2's "… VALUES ( '…' )"), whose values the line above already hid.
+      .replace(/(:\s*)"((?:[^"\\]|\\.)*)"/g, (whole, colon: string, inner: string) => (inner.includes("'") ? whole : `${colon}"…"`))
+  );
 }
 
 /** "Type: message" from the first exception event, else the status message (first lines only), else nothing. */
@@ -142,10 +150,12 @@ function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string
 
   const failed = span.status.code === STATUS_CODE_ERROR;
   const errorMessage = failed ? hideSqlValues(errorMessageOf(span), kindOf(span) === "database")?.slice(0, 8000) : undefined;
-  const source = failed || span.attributes["code.file.path"] !== undefined || span.attributes["code.filepath"] !== undefined
+  let source = failed || span.attributes["code.file.path"] !== undefined || span.attributes["code.filepath"] !== undefined
     ? sourceOf(span, repoRoot)
     : undefined;
   const parent = span.parentSpanId && !/^0+$/.test(span.parentSpanId) ? span.parentSpanId : undefined;
+  // A path too long to store loses the source, not the whole span.
+  if (source && source.file.length > 500) source = undefined;
   const kind = kindOf(span);
   const attributes = attributesOf(span, commitSha);
   // A bare file name (a Java or .NET frame has no directory) is shown, but a GitHub link built

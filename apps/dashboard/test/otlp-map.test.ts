@@ -5,7 +5,7 @@ import type { OtlpAttributes, OtlpSpan, OtlpTracesRequest } from "@/lib/otlp/typ
 const TRACE = "4bf92f3577b34da6a3ce929d0e0e4736";
 // 2026-12-01T10:00:00.000Z in nanoseconds, as OTLP sends it (a string, beyond 2^53).
 const T0 = "1796119200000000000";
-const plus = (ms: number) => (BigInt(T0) + BigInt(ms) * 1_000_000n).toString();
+const plus = (ms: number) => (BigInt(T0) + BigInt(ms) * BigInt(1_000_000)).toString();
 
 /** A minimal valid server span; tests override what they need. */
 function otlpSpan(o: Partial<OtlpSpan> = {}): OtlpSpan {
@@ -153,7 +153,7 @@ test("code.file.path + code.line.number win over the stacktrace, made relative t
 test("timing: start ISO in ms, duration from BigInt nanos, end before start rejected", () => {
   const { spans, rejected } = mapOtlpRequest(
     req([
-      otlpSpan({ startTimeUnixNano: plus(0), endTimeUnixNano: (BigInt(plus(41)) + 999_999n).toString() }),
+      otlpSpan({ startTimeUnixNano: plus(0), endTimeUnixNano: (BigInt(plus(41)) + BigInt(999_999)).toString() }),
       otlpSpan({ spanId: "00f067aa0ba902b8", startTimeUnixNano: plus(10), endTimeUnixNano: plus(5) }),
     ]),
   );

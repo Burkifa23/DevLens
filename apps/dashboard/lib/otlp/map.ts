@@ -71,8 +71,12 @@ function sourceOf(span: OtlpSpan, repoRoot: string | undefined): Span["source"] 
   return stack ? sourceFromStacktrace(stack, repoRoot) : undefined;
 }
 
+/** Nanoseconds per millisecond, and zero, as BigInt (the dashboard targets ES2017, so no `1n` literals). */
+const NS_PER_MS = BigInt(1_000_000);
+const ZERO = BigInt(0);
+
 /** ISO time of a nanosecond timestamp, at millisecond precision (exact: BigInt, no float rounding). */
-const isoOfNanos = (nanos: bigint): string => new Date(Number(nanos / 1_000_000n)).toISOString();
+const isoOfNanos = (nanos: bigint): string => new Date(Number(nanos / NS_PER_MS)).toISOString();
 
 /** Converts one OTLP span, or returns null when it can't be mapped without guessing. */
 function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string | undefined): Span | null {
@@ -84,7 +88,7 @@ function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string
   } catch {
     return null;
   }
-  if (start <= 0n || end < start) return null;
+  if (start <= ZERO || end < start) return null;
 
   const failed = span.status.code === STATUS_CODE_ERROR;
   const errorMessage = failed ? errorMessageOf(span)?.slice(0, 8000) : undefined;
@@ -100,7 +104,7 @@ function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string
     name: span.name.slice(0, 200),
     kind: kindOf(span),
     startTime: isoOfNanos(start),
-    durationMs: Number((end - start) / 1_000_000n),
+    durationMs: Number((end - start) / NS_PER_MS),
     status: failed ? "error" : "ok",
     ...(errorMessage && { errorMessage }),
     ...(source && { source }),

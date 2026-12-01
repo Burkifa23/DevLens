@@ -12,6 +12,7 @@ export const state = JSON.parse(readFileSync("e2e/.state.json", "utf8")) as {
   password: string;
   projectId: string;
   publicKey: string;
+  loadSecretKey: string;
 };
 
 /** Resolves when the browser SDK delivers spans (it flushes about 2 s after an action). */

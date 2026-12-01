@@ -9,7 +9,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "bench": "vitest bench --run"
   },
   "dependencies": {
     "@devlens/shared": "workspace:*"

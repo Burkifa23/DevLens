@@ -50,5 +50,13 @@ export default defineConfig({
         DEVLENS_SECRET_KEY: state.secretKey,
       },
     },
+    {
+      // Test-only cross-origin fixtures (Step 1b): a page running the browser SDK, and an API on
+      // another origin. Plain node runs the .mts directly (type stripping, Node >= 22.18).
+      command: "node e2e/fixtures/server.mts",
+      url: state.fixtureApp,
+      reuseExistingServer: false,
+      env: { DEVLENS_ENDPOINT: `${state.dashboard}/api/ingest`, DEVLENS_PUBLIC_KEY: state.publicKey },
+    },
   ],
 });

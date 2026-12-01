@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { openDuplicateRegistrationTrace, state } from "./helpers";
+import { openDuplicateRegistrationTrace } from "./helpers";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 

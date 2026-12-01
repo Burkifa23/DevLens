@@ -2,6 +2,14 @@
 
 The server half of DevLens instrumentation. It records each wrapped request (`http` span), each service function you wrap (`function` span) and each Prisma query (`database` span), links them to the browser's trace through the W3C `traceparent` header, and sends them to the dashboard's ingest endpoint with the project's **secret** key.
 
+## Install
+
+```sh
+npm install @devlens/sdk-node
+```
+
+`@devlens/shared` (the span contract) is installed with it. Inside this repository the package is used straight from `src/` as a workspace dependency; the npm copy is built JavaScript with type declarations (see "Publishing the SDKs" in docs/architecture.md).
+
 ## Usage
 
 ```ts

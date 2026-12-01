@@ -4,9 +4,9 @@
  * with the public key. See packages/sdk-browser/README.md.
  */
 import { formatTraceparent, newSpanId, newTraceId, type Span } from "@devlens/shared";
-import { createExporter, type BrowserExporter } from "./exporter";
+import { createExporter, type BrowserExporter } from "./exporter.ts";
 
-export { createExporter, type BrowserExporter, type Exporter, type ExporterOptions } from "./exporter";
+export { createExporter, type BrowserExporter, type Exporter, type ExporterOptions } from "./exporter.ts";
 
 /** Options for {@link init}. */
 export interface InitOptions {

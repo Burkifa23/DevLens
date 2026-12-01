@@ -1,12 +1,31 @@
 {
   "name": "@devlens/sdk-node",
   "version": "0.1.0",
-  "private": true,
+  "description": "DevLens server SDK for Next.js: records route handlers, service functions and Prisma queries as spans linked to the browser's trace.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Burkifa23/DevLens.git",
+    "directory": "packages/sdk-node"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint src",

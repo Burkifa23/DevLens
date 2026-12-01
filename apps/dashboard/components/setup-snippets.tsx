@@ -60,10 +60,10 @@ export const runtime = "nodejs";
 export const POST = withDevLens("POST /api/register", async (req) => { /* your handler */ });`;
 
 /**
- * The SDKs are workspace packages in this repository (`packages/sdk-*`, `"private": true`), not
- * on npm, so the honest install command is a workspace one, the way apps/demo-app uses them.
+ * Installing the SDKs from npm. They are built and published from `packages/` (see
+ * docs/architecture.md "Publishing the SDKs"); `@devlens/shared` comes along as a dependency.
  */
-export const INSTALL_SNIPPET = "pnpm --filter <your-app> add @devlens/sdk-browser@workspace:* @devlens/sdk-node@workspace:*";
+export const INSTALL_SNIPPET = "npm install @devlens/sdk-browser @devlens/sdk-node";
 
 /** A code block with a copy button. */
 function Snippet({ code, label }: { code: string; label: string }) {
@@ -106,11 +106,6 @@ export function FirstTraceChecklist({ projectId, publicKey }: { projectId: strin
         </li>
         <li className="grid gap-2">
           <h3 className="font-medium">2. Install the SDKs</h3>
-          <p className="text-sm text-muted-foreground">
-            The SDKs live in the DevLens repository (<code className="font-mono text-xs">packages/sdk-browser</code>,{" "}
-            <code className="font-mono text-xs">packages/sdk-node</code>) and are not on npm yet. Add your app to the
-            workspace, then install them from there:
-          </p>
           <Snippet code={INSTALL_SNIPPET} label="Install" />
           <Snippet code={BROWSER_INIT_SNIPPET} label="Browser setup" />
           <Snippet code={NODE_INIT_SNIPPET} label="Server setup" />

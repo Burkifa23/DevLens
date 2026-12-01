@@ -1,5 +1,5 @@
-import { endSpan, prismaMessage, safely, spanContext, startSpan, type ActiveSpan } from "./context";
-import { sourceFromStack } from "./stack";
+import { endSpan, prismaMessage, safely, spanContext, startSpan, type ActiveSpan } from "./context.ts";
+import { sourceFromStack } from "./stack.ts";
 
 /** What Prisma passes to a `$allOperations` query hook. */
 type QueryParams = { model: string; operation: string; args: unknown; query: (args: unknown) => Promise<unknown> };

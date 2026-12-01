@@ -65,7 +65,7 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 | `app/projects/create-project-form.tsx` | Client form; shows the new keys once |
 | `app/projects/[projectId]/settings/page.tsx` | Keys, origins, repo link, setup snippet |
 | `components/setup-snippets.tsx` | `envSnippet` (shared with settings), SDK setup snippets, and `FirstTraceChecklist`: what a new project with no traces shows instead of an empty list |
-| `test/setup-snippets.test.ts` | Snippets name only the public key, use matching env names, and install from the workspace |
+| `test/setup-snippets.test.ts` | Snippets name only the public key, use matching env names, guard `configure`, and install from npm |
 | `components/copy-button.tsx` | `CopyButton` and `KeyField` (monospace value + copy) |
 | `test/projects.test.ts` | Key format and hashing, ownership, origin and repo validation |
 
@@ -76,7 +76,7 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 - **Why is the public key safe in browser code?** It can only submit `browser` spans, and only from the project's allowed origins (enforced in ingest, Task 4). It can't read anything. A non-browser client can fake the `Origin` header, so this limits honest browsers; it isn't authentication.
 - **Why must the repo URL match `https://github.com/owner/repo` exactly?** It is rendered as a link. A looser check could store `javascript:alert(1)`, which would run code when clicked (stored XSS).
 - **What does a brand-new project show?** Instead of an empty table, a three-step "Get your first trace" checklist: the env snippet (public key filled in, secret key only as a placeholder, because it is never shown twice), SDK setup, and "use your app". The trace list page already refreshes itself (`LiveRefresh`), so the first trace replaces the checklist within a few seconds, with no extra code.
-- **Why does the checklist install from the workspace instead of npm?** The SDKs are `private` packages in this repository and aren't published, so `pnpm add @devlens/sdk-node` would fail. The checklist shows the command that actually works rather than one that looks nicer.
+- **How do outside apps get the SDKs?** From npm: `npm install @devlens/sdk-browser @devlens/sdk-node`. Inside this repo the packages point at their TypeScript source, so the demo app and tests need no build; publishing builds them to JavaScript (see docs/architecture.md "Publishing the SDKs").
 - **Why does someone else's project return 404 instead of 403?** A 403 would confirm that the id exists. A 404 reveals nothing.
 - **Why normalize origins with `new URL(o).origin`?** Browsers send the `Origin` header as scheme + host + port only, lowercase, with no path or trailing slash. Storing the same form makes ingest's check an exact string match.
 

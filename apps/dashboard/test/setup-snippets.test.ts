@@ -12,9 +12,8 @@ test("init snippets use the env names the env snippet defines", () => {
   for (const name of ["NEXT_PUBLIC_DEVLENS_ENDPOINT", "DEVLENS_SECRET_KEY"]) expect(NODE_INIT_SNIPPET).toContain(name);
 });
 
-test("install uses the workspace, because the SDKs are not published to npm", () => {
-  expect(INSTALL_SNIPPET).toContain("@devlens/sdk-browser@workspace:*");
-  expect(INSTALL_SNIPPET).toContain("@devlens/sdk-node@workspace:*");
+test("install is a plain npm install of the published SDKs", () => {
+  expect(INSTALL_SNIPPET).toBe("npm install @devlens/sdk-browser @devlens/sdk-node");
 });
 
 test("the server snippet only configures the SDK when both keys are set, like the demo app", () => {

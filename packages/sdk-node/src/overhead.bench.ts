@@ -4,7 +4,7 @@
  * SDK's own work per request (spans, context, stack capture, queueing), not network time.
  */
 import { bench, describe } from "vitest";
-import { configure, span, withDevLens } from "./index";
+import { configure, span, withDevLens } from "./index.ts";
 
 configure({ endpoint: "http://ingest.test/api/ingest", secretKey: "sk_bench", fetch: (async () => new Response(null, { status: 202 })) as typeof fetch });
 

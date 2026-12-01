@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "vitest";
 import type { IngestBatch, Span } from "@devlens/shared";
-import { flush } from "./context";
-import { configure, instrumentPrisma, span, withDevLens } from "./index";
+import { flush } from "./context.ts";
+import { configure, instrumentPrisma, span, withDevLens } from "./index.ts";
 
 let bodies: IngestBatch[];
 const sent = (): Span[] => bodies.flatMap((b) => b.spans);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { formatTraceparent, IngestBatchSchema, type IngestBatch, type Span } from "@devlens/shared";
-import { init, track } from "./index";
+import { init, track } from "./index.ts";
 
 const ENDPOINT = "http://dashboard.test/api/ingest";
 const API = "http://api.test"; // a cross-origin application API (jsdom's page is http://localhost:3000)
@@ -244,7 +244,7 @@ test("exporter requests carry no trace header and create no spans of their own",
 
 test("before init(), track is a pass-through: no header, nothing recorded", async () => {
   vi.resetModules();
-  const fresh = await import("./index");
+  const fresh = await import("./index.ts");
   const res = await fresh.track("a", (f) => f("/x"));
   expect(res.status).toBe(200);
   expect(lastRequestHeaders().get("traceparent")).toBeNull(); // no span would ever be sent for it

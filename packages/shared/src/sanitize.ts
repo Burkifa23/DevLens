@@ -1,4 +1,4 @@
-import type { Span } from "./span";
+import type { Span } from "./span.ts";
 
 /**
  * The only attributes DevLens keeps. Anything else (request bodies, headers,

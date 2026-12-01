@@ -101,6 +101,15 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 | Uptime | Monitor on both `/api/health` + public status page | Evidence of production quality; free Render services sleep when idle |
 | CI | GitHub Actions | Typecheck, lint, unit and e2e tests on every push |
 
+### Publishing the SDKs
+
+Outside apps install the SDKs from npm (`npm install @devlens/sdk-browser @devlens/sdk-node`); `@devlens/shared` comes with them.
+
+- **Two shapes of one package.** In the repo, each package's `exports` points at `src/index.ts`, so the dashboard, the demo app and the tests use the TypeScript source with no build step. On `pnpm pack`/`publish`, `publishConfig.exports` replaces it with `dist/index.js` + `dist/index.d.ts`, built by `tsc -p tsconfig.build.json` (run automatically by `prepack`). pnpm also rewrites `workspace:*` to the real version.
+- **Imports name real `.ts` files** (`"./span.ts"`). Next's Turbopack resolves them, and the build's `rewriteRelativeImportExtensions` turns them into `./span.js`, which plain Node ESM needs. (`.js`-style imports compile too, but Turbopack can't map them back to `.ts` inside workspace packages.)
+- **Proof it works outside the repo:** `pnpm check:packages` packs the three packages, installs the tarballs with npm into an empty project outside the repo, imports each with plain Node, and checks the tarballs ship types and no tests. A throwaway Next.js app built from those tarballs recorded a linked browser → server → function trace against the dashboard.
+- **To publish** (needs the maintainer's npm account; public and effectively permanent): create the `devlens` organisation on npmjs.com (or rename the scope everywhere if it's taken), add a `LICENSE` and a `"license"` field, bump the versions, run `pnpm check:packages`, then `pnpm --filter "./packages/{shared,sdk-browser,sdk-node}" publish`. Publish together with the dashboard deploy, since the SDKs need a reachable ingest URL to be useful.
+
 ## 7. Why these choices (likely viva questions)
 
 | Question | Short answer |

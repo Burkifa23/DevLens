@@ -3,8 +3,8 @@
  * queries as spans and sends them to the DevLens dashboard with the secret key.
  * See packages/sdk-node/README.md.
  */
-export { configure, span, type DevLensConfig } from "./context";
-export { withDevLens } from "./handler";
-export { instrumentPrisma, type PrismaClientLike } from "./prisma";
-export { sourceFromStack } from "./stack";
-export { createExporter, type Exporter, type ExporterOptions } from "./exporter";
+export { configure, span, type DevLensConfig } from "./context.ts";
+export { withDevLens } from "./handler.ts";
+export { instrumentPrisma, type PrismaClientLike } from "./prisma.ts";
+export { sourceFromStack } from "./stack.ts";
+export { createExporter, type Exporter, type ExporterOptions } from "./exporter.ts";

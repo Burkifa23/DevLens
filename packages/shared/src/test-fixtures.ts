@@ -1,4 +1,4 @@
-import type { Span } from "./span";
+import type { Span } from "./span.ts";
 
 /** A minimal valid span for tests. Not exported from the package. */
 export const validSpan: Span = {

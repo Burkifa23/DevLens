@@ -2,6 +2,14 @@
 
 The browser half of DevLens instrumentation. It records each user action you wrap with `track` and each `fetch` that action makes, as `browser` spans. It adds the W3C `traceparent` header so the server's spans join the same trace, records uncaught errors, and sends everything to the dashboard with the project's **public** key.
 
+## Install
+
+```sh
+npm install @devlens/sdk-browser
+```
+
+`@devlens/shared` (the span contract) is installed with it. Inside this repository the package is used straight from `src/` as a workspace dependency; the npm copy is built JavaScript with type declarations (see "Publishing the SDKs" in docs/architecture.md).
+
 ## Usage
 
 ```tsx

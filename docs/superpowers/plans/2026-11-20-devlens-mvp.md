@@ -28,7 +28,7 @@
   - Each task updates the README named in the Documentation map below with three sections for its part: **How it works** (short prose, the flow in order), **Key files** (path → one-line role), **Viva questions** (3–5 questions with short answers a member must be able to give).
   - If a task changes the end-to-end flow, data model, or security model, it updates `docs/architecture.md` in the same commit.
   - A task's reviewer rejects it if any of the above is missing.
-- Out of scope (separate future plans): Graphify enrichment, AI root-cause analysis, autonomous fixes, WebSocket live streaming, non-Next.js frameworks, arbitrary code execution.
+- Out of scope (separate future plans): AI root-cause analysis, autonomous fixes, WebSocket live streaming, non-Next.js frameworks, arbitrary code execution.
 
 ## SDK delivery policy (Tasks 5–6)
 
@@ -658,7 +658,7 @@ test("signed-out users cannot open a trace", async ({ page }) => {
 
 - [x] **Step 1b: Required browser integration cases.** Add real HTTP fixture APIs on a distinct origin: one allows OPTIONS with caller origin/method/`traceparent`, one denies that header. Verify same-origin and approved cross-origin trace correlation; denied preflight yields browser-only network failure and no business-request retry; an unapproved origin receives no added `traceparent` and its normal request still succeeds. Verify Request/init headers and no-cors behavior. Add explorer tests that copy and download call the same context endpoint with selected IDs, the downloaded JSON and the JSON block in the copied Markdown both equal its JSON response including source links/provenance, both handle 401/404 without stale output, and neither includes unselected siblings or PII. Verify cyclic parent claims terminate safely. Record demo workload (including concurrent registrations) accepted/dropped volumes at the 600/min limit and on/off SDK overhead; each owner fixes its integration failures before sign-off.
   - Done 2026-12-01 (scope agreed with Albert). `e2e/cross-origin.spec.ts` uses test-only fixtures (`e2e/fixtures/server.mts`: SDK page on :3102, API on :3103, unapproved origin via 127.0.0.1:3103): approved origin gets `traceparent` and joins the stored trace; Request headers kept; denied preflight is one OPTIONS, no retry, browser-only failed trace; unapproved origin gets no header and succeeds. Same-origin correlation: `debug-flow.spec.ts`. no-cors: covered by `packages/sdk-browser` unit tests. `e2e/export.spec.ts`: Copy/Download hit the same endpoint with the selection, JSON equal to the endpoint's (source, provenance), selection-only, no PII; 401 (cookies cleared) and 404 show errors and leave the clipboard untouched. Cyclic parents: unit tests (`trace-graph.test.ts`, `context.test.ts`).
-  - Measured: burst of 700 spans in a minute → 600 accepted, 100 rejected (429); 100-span batch latency 272/378/389 ms min/median/max against Neon from a laptop (`e2e/ingest-limit.spec.ts`). SDK overhead ≈ 0.09 ms per request (http + function span; 95 µs vs 1.6 µs for an empty handler; `pnpm --filter @devlens/sdk-node bench`).
+  - Measured: burst of 700 spans in a minute → 600 accepted, 100 rejected (429); 100-span batch latency 272/378/389 ms min/median/max against Neon from a laptop, 30/37/62 ms in CI against a local Postgres (`e2e/ingest-limit.spec.ts`). SDK overhead ≈ 0.09 ms per request (http + function span; 95 µs vs 1.6 µs for an empty handler; `pnpm --filter @devlens/sdk-node bench`).
   - Open: once in ~4 local runs the browser SDK's 2 s flush timer didn't fire and spans waited until page close (e2e timeout). Not reproduced in 3 reruns; CI retries once. Investigate in `packages/sdk-browser` exporter before calling the SDK delivery policy verified.
 
 - [x] **Step 2: Run** `pnpm e2e` — Expected: PASS (fix any integration gaps in the owning task's code).
@@ -834,6 +834,6 @@ test("draw delays grow with depth and cap at 800 ms", () => {
 ## Follow-up plans (not in this plan)
 
 - **MCP server (read-only):** promoted into this plan as Tasks 12–13 (2026-11-30).
-- **Graphify enrichment:** import graph output for the demo repo; link `source.file` to graph nodes.
+- ~~**Graphify enrichment:** import graph output for the demo repo; link `source.file` to graph nodes.~~ Dropped 2026-12-01 (Albert): an agent with the repo open already reads the code around `failure.source`; not worth the pipeline risk before submission.
 - **Error grouping (PostHog/Sentry "issues"):** fingerprint failures by error span name + normalized message; show count, first seen, last seen; link to example traces.
 - **OTLP export:** forward spans in OpenTelemetry format so teams can also view them in Grafana Tempo/Jaeger.

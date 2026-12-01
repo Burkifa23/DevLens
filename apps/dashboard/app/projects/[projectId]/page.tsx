@@ -113,7 +113,9 @@ export default async function TraceListPage({
       {traces.length === 0 ? (
         <EmptyState projectId={project.id} filtered={filtered} />
       ) : (
-        <TraceTable projectId={project.id} traces={traces} />
+        // Keyed by URL: Next 16 keeps client state across search-param navigations, so without
+        // this, "Older", "Newest" or "Clear" would highlight (and announce) every row as new.
+        <TraceTable key={listHref(project.id, filters)} projectId={project.id} traces={traces} />
       )}
 
       {(olderHref || filters.before) && (

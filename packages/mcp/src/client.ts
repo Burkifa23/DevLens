@@ -35,23 +35,35 @@ export function createDevLensClient(opts: { baseUrl: string; token: string; fetc
   const baseUrl = opts.baseUrl.replace(/\/+$/, "");
   const fetchFn = opts.fetch ?? fetch;
 
-  /** GETs `path` from the agent API and returns the body text, or the message to show instead. */
-  async function get(path: string): Promise<Result<string>> {
-    let res: Response;
+  /**
+   * GETs `path` from the agent API and returns the body text, or the message to show instead.
+   * `notFound` overrides the 404 message: on the trace list a 404 can only mean DEVLENS_URL
+   * points somewhere that isn't a DevLens dashboard.
+   */
+  async function get(path: string, notFound?: string): Promise<Result<string>> {
     try {
-      res = await fetchFn(`${baseUrl}${path}`, { headers: { authorization: `Bearer ${opts.token}` } });
+      const res = await fetchFn(`${baseUrl}${path}`, { headers: { authorization: `Bearer ${opts.token}` } });
+      if (res.status === 404 && notFound) return { ok: false, message: notFound };
+      if (!res.ok) return { ok: false, message: STATUS_MESSAGES[res.status] ?? `DevLens returned HTTP ${res.status}.` };
+      return { ok: true, value: await res.text() };
     } catch {
       return { ok: false, message: `Couldn't reach DevLens at ${baseUrl}.` };
     }
-    if (!res.ok) return { ok: false, message: STATUS_MESSAGES[res.status] ?? `DevLens returned HTTP ${res.status}.` };
-    return { ok: true, value: await res.text() };
   }
 
   return {
     baseUrl,
     async listFailedTraces(limit) {
-      const result = await get(`/api/v1/traces?errors=1&limit=${limit}`);
-      return result.ok ? { ok: true, value: JSON.parse(result.value) } : result;
+      const result = await get(`/api/v1/traces?errors=1&limit=${limit}`, `No DevLens agent API at ${baseUrl}. Check DEVLENS_URL.`);
+      if (!result.ok) return result;
+      // A 200 that isn't our JSON (an HTML page, a proxy) means DEVLENS_URL is wrong.
+      try {
+        const body = JSON.parse(result.value);
+        if (typeof body?.projectId === "string" && Array.isArray(body.traces)) return { ok: true, value: body };
+      } catch {
+        // fall through to the same message
+      }
+      return { ok: false, message: `Unexpected response from ${baseUrl}. Check DEVLENS_URL.` };
     },
     getTraceContext(traceId, format) {
       return get(`/api/v1/traces/${traceId}/context?format=${format}`);

@@ -52,9 +52,21 @@ describe("DevLens client", () => {
     for (const [status, message] of cases) {
       const { fn } = fakeFetch(status, { error: "x" });
       const client = createDevLensClient({ baseUrl: "http://x", token: TOKEN, fetch: fn });
-      expect(await client.listFailedTraces(5)).toEqual({ ok: false, message });
+      if (status !== 404) expect(await client.listFailedTraces(5)).toEqual({ ok: false, message });
       expect(await client.getTraceContext("f".repeat(32), "json")).toEqual({ ok: false, message });
     }
+  });
+
+  test("a 404 on the trace list means a wrong DEVLENS_URL, not a missing trace", async () => {
+    const { fn } = fakeFetch(404, "<html>Not found</html>");
+    const result = await createDevLensClient({ baseUrl: "http://localhost:3001/", token: TOKEN, fetch: fn }).listFailedTraces(5);
+    expect(result).toEqual({ ok: false, message: "No DevLens agent API at http://localhost:3001. Check DEVLENS_URL." });
+  });
+
+  test("a 200 that isn't the agent API's JSON is an error, not a throw", async () => {
+    const { fn } = fakeFetch(200, "<!doctype html><title>Some other site</title>");
+    const result = await createDevLensClient({ baseUrl: "http://x", token: TOKEN, fetch: fn }).listFailedTraces(5);
+    expect(result).toEqual({ ok: false, message: "Unexpected response from http://x. Check DEVLENS_URL." });
   });
 
   test("unreachable dashboard is a tool error", async () => {

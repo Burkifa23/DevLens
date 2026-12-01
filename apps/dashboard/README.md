@@ -247,6 +247,34 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why a separate rate limit from ingest?** An agent stuck in a loop could otherwise use up the 600 spans/min budget, and the instrumented app would start losing telemetry. Separate counters keep reading and writing from affecting each other.
 - **Why not reuse the session route with a token option?** That route's security story is "signed-in owner". Adding a second way in would make every check in it conditional. Two small routes sharing `parseContextQuery` and `contextResponse` give identical output with simpler rules each.
 
+## Live updates (Task 14)
+
+### How it works
+
+1. **Live trace list.** The list page's **Live updates** toggle (`LiveRefresh`) calls `router.refresh()` every 3 s. That re-runs the server page (same `listTraces` query, same URL filters) and React merges the new rows in, keeping scroll position and the search box. It polls only while `shouldPoll` holds: tab visible, first page (no `before`), and not paused. Coming back to the tab refreshes at once.
+2. **New rows.** `TraceTable` (now a client component) remembers the trace ids from its previous render. `newTraceIds` gives the ones that just arrived. Those rows get a 2 s neutral flash (`devlens-row-new`), and a hidden status line announces "1 new trace" to screen readers. The first render highlights nothing.
+3. **Graph draw-in.** For its first 1.5 s the explorer passes each node a delay of `drawDelayMs(depth)`: 80 ms per level, capped at 800 ms. Nodes fade in root first, edges fade in with their child, and failing nodes and edges switch from neutral to red after they appear, so the failure lights up last. After that the delays are dropped, so collapsing, expanding or toggling focus never replays it. Nothing waits for the animation: clicks work straight away, and the `data-testid`s are unchanged.
+4. **Reduced motion.** One global `@media (prefers-reduced-motion: reduce)` rule in `globals.css` cuts every animation and transition to an instant, with `!important` so it also beats the explorer's inline animation styles. With macOS "Reduce motion" on, everything simply appears.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `lib/live.ts` | `LIVE_INTERVAL_MS`, `shouldPoll`, `newTraceIds`, `drawDelayMs`: the rules, as plain testable functions |
+| `components/live-refresh.tsx` | The toggle and the polling loop; tab visibility via `useSyncExternalStore` |
+| `components/trace-table.tsx` | Trace rows (moved from the page), new-row highlight and announcement |
+| `components/trace-explorer.tsx`, `components/span-node.tsx` | First-draw delays and the red-last failure path |
+| `app/globals.css` | Keyframes and the global reduced-motion rule |
+| `test/live.test.ts` | Polling conditions, new-row detection, draw delays |
+
+### Viva questions
+
+- **Why polling and not WebSockets or server-sent events?** Push needs a long-lived connection and something to push from. Postgres `LISTEN/NOTIFY` doesn't work reliably through Neon's connection pooler, and free hosting doesn't like long-lived connections. A refresh every 3 s is simple, works everywhere, and a few seconds of delay is fine for a debugging tool.
+- **What does polling cost the database?** One grouped query per open, visible list tab every 3 s. Hidden tabs, "Older" pages and paused lists send nothing, so Neon can scale to zero when nobody is watching.
+- **Why does the first render highlight nothing?** Every row would be "new" to an empty memory, so opening the page would flash the whole table. Only rows that arrive after the first render are highlighted.
+- **How is reduced motion honoured, including the inline animation styles?** A global media query sets every animation and transition to near-zero duration and zero delay with `!important`. `!important` in a stylesheet beats an inline `style` without it, so the explorer's per-node animations are covered too.
+- **Why does the failing path turn red last?** It draws the eye to the failure at the end of the animation, after you've seen the whole path. Red stays reserved for errors, so new-row highlights are neutral.
+
 ## Design tokens
 
 Defined in `app/globals.css` and used as Tailwind classes, e.g. `text-status-error`, `bg-kind-database/10`.

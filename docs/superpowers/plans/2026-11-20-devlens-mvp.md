@@ -802,7 +802,7 @@ test("maps 401 to a rotation hint and never echoes the token", ...)  // JSON.str
   - `<TraceTable projectId traces />` client component: same markup as today; rows in `newTraceIds` get a ~2 s highlight class; a polite live region announces "N new trace(s)".
   - Explorer: on first mount only, nodes get `animation-delay: drawDelayMs(depth)`; failure-path red border/edge colour transitions in after the node's delay. `data-testid`s unchanged; interaction never blocked by animation.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```ts
 test("polls only on a visible, unpaused first page", () => {
@@ -819,12 +819,12 @@ test("draw delays grow with depth and cap at 800 ms", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/live.test.ts` — Expected: FAIL.
-- [ ] **Step 3: Implement** `lib/live.ts`, the reduced-motion rule in `globals.css`, `LiveRefresh`, `TraceTable`; wire into the list page (`firstPage = !filters.before`).
-- [ ] **Step 4: Implement** the explorer draw-in (cut first if short on time).
-- [ ] **Step 5: Run** `pnpm --filter dashboard test && pnpm --filter dashboard typecheck && pnpm --filter dashboard lint` — PASS. Manual: dashboard and demo side by side; a click in the demo appears highlighted within ~3 s; filters survive refresh; no requests while the tab is hidden (Network panel); with macOS "Reduce motion" on, nothing animates.
-- [ ] **Step 6: Docs** — README section (How it works, Key files, Viva questions incl. "why polling and not WebSockets?", "what does polling cost Neon?", "how is reduced motion honoured?").
-- [ ] **Step 7: Commit (authorized)** `feat(dashboard): live trace list and graph draw-in`
+- [x] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/live.test.ts` — Expected: FAIL.
+- [x] **Step 3: Implement** `lib/live.ts`, the reduced-motion rule in `globals.css`, `LiveRefresh`, `TraceTable`; wire into the list page (`firstPage = !filters.before`).
+- [x] **Step 4: Implement** the explorer draw-in (cut first if short on time).
+- [ ] **Step 5: Run** (automated part done 2026-11-30: tests, typecheck, lint; manual browser check handed to Albert, see ledger) `pnpm --filter dashboard test && pnpm --filter dashboard typecheck && pnpm --filter dashboard lint` — PASS. Manual: dashboard and demo side by side; a click in the demo appears highlighted within ~3 s; filters survive refresh; no requests while the tab is hidden (Network panel); with macOS "Reduce motion" on, nothing animates.
+- [x] **Step 6: Docs** — README section (How it works, Key files, Viva questions incl. "why polling and not WebSockets?", "what does polling cost Neon?", "how is reduced motion honoured?").
+- [x] **Step 7: Commit (authorized)** `feat(dashboard): live trace list and graph draw-in`
 
 ---
 

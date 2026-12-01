@@ -9,11 +9,19 @@ import { Button } from "@/components/ui/button";
 import { SpanInspector } from "@/components/span-inspector";
 import { SpanNode, SpanNodeActions, type SpanFlowNode } from "@/components/span-node";
 import { TraceWaterfall } from "@/components/trace-waterfall";
+import { drawDelayMs } from "@/lib/live";
 import { defaultCollapsed, failurePath, spanDepths, toFlow } from "@/lib/trace-graph";
 import { cn } from "cn";
 
 // Defined once, outside the component: React Flow warns if nodeTypes is a new object each render.
 const nodeTypes = { span: SpanNode };
+
+/**
+ * How long the first-draw animation styles stay on (Task 14): the longest draw is an 800 ms delay,
+ * 200 ms of fade-in and 400 ms of red, so 1.5 s covers it. After that, nodes that appear on
+ * expand or focus changes show up at once instead of replaying the draw.
+ */
+const DRAW_IN_MS = 1500;
 
 type ExportState = { status: "idle" | "pending" | "done" | "error"; message?: string };
 
@@ -92,6 +100,12 @@ export function TraceExplorer({
   const [selected, setSelected] = useState<string[]>([]);
   const [tab, setTab] = useState<"graph" | "timeline">("graph");
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
+  // Task 14 draw-in: on for the first second after the explorer opens, then off for good.
+  const [drawIn, setDrawIn] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setDrawIn(false), DRAW_IN_MS);
+    return () => clearTimeout(timer);
+  }, []);
   const canvasRef = useRef<HTMLElement>(null);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
@@ -120,12 +134,26 @@ export function TraceExplorer({
     [flow.nodes, selectedSet],
   );
   const onPath = useMemo(() => new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id)), [flow.nodes]);
+  const depths = useMemo(() => spanDepths(spans), [spans]);
+  const drawDelays = useMemo(
+    () => (drawIn ? new Map(spans.map((s) => [s.id, drawDelayMs(depths.get(s.id) ?? 0)])) : null),
+    [drawIn, spans, depths],
+  );
   const edges: Edge[] = useMemo(
     () =>
-      flow.edges.map((e) =>
-        onPath.has(e.source) && onPath.has(e.target) ? { ...e, style: { stroke: "var(--status-error)", strokeWidth: 2 } } : e,
-      ),
-    [flow.edges, onPath],
+      flow.edges.map((e) => {
+        const failing = onPath.has(e.source) && onPath.has(e.target);
+        // During the first draw an edge fades in with its child node; a failing edge turns red after.
+        const delay = drawDelays?.get(e.target);
+        const animation =
+          delay === undefined
+            ? undefined
+            : `devlens-fade-in 200ms ease-out ${delay}ms backwards` +
+              (failing ? `, devlens-fail-stroke 400ms ease-out ${delay + 200}ms backwards` : "");
+        const style = { ...(failing && { stroke: "var(--status-error)", strokeWidth: 2 }), ...(animation && { animation }) };
+        return failing || animation ? { ...e, style } : e;
+      }),
+    [flow.edges, onPath, drawDelays],
   );
 
   // A selection without the failing span exports little; the status line says so.
@@ -134,7 +162,6 @@ export function TraceExplorer({
       ? spans.find((s) => s.id === failureSpanId)
       : undefined;
 
-  const depths = useMemo(() => spanDepths(spans), [spans]);
   const selectedSpans = useMemo(
     () =>
       spans
@@ -264,7 +291,7 @@ export function TraceExplorer({
               aria-labelledby="tab-graph"
               className="h-[65vh] min-h-96 overflow-hidden rounded-lg border [color-scheme:light_dark]"
             >
-              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse }}>
+              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, drawDelays }}>
                 <ReactFlow
                   // Remount when focus changes so the view re-fits the new set of nodes.
                   key={String(focusFailure)}

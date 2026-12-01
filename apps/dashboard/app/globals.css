@@ -155,3 +155,40 @@
     @apply font-sans;
   }
 }
+/* Task 14 motion. All of it is decoration: the content is usable before, during and without it. */
+
+/* A trace row that arrived with a live refresh: a soft neutral flash that fades out (red stays for errors). */
+@keyframes devlens-row-new {
+  from { background-color: color-mix(in oklch, var(--foreground) 14%, transparent); }
+}
+.devlens-row-new { animation: devlens-row-new 2s ease-out; }
+
+/* Graph draw-in, applied inline by the explorer with a per-depth delay (lib/live.ts drawDelayMs). */
+@keyframes devlens-node-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
+@keyframes devlens-fade-in {
+  from { opacity: 0; }
+}
+/* Failing nodes and edges start neutral and turn red after they appear: the failure lights up last. */
+@keyframes devlens-fail-border {
+  from { border-color: var(--border); }
+}
+@keyframes devlens-fail-stroke {
+  from { stroke: var(--border); }
+}
+
+/*
+ * Honour the OS "reduce motion" setting everywhere: animations and transitions finish instantly,
+ * so everything appears in its final state. !important beats the explorer's inline animations.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

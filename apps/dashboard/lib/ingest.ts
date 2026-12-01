@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db";
 import { hashKey } from "@/lib/projects";
 import { allowSpans } from "@/lib/rate-limit";
 
-const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+/** The largest request body either ingest endpoint reads: 1 MiB. */
+export const MAX_BODY_BYTES = 1024 * 1024;
 
 /** JSON response; `corsOrigin` is echoed back only once the request's Origin has been verified for this project. */
 function reply(status: number, body: unknown, corsOrigin?: string): Response {
@@ -20,12 +21,13 @@ function reply(status: number, body: unknown, corsOrigin?: string): Response {
  * Reads the request body but gives up as soon as it passes `max` bytes.
  * Checking Content-Length alone isn't enough: a client can omit it or lie, and
  * buffering the whole body first would let one request use unbounded memory.
- * Returns null when the body is too large.
+ * Returns null when the body is too large. Bytes, because the OTLP endpoint
+ * (lib/otlp/ingest.ts) also receives protobuf; `/api/ingest` decodes them as text.
  */
-async function readBodyWithLimit(req: Request, max: number): Promise<string | null> {
+export async function readBodyBytes(req: Request, max: number): Promise<Uint8Array | null> {
   const declared = Number(req.headers.get("content-length"));
   if (declared > max) return null;
-  if (!req.body) return "";
+  if (!req.body) return new Uint8Array();
 
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -40,11 +42,11 @@ async function readBodyWithLimit(req: Request, max: number): Promise<string | nu
     }
     chunks.push(value);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  return Buffer.concat(chunks);
 }
 
 /** Finds the project a key belongs to: public keys are stored as-is, secret keys only as their SHA-256 hash. */
-async function findProjectByKey(key: string): Promise<{ projectId: string; source: IngestSource; allowedOrigins: string[] } | null> {
+export async function findProjectByKey(key: string): Promise<{ projectId: string; source: IngestSource; allowedOrigins: string[] } | null> {
   if (key.startsWith("pk_")) {
     const p = await prisma.project.findUnique({ where: { publicKey: key }, select: { id: true, allowedOrigins: true } });
     return p && { projectId: p.id, source: "browser-public", allowedOrigins: p.allowedOrigins };
@@ -57,7 +59,7 @@ async function findProjectByKey(key: string): Promise<{ projectId: string; sourc
 }
 
 /** Maps a sanitized wire span to a database row, adding the server-derived provenance. */
-function toRow(span: Span, projectId: string, ingestSource: IngestSource) {
+export function toRow(span: Span, projectId: string, ingestSource: IngestSource) {
   return {
     projectId,
     id: span.id,
@@ -97,8 +99,9 @@ function toRow(span: Span, projectId: string, ingestSource: IngestSource) {
  * Returns `202 { accepted }`, where accepted counts newly stored spans.
  */
 export async function handleIngest(req: Request): Promise<Response> {
-  const text = await readBodyWithLimit(req, MAX_BODY_BYTES);
-  if (text === null) return reply(413, { error: "Body too large (max 1 MiB)" });
+  const bytes = await readBodyBytes(req, MAX_BODY_BYTES);
+  if (bytes === null) return reply(413, { error: "Body too large (max 1 MiB)" });
+  const text = new TextDecoder().decode(bytes);
 
   let json: unknown;
   try {

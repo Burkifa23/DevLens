@@ -28,6 +28,8 @@ test("the landing page offers both paths and previews a failing trace", async ({
 test("arrow keys reach an off-screen node by panning the graph, not scrolling the canvas", async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 900 }); // narrower than the graph at its minimum zoom
   await page.goto(`${state.dashboard}/demo`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("tab", { name: "Graph" }).click(); // narrow screens open on the Timeline
   await page.getByTestId("span-node").first().focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
   const target = page.getByTestId("span-node-error");
@@ -113,10 +115,18 @@ test("the landing page says which stacks DevLens works with, and the docs picker
   for (const name of ["React", "Python", "Java", ".NET", "Go", "PHP", "Ruby", "PostgreSQL"]) {
     await expect(stacks.getByText(name, { exact: true })).toBeVisible();
   }
-  await stacks.getByRole("link", { name: "Connect yours" }).click();
+  await stacks.getByRole("link", { name: "Connect a backend" }).click();
   await page.waitForLoadState("networkidle"); // the picker is interactive once React has hydrated
   await page.getByText("Java / Kotlin", { exact: true }).click(); // the visible label, as a user would
   await expect(page.getByRole("radio", { name: "Java / Kotlin" })).toBeChecked();
   await expect(page.getByText("java -javaagent:opentelemetry-javaagent.jar -jar my-api.jar")).toBeVisible();
   await expect(page.getByText(/OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=".*\/api\/otlp\/v1\/traces"/)).toBeVisible();
+});
+
+test("on a phone, a trace opens on the Timeline (a vertical list), with the graph one tap away", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${state.dashboard}/demo`);
+  await expect(page.getByRole("tab", { name: "Timeline" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Graph" }).click();
+  await expect(page.getByTestId("span-node-error")).toBeVisible();
 });

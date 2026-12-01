@@ -13,10 +13,10 @@ import type { Edge, Node } from "@xyflow/react";
 import type { SpanKind, StoredSpan } from "@devlenshq/shared";
 
 /** Width and height of one span node in the graph, in pixels. */
-export const NODE_WIDTH = 240;
+export const NODE_WIDTH = 264;
 export const NODE_HEIGHT = 88;
 /** Horizontal space between two columns of the lane layout, in pixels. */
-export const COLUMN_GAP = 56;
+export const COLUMN_GAP = 40;
 /** Height of one lane (Browser, Server or Database), in pixels; nodes sit centred in it. */
 export const LANE_HEIGHT = 136;
 
@@ -57,6 +57,8 @@ export type SpanNodeData = {
   hiddenChildren: number;
   lane: Lane;
   column: number;
+  /** Position in reading (tree) order: Left/Right arrow keys move to the previous/next step. */
+  order: number;
   offsetPct: number;
   widthPct: number;
 };
@@ -246,10 +248,15 @@ function timing(spans: StoredSpan[]): (span: StoredSpan) => { offsetPct: number;
  * Converts spans into React Flow nodes and edges in the lane layout:
  *
  * - Row: the span's lane (`laneOf`), Browser on top, then Server, then Database.
- * - Column: the span's position in tree order (parent before children, children by start
- *   time), counting only the spans that are visible. Every span gets its own column, so two
- *   nodes can never overlap, and the graph reads left to right as click → request → handler
- *   → query. Hiding spans (collapse, focus) closes the gaps instead of leaving holes.
+ * - Column: spans are placed in tree order (parent before children, children by start time),
+ *   counting only the visible ones. A span in the same lane as its parent goes one column to
+ *   its right; a span in another lane (the request below its fetch, the query below its
+ *   function) goes straight under or over its parent, in the same column, when that lane has
+ *   room there. Within a lane every span still gets its own column, so nodes never overlap, and
+ *   a typical failing path (click → fetch → request → function → query) takes 3 columns instead
+ *   of 5: it fits a desktop canvas at a readable size. Hiding spans closes the gaps.
+ * - Edges into another lane in the same column run vertically (bottom → top, or top → bottom
+ *   going up); every other edge runs right → left. `sourceHandle`/`targetHandle` name the sides.
  *
  * - A span whose parent can't be used (missing from the set, or part of a parent loop)
  *   becomes a root with `orphan: true`.
@@ -285,10 +292,31 @@ export function toFlow(
     }
   }
 
+  // Columns: see the doc comment. `nextFree` is the first unused column of each lane.
+  const byId = new Map(spans.map((s) => [s.id, s]));
+  const nextFree = new Map<Lane, number>();
+  const columnOf = new Map<string, number>();
+  for (const span of visible) {
+    const lane = laneOf(span.kind);
+    const parent = tree.depths.get(span.id)! > 0 && visibleIds.has(span.parentSpanId!) ? byId.get(span.parentSpanId!)! : undefined;
+    const wanted = parent === undefined ? 0 : columnOf.get(parent.id)! + (laneOf(parent.kind) === lane ? 1 : 0);
+    const column = Math.max(wanted, nextFree.get(lane) ?? 0);
+    columnOf.set(span.id, column);
+    nextFree.set(lane, column + 1);
+  }
+  for (const edge of edges) {
+    const [source, target] = [byId.get(edge.source)!, byId.get(edge.target)!];
+    const down = LANES.indexOf(laneOf(target.kind)) - LANES.indexOf(laneOf(source.kind));
+    const vertical = down !== 0 && columnOf.get(source.id) === columnOf.get(target.id);
+    edge.sourceHandle = vertical ? (down > 0 ? "bottom" : "top") : "right";
+    edge.targetHandle = vertical ? (down > 0 ? "top" : "bottom") : "left";
+  }
+
   const barOf = timing(spans);
-  const nodes = visible.map((span, column): Node<SpanNodeData> => {
+  const nodes = visible.map((span, order): Node<SpanNodeData> => {
     const collapsed = opts.collapsed.has(span.id);
     const lane = laneOf(span.kind);
+    const column = columnOf.get(span.id)!;
     return {
       id: span.id,
       type: "span",
@@ -305,6 +333,7 @@ export function toFlow(
         hiddenChildren: collapsed ? subtreeSize.get(span.id)! - 1 : 0,
         lane,
         column,
+        order,
         ...barOf(span),
       },
     };
@@ -315,7 +344,7 @@ export function toFlow(
 /**
  * Which node the arrow keys move focus to from `fromId`, or `null` when there is none that way.
  *
- * - Left / Right: the node in the previous / next column (each column holds exactly one node).
+ * - Left / Right: the previous / next step in reading order (a column can hold one node per lane).
  * - Up / Down: a node in the lane above / below, the one in the nearest column (ties go to
  *   the earlier column). Empty lanes are skipped, so Down from Browser can reach Database.
  *
@@ -328,10 +357,10 @@ export function neighbour(
 ): string | null {
   const from = nodes.find((n) => n.id === fromId);
   if (!from) return null;
-  const { column, lane } = from.data;
+  const { column, lane, order } = from.data;
   if (key === "ArrowLeft" || key === "ArrowRight") {
-    const target = column + (key === "ArrowRight" ? 1 : -1);
-    return nodes.find((n) => n.data.column === target)?.id ?? null;
+    const target = order + (key === "ArrowRight" ? 1 : -1);
+    return nodes.find((n) => n.data.order === target)?.id ?? null;
   }
   const step = key === "ArrowDown" ? 1 : -1;
   for (let l = LANES.indexOf(lane) + step; l >= 0 && l < LANES.length; l += step) {

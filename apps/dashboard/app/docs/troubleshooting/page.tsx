@@ -118,7 +118,7 @@ export default function Troubleshooting() {
       <p>
         A Python, Java or Go step with no file and line: set <code>devlens.repo_root</code> in{" "}
         <code>OTEL_RESOURCE_ATTRIBUTES</code> to your repository&apos;s path, so stack-trace paths can be made
-        relative. See <Link href="/docs/other-languages#setup">Other languages</Link>.
+        relative. See <Link href="/docs/other-languages#setup">Connect a backend</Link>.
       </p>
 
       <H2 id="missing-parent">A card has a dashed border</H2>

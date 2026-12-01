@@ -108,9 +108,12 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
 
   return (
     <>
-      {/* Handles are where edges attach: the graph reads left to right, so parents connect from
-          the right side and children from the left. */}
-      <Handle type="target" position={Position.Left} isConnectable={false} className="opacity-0!" />
+      {/* Handles are where edges attach. The graph reads left to right (parent's right side to
+          child's left side); a step into another lane in the same column connects vertically
+          (bottom to top going down). toFlow names the sides on each edge. */}
+      <Handle id="left" type="target" position={Position.Left} isConnectable={false} className="opacity-0!" />
+      <Handle id="top" type="target" position={Position.Top} isConnectable={false} className="opacity-0!" />
+      <Handle id="bottom" type="target" position={Position.Bottom} isConnectable={false} className="opacity-0!" />
       <button
         type="button"
         data-testid={rootCause ? "span-node-error" : "span-node"}
@@ -126,7 +129,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
         }}
         style={drawStyle}
         className={cn(
-          "nodrag relative grid h-[88px] w-60 content-center gap-1.5 rounded-xl border bg-card px-3 text-left text-card-foreground shadow-sm outline-none transition-opacity",
+          "nodrag relative grid h-[88px] w-[264px] content-center gap-1.5 rounded-xl border bg-card px-3 text-left text-card-foreground shadow-sm outline-none transition-opacity",
           "focus-visible:ring-3 focus-visible:ring-ring/50",
           // The root cause is the only filled node: an inverted slab (black in light mode, white in
           // dark). Spans the error merely passed through keep an outline (their red chip still
@@ -148,13 +151,14 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
           <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-md", rootCause ? "bg-background/15" : kind.tile)}>
             <Icon className="size-3.5" />
           </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{span.name}</span>
+          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{span.name}</span>
           {chip && (
             <span
               className={cn(
                 "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs leading-none",
                 // On the slab the code chip is solid red: the one place red sits on the root cause.
-                rootCause ? "bg-status-error text-white" : failed ? "bg-status-error/15 text-status-error" : "bg-muted text-muted-foreground",
+                // White on the light-mode red, near-black on the brighter dark-mode red: ≥4.5:1 in both.
+                rootCause ? "bg-status-error text-white dark:text-background" : failed ? "bg-status-error/15 text-status-error" : "bg-muted text-muted-foreground",
               )}
             >
               {chip}
@@ -180,7 +184,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
           <span
             aria-hidden
             className={cn(
-              "absolute -right-2.5 -top-2.5 grid size-6 place-items-center rounded-full border text-[11px] font-bold",
+              "absolute -right-2.5 -top-2.5 grid size-6 place-items-center rounded-full border text-xs font-bold",
               current ? "border-foreground bg-foreground text-background" : "bg-background text-muted-foreground",
             )}
           >
@@ -195,7 +199,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
         {rootCause && (
           <span
             aria-hidden
-            className="absolute -top-2.5 left-3 rounded-full bg-status-error px-2 py-0.5 text-[11px] font-semibold leading-none text-white dark:text-background"
+            className="absolute -top-2.5 left-3 rounded-full bg-status-error px-2 py-0.5 text-xs font-semibold leading-none text-white dark:text-background"
           >
             Root cause
           </span>
@@ -212,7 +216,9 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
           </span>
         )}
       </button>
-      <Handle type="source" position={Position.Right} isConnectable={false} className="opacity-0!" />
+      <Handle id="right" type="source" position={Position.Right} isConnectable={false} className="opacity-0!" />
+      <Handle id="bottom" type="source" position={Position.Bottom} isConnectable={false} className="opacity-0!" />
+      <Handle id="top" type="source" position={Position.Top} isConnectable={false} className="opacity-0!" />
     </>
   );
 }

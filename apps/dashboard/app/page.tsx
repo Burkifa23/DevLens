@@ -119,7 +119,7 @@ const STACKS: Array<{ layer: string; items: Array<{ slug: StackSlug; name: strin
       { slug: "php", name: "PHP" },
       { slug: "ruby", name: "Ruby" },
     ],
-    note: "Next.js through the DevLens SDK, everything else through OpenTelemetry, mostly with no code changes.",
+    note: "Next.js through the DevLens SDK. Everything else through OpenTelemetry, the open standard for tracing that every major language supports, mostly with no code changes.",
   },
   {
     layer: "Database",
@@ -146,7 +146,7 @@ function WorksWith() {
           Works with your stack
         </h2>
         <Link href="/docs/other-languages" className="text-sm font-medium underline underline-offset-4">
-          Connect yours
+          Connect a backend
         </Link>
       </div>
       <dl className="grid gap-6 border-t pt-6 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-8">

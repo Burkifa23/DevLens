@@ -37,10 +37,12 @@ const DRAW_IN_MS = 1500;
 /**
  * How the graph fits its canvas. The lane layout is always three lanes tall but grows wider
  * with every span, so "fit everything" on a long trace or a phone would shrink nodes until
- * their text is unreadable. `minZoom` stops the fit at three-quarter size (node titles stay
- * about 10 px); beyond that you pan (or use the minimap) to see the rest.
+ * their text is unreadable. `minZoom` stops the fit at three-quarter size (titles stay about
+ * 11 px); beyond that you pan (or use the minimap). `maxZoom` 1 keeps a short trace at its real
+ * size instead of blowing it up. The compact lane layout means a typical failing path fits a
+ * desktop canvas at full size.
  */
-const FIT_VIEW = { padding: 0.2, minZoom: 0.75 };
+const FIT_VIEW = { padding: 0.12, minZoom: 0.75, maxZoom: 1 };
 
 /**
  * Pans sideways so span `id` is in view without showing empty canvas past either end of the
@@ -215,6 +217,14 @@ export function TraceExplorer({
     return () => clearTimeout(timer);
   }, [playing, looping, stepIndex, steps.length]);
 
+  // Phones: a horizontal graph shows little at a readable size, so trace pages open on the
+  // Timeline (a vertical list); the graph is one tap away. Not on the landing page's story.
+  useEffect(() => {
+    if (autoplay || !window.matchMedia("(max-width: 639px)").matches) return;
+    const timer = setTimeout(() => setTab("timeline"), 0);
+    return () => clearTimeout(timer);
+  }, [autoplay]);
+
   // The landing page's self-playing story: starts shortly after load (so the server-rendered page
   // and the first client render agree), never under reduced motion, and loops until interrupted.
   useEffect(() => {
@@ -296,7 +306,11 @@ export function TraceExplorer({
     () => flow.nodes.map((n) => ({ ...n, type: "span" as const, selected: n.id === inspected })),
     [flow.nodes, inspected],
   );
-  const nodes: Node[] = useMemo(() => [...laneBands(spanNodes.length), ...spanNodes], [spanNodes]);
+  // Lane bands span every column in use (a column can hold one node per lane).
+  const nodes: Node[] = useMemo(
+    () => [...laneBands(Math.max(0, ...spanNodes.map((n) => n.data.column)) + 1), ...spanNodes],
+    [spanNodes],
+  );
   const spanById = useMemo(() => new Map(spans.map((s) => [s.id, s])), [spans]);
 
   /**

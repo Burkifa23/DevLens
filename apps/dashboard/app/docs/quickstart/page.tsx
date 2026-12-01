@@ -57,7 +57,7 @@ export default async function Quickstart() {
       <p>
         Choose what your backend is written in. Next.js apps use the DevLens SDKs, which record the browser, the
         server and Prisma queries. Every other backend uses OpenTelemetry, the industry standard, and for most
-        languages that needs no code changes (see <Link href="/docs/other-languages">Other languages</Link>). The same
+        languages that needs no code changes (see <Link href="/docs/other-languages">Connect a backend</Link>). The same
         picker appears in your project with its keys filled in.
       </p>
       <ConnectBackend keys={{ origin, publicKey: "pk_…" }} />

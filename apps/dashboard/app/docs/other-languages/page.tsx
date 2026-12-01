@@ -4,7 +4,7 @@ import { DocPage, H2 } from "@/components/doc-page";
 import { ConnectBackend } from "@/components/connect-backend";
 import { requestOrigin } from "@/lib/request-origin";
 
-export const metadata: Metadata = { title: "Other languages · Docs" };
+export const metadata: Metadata = { title: "Connect a backend · Docs" };
 
 /**
  * /docs/other-languages: sending traces from any backend through OpenTelemetry (OTLP), how the
@@ -15,7 +15,7 @@ export default async function OtherLanguages() {
   return (
     <DocPage
       href="/docs/other-languages"
-      title="Other languages"
+      title="Connect a backend"
       lead="Any backend that uses OpenTelemetry can send its traces to DevLens: Python, Go, Java, .NET, Ruby, PHP, Node and more. Keep your usual OpenTelemetry setup and point it here."
     >
       <H2 id="setup">Point OpenTelemetry at DevLens</H2>

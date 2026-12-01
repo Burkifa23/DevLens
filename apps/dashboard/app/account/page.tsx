@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { auth, signOut } from "@/auth";
+import { auth, githubLoginEnabled, signOut } from "@/auth";
 import { AppHeader } from "@/components/app-header";
 import { SettingsSection } from "@/components/settings-section";
 import { Button } from "@/components/ui/button";
@@ -38,8 +38,8 @@ export default async function AccountPage() {
           <SettingsSection title="Logged in as" description="Your DevLens account.">
             <p className="font-medium">{session?.user?.email}</p>
             <p className="text-muted-foreground">
-              {user.passwordHash ? "You can log in with your email and password" : "You log in with GitHub"}, or with GitHub
-              when it is set up on this server, using the same email.
+              {user.passwordHash ? "You log in with your email and password." : "You log in with GitHub."}
+              {githubLoginEnabled && user.passwordHash && " You can also use Continue with GitHub, if your GitHub account has this email."}
             </p>
           </SettingsSection>
           <SettingsSection title="Log out" description="Ends the session in this browser.">

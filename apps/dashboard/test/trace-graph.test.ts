@@ -95,12 +95,26 @@ describe("trace graph (edge cases)", () => {
     expect(nodes.every((n) => n.type === "span" && n.width === NODE_WIDTH && n.height === NODE_HEIGHT)).toBe(true);
   });
 
-  test("lanes follow span kind and columns follow tree order", () => {
+  test("lanes follow span kind; a step into another lane sits under its parent, so the path is compact", () => {
     const { nodes } = toFlow(registrationTrace, { collapsed: new Set(), focusFailure: false });
+    // click → fetch (browser), the request drops under the fetch, the query under the function.
     expect(nodes.map((n) => [n.data.lane, n.data.column])).toEqual([
-      ["browser", 0], ["browser", 1], ["server", 2], ["server", 3], ["database", 4],
+      ["browser", 0], ["browser", 1], ["server", 1], ["server", 2], ["database", 2],
     ]);
-    expect(nodes[4].position).toEqual({ x: 4 * (NODE_WIDTH + COLUMN_GAP), y: 2 * LANE_HEIGHT + (LANE_HEIGHT - NODE_HEIGHT) / 2 });
+    expect(nodes.map((n) => n.data.order)).toEqual([0, 1, 2, 3, 4]); // reading order, for the arrow keys
+    expect(nodes[4].position).toEqual({ x: 2 * (NODE_WIDTH + COLUMN_GAP), y: 2 * LANE_HEIGHT + (LANE_HEIGHT - NODE_HEIGHT) / 2 });
+    expect(new Set(nodes.map((n) => `${n.position.x},${n.position.y}`)).size).toBe(nodes.length); // no overlap
+  });
+
+  test("an edge into another lane runs straight down from the parent; one in the same lane runs right", () => {
+    const { edges } = toFlow(registrationTrace, { collapsed: new Set(), focusFailure: false });
+    const handles = edges.map((e) => [e.sourceHandle, e.targetHandle]);
+    expect(handles).toEqual([
+      ["right", "left"], // click → fetch, both in Browser
+      ["bottom", "top"], // fetch → request, Browser down to Server
+      ["right", "left"], // request → function, both in Server
+      ["bottom", "top"], // function → query, Server down to Database
+    ]);
   });
 
   test("server-only trace draws in Server/Database lanes only", () => {
@@ -111,12 +125,12 @@ describe("trace graph (edge cases)", () => {
 
   test("collapsed descendants take no columns", () => {
     const { nodes } = toFlow(registrationTrace, { collapsed: new Set([registrationTrace[2].id]), focusFailure: false });
-    expect(nodes.map((n) => n.data.column)).toEqual([0, 1, 2]);
+    expect(nodes.map((n) => n.data.column)).toEqual([0, 1, 1]);
   });
 
   test("orphans keep a column and no position is shared", () => {
     const { nodes } = toFlow(serverOnlyTrace, { collapsed: new Set(), focusFailure: false });
-    expect(nodes.map((n) => n.data.column)).toEqual([0, 1, 2]);
+    expect(new Set(nodes.map((n) => `${n.position.x},${n.position.y}`)).size).toBe(nodes.length);
     expect(nodes[0].data.orphan).toBe(true);
   });
 
@@ -129,10 +143,11 @@ describe("trace graph (edge cases)", () => {
     }
   });
 
-  test("neighbour moves by column and across lanes", () => {
+  test("neighbour: left/right follow reading order, up/down move between lanes", () => {
     const { nodes } = toFlow(registrationTrace, { collapsed: new Set(), focusFailure: false });
     const ids = nodes.map((n) => n.id);
     expect(neighbour(nodes, ids[1], "ArrowRight")).toBe(ids[2]);
+    expect(neighbour(nodes, ids[2], "ArrowLeft")).toBe(ids[1]);
     expect(neighbour(nodes, ids[0], "ArrowLeft")).toBeNull();
     expect(neighbour(nodes, ids[1], "ArrowDown")).toBe(ids[2]); // nearest server node
     expect(neighbour(nodes, ids[4], "ArrowDown")).toBeNull();

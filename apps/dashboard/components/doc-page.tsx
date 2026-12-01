@@ -13,7 +13,7 @@ export function DocPage({ href, title, lead, children }: { href: string; title: 
     <article className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8">
       <header className="grid gap-3">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-        <p className="max-w-[65ch] text-lg text-muted-foreground">{lead}</p>
+        <p className="max-w-[38rem] text-lg text-muted-foreground">{lead}</p>
       </header>
       <div className="docs-prose grid-cols-1">{children}</div>
       {(prev || next) && (

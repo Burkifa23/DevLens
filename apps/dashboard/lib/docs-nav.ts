@@ -7,7 +7,7 @@ export type DocPage = { href: string; title: string; summary: string };
 export const DOCS: readonly DocPage[] = [
   { href: "/docs", title: "Overview", summary: "What DevLens records, and how a click becomes a trace." },
   { href: "/docs/quickstart", title: "Quickstart", summary: "Connect your app, in any language, and record your first trace." },
-  { href: "/docs/other-languages", title: "Other languages", summary: "Send traces from Python, Go, Java, .NET and more with OpenTelemetry." },
+  { href: "/docs/other-languages", title: "Connect a backend", summary: "Send traces from Python, Java, .NET, Go, PHP, Ruby and more with OpenTelemetry." },
   { href: "/docs/reading-a-trace", title: "Reading a trace", summary: "The trace list, the graph, the walk-through and the timeline." },
   { href: "/docs/ai-agents", title: "Handing off to AI", summary: "Copy the context, or let your agent fetch it over MCP." },
   { href: "/docs/security", title: "Security and privacy", summary: "Keys, what is stored, and what never is." },

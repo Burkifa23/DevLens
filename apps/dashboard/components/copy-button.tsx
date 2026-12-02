@@ -10,18 +10,24 @@ import { Button } from "@/components/ui/button";
  * start of `label`, so speech input can still say what it sees).
  */
 export function CopyButton({ value, label = "Copy", short }: { value: string; label?: string; short?: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function copy() {
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(value);
+      setState("copied");
+    } catch {
+      // Clipboard blocked (permissions, an insecure page): say so, so the text can be selected by hand.
+      setState("failed");
+    }
+    setTimeout(() => setState("idle"), 2500);
   }
 
+  const shown = state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy: select the text" : (short ?? label);
   return (
-    <Button type="button" variant="outline" size="sm" onClick={copy} aria-label={`${label}: ${copied ? "copied" : "copy to clipboard"}`}>
-      {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-      <span aria-live="polite">{copied ? "Copied" : (short ?? label)}</span>
+    <Button type="button" variant="outline" size="sm" onClick={copy} className="pointer-coarse:h-11" aria-label={`${label}: ${state === "copied" ? "copied" : state === "failed" ? "couldn't copy, select the text instead" : "copy to clipboard"}`}>
+      {state === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
+      <span aria-live="polite">{shown}</span>
     </Button>
   );
 }

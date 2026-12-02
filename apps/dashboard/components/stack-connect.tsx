@@ -1,21 +1,28 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { StackLogo } from "@/components/stack-logos";
-import { BACKENDS, landingSteps, type BackendId } from "@/lib/connect-backends";
+import { Button } from "@/components/ui/button";
+import { BACKENDS, landingSteps, type BackendId, type LandingStep } from "@/lib/connect-backends";
 import { cn } from "cn";
+
+/** Steps longer than this show their first lines, with "Show all" for the rest. */
+const PREVIEW_LINES = 6;
 
 /**
  * The landing page's "Connect your stack": pick a backend, see its real setup in three steps,
- * each with its own Copy. The same steps as the dashboard's Connect a backend picker, with
- * placeholders where the project's keys go (those exist only after sign-up).
+ * each with its own Copy (which always copies the whole step). The same steps as the dashboard's
+ * Connect a backend picker, with placeholders where the project's keys go.
  *
- * The stacks are a real radio group, so arrow keys move between them and screen readers announce
- * "Python, radio button, 2 of 8".
+ * The stacks are a real radio group (arrow keys move between them). Switching announces only
+ * "Showing Python setup", not the whole panel. Long steps open folded, so the page reads as
+ * "three short steps" before it reads as code.
  */
 export function StackConnect({ origin }: { origin: string }) {
   const [backend, setBackend] = useState<BackendId>("nextjs");
+  const chosen = BACKENDS.find((b) => b.id === backend)!;
   const steps = landingSteps(backend, origin);
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4">
@@ -27,7 +34,7 @@ export function StackConnect({ origin }: { origin: string }) {
               key={b.id}
               className={cn(
                 "flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-1 py-3 text-center text-xs transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring",
-                backend === b.id ? "border-foreground bg-muted font-medium" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                backend === b.id ? "border-foreground bg-muted font-semibold" : "hover:border-foreground/40 hover:bg-muted/50",
               )}
             >
               <input type="radio" name="landing-backend" value={b.id} checked={backend === b.id} onChange={() => setBackend(b.id)} className="sr-only" />
@@ -37,22 +44,42 @@ export function StackConnect({ origin }: { origin: string }) {
           ))}
         </div>
       </fieldset>
+      <p className="sr-only" aria-live="polite">
+        Showing {chosen.label} setup
+      </p>
 
-      {/* One panel, a row per step: the name and Copy on the left, the text on the right. */}
-      <ol className="min-w-0 divide-y rounded-xl border" aria-live="polite">
+      <ol className="min-w-0 divide-y rounded-xl border">
         {steps.map((s, i) => (
-          <li key={s.label} className="grid min-w-0 grid-cols-1 gap-3 p-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6 sm:p-5">
-            <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:justify-start">
-              <span className="text-sm font-medium">
-                <span className="mr-2 text-muted-foreground tabular-nums">{i + 1}</span>
-                {s.label}
-              </span>
-              <CopyButton value={s.code} label={`Copy ${s.label.toLowerCase()}`} short="Copy" />
-            </div>
-            <pre className="min-w-0 overflow-x-auto font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{s.code}</pre>
-          </li>
+          // Keyed by stack too, so a step folds again when the stack changes.
+          <StepRow key={`${backend}-${s.label}`} step={s} number={i + 1} />
         ))}
       </ol>
     </div>
+  );
+}
+
+/** One setup step: its name and Copy on top, the text below (folded when long). */
+function StepRow({ step, number }: { step: LandingStep; number: number }) {
+  const lines = step.code.split("\n");
+  const long = lines.length > PREVIEW_LINES + 1;
+  const [open, setOpen] = useState(false);
+  const shown = long && !open ? lines.slice(0, PREVIEW_LINES).join("\n") : step.code;
+  return (
+    <li className="grid min-w-0 gap-3 p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium">
+          <span className="mr-2 text-muted-foreground tabular-nums">{number}</span>
+          {step.label}
+        </span>
+        <CopyButton value={step.code} label={`Copy ${step.label}`} short="Copy" />
+      </div>
+      <pre className="min-w-0 overflow-x-auto font-mono text-xs leading-relaxed whitespace-pre">{shown}</pre>
+      {long && (
+        <Button type="button" variant="link" size="sm" className="justify-self-start px-0 pointer-coarse:h-11" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <ChevronDown aria-hidden className={cn("transition-transform", open && "rotate-180")} />
+          {open ? "Show less" : `Show all ${lines.length} lines`}
+        </Button>
+      )}
+    </li>
   );
 }

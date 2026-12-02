@@ -163,7 +163,8 @@ export type LandingStep = { label: "Install" | "Point it at DevLens" | "Run" | "
  * the full list is in the dashboard and the docs.
  */
 export function landingSteps(backend: BackendId, origin: string): LandingStep[] {
-  const steps = otelSteps(backend, { origin, publicKey: "<your pk_ public key>" });
+  // The same placeholder for every stack: the visitor has no keys yet (Keys & settings, after sign-up).
+  const steps = otelSteps(backend, { origin, publicKey: "<your pk_ public key>", secretKey: "<your sk_ secret key>" });
   const chosen = BACKENDS.find((b) => b.id === backend)!;
   const third =
     backend === "nextjs"

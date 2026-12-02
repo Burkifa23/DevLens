@@ -82,3 +82,11 @@ test("landing steps: three short steps per stack, pointed at this dashboard, nev
   expect(next).toContain("withDevLens");
   expect(landingSteps("python", ORIGIN)[2].code).toContain("opentelemetry-instrument");
 });
+
+test("landing steps: every stack names the secret key the same way, and says where it comes from", () => {
+  for (const b of BACKENDS) {
+    const env = landingSteps(b.id, ORIGIN)[1].code;
+    expect(env, b.id).toContain("<your sk_ secret key>");
+    expect(env, b.id).not.toContain("you copied when you created the project");
+  }
+});

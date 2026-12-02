@@ -19,10 +19,35 @@ test("the demo explorer works signed out", async ({ page }) => {
 test("the landing page offers both paths and previews a failing trace", async ({ page }) => {
   await page.goto(state.dashboard);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Follow a failure from the click to the database.");
-  await expect(page.getByRole("link", { name: "Use it on your project" })).toHaveAttribute("href", "/signup");
+  await expect(page.getByRole("link", { name: "Use it on your project" }).first()).toHaveAttribute("href", "/signup");
   await expect(page.getByText("This is where it broke.")).toBeVisible({ timeout: 12_000 });
-  await page.getByRole("link", { name: "Try the demo" }).click();
+  await page.getByRole("link", { name: "Try the demo" }).first().click();
   await expect(page).toHaveURL(/\/demo$/);
+});
+
+test("the landing graph shows the whole failing path: the root cause is never cut off", async ({ page }) => {
+  await page.goto(state.dashboard);
+  await page.waitForLoadState("networkidle");
+  const canvas = await page.locator(".react-flow").first().boundingBox();
+  for (const testId of ["span-node-error"]) {
+    const node = await page.getByTestId(testId).first().boundingBox();
+    expect(node && canvas).toBeTruthy();
+    expect(node!.x).toBeGreaterThanOrEqual(canvas!.x);
+    expect(node!.x + node!.width).toBeLessThanOrEqual(canvas!.x + canvas!.width + 1);
+  }
+  // The first step (the click) is in view too, not cut at the left edge.
+  const first = await page.locator(".react-flow__node").filter({ hasText: "Submit registration" }).first().boundingBox();
+  expect(first!.x).toBeGreaterThanOrEqual(canvas!.x);
+});
+
+test("the landing page ends with a next step and a footer", async ({ page }) => {
+  await page.goto(state.dashboard);
+  const end = page.getByRole("region", { name: "Follow your own failures to the root cause." });
+  await expect(end.getByRole("link", { name: "Try the demo" })).toHaveAttribute("href", "/demo");
+  await expect(end.getByRole("link", { name: "Use it on your project" })).toHaveAttribute("href", "/signup");
+  const footer = page.getByRole("navigation", { name: "Footer" });
+  await expect(footer.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs");
+  await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/Burkifa23/DevLens");
 });
 
 test("arrow keys reach an off-screen node by panning the graph, not scrolling the canvas", async ({ page }) => {

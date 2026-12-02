@@ -45,7 +45,7 @@ export default async function Home() {
     <>
       <SiteHeader />
       <main className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-16 px-4 pt-8 pb-20 sm:pt-14">
-        <section className="grid gap-10">
+        <section className="grid gap-8">
           <div className="grid max-w-3xl gap-5">
             <h1 className="font-heading text-4xl leading-[1.05] font-bold tracking-tight sm:text-6xl">
               Follow a failure from the click to the database.
@@ -145,15 +145,25 @@ function ConnectYourStack({ origin }: { origin: string }) {
         <h2 id="connect" className="text-2xl font-bold tracking-tight">
           Connect your stack in minutes
         </h2>
-        <Link href="/docs/other-languages" className="text-sm font-medium underline underline-offset-4 pointer-coarse:py-3">
+        <Link href="/docs/other-languages" className="text-sm font-medium underline underline-offset-4 max-sm:hidden">
           Full setup guide
         </Link>
       </div>
-      <p className="max-w-prose text-muted-foreground">
+      <p className="max-w-xl text-muted-foreground">
         Next.js through the DevLens SDKs. Every other backend through OpenTelemetry, the open standard for tracing,
         mostly with no code changes. After sign-up, your project&apos;s keys are filled in for you.
       </p>
       <StackConnect origin={origin} />
+      <p className="max-w-2xl text-sm text-muted-foreground">
+        What leaves your app: step names, timings, status and error codes, error messages and file:line. Request bodies
+        and query arguments are never recorded, and emails and tokens are redacted.{" "}
+        <Link href="/docs/security" className="font-medium text-foreground underline underline-offset-4">
+          How DevLens handles data
+        </Link>
+      </p>
+      <Link href="/docs/other-languages" className="justify-self-start text-sm font-medium underline underline-offset-4 sm:hidden pointer-coarse:py-3">
+        Full setup guide
+      </Link>
       <dl className="grid gap-4 pt-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-8">
         {ALSO_WORKS_WITH.map((row) => (
           <div key={row.layer} className="contents">
@@ -204,8 +214,8 @@ function HandToAgent({ origin }: { origin: string }) {
       </div>
       {/* The same failure as the graph at the top of the page: DemoUser.create, P2002, registration.ts:14. */}
       <figure className="grid min-w-0 gap-2">
-        <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 text-neutral-100 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] dark:border-neutral-700 dark:bg-neutral-900">
-          <div className="border-b border-neutral-800 px-4 py-2.5 font-mono text-xs text-neutral-400 dark:border-neutral-700">claude</div>
+        <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 text-neutral-100 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] dark:border-neutral-600 dark:bg-neutral-800">
+          <div className="border-b border-neutral-800 px-4 py-2.5 font-mono text-xs text-neutral-400 dark:border-neutral-600">claude</div>
           <div className="grid gap-4 p-4 font-mono text-xs leading-relaxed">
             <p>
               <span className="text-neutral-400">&gt; </span>Why does sign-up fail for some users?
@@ -278,7 +288,7 @@ function ClosingBand({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-/** Where to go next, and whose project this is. */
+/** Where to go next. */
 const FOOTER_LINKS = [
   { href: "/docs", label: "Docs" },
   { href: "/demo", label: "Demo" },
@@ -286,12 +296,12 @@ const FOOTER_LINKS = [
   { href: "https://www.npmjs.com/org/devlenshq", label: "npm" },
 ];
 
-/** A minimal footer: the links, and that DevLens is an MIT-licensed CS341 group project. */
+/** A minimal footer: the links, and the licence. */
 function SiteFooter() {
   return (
     <footer className="border-t">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-8 text-sm text-muted-foreground">
-        <p>DevLens · a CS341 Web Technologies group project · MIT licensed</p>
+        <p>DevLens · MIT licensed</p>
         <nav aria-label="Footer">
           <ul className="flex flex-wrap gap-x-5 gap-y-1">
             {FOOTER_LINKS.map((l) => (

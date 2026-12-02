@@ -19,7 +19,7 @@ import {
 } from "@/components/walk-through";
 import { explainSteps } from "@/lib/explain";
 import { SHORTCUTS, shortcutAction } from "@/lib/shortcuts";
-import { drawDelayMs } from "@/lib/live";
+import { propagation } from "@/lib/live";
 import {
   defaultCollapsed, failurePath, neighbour, NODE_WIDTH, spanDepths, toFlow,
 } from "@/lib/trace-graph";
@@ -33,7 +33,8 @@ const nodeTypes = { span: SpanNode, lane: LaneBand };
  * 200 ms of fade-in and 400 ms of red, so 1.5 s covers it. After that, nodes that appear on
  * expand or focus changes show up at once instead of replaying the draw.
  */
-const DRAW_IN_MS = 1500;
+/** A little rest after the first draw before anything else moves (the landing's autoplay). */
+const AFTER_DRAW_MS = 200;
 
 /**
  * How the graph fits its canvas. The lane layout is always three lanes tall but grows wider
@@ -197,18 +198,54 @@ export function TraceExplorer({
   // Walk-through (only offered when something failed): which step is shown, and whether Replay
   // is stepping through on its own.
   const steps = useMemo(() => explainSteps(spans), [spans]);
-  const [mode, setMode] = useState<"explore" | "walk">("explore");
+  // The landing page tells the story (`autoplay`): it opens in Walk through from the first frame,
+  // so the page doesn't visibly switch modes after load.
+  const story = demo && autoplay;
+  const [mode, setMode] = useState<"explore" | "walk">(story && steps.length > 0 ? "walk" : "explore");
+  // Phone width, on the landing page: the graph keeps a readable zoom and pans to each step
+  // (instead of shrinking to fit), with the step's caption and Replay/Stop right above it.
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (!story) return;
+    const query = window.matchMedia("(max-width: 639px)");
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [story]);
+  const fit = story && !narrow ? LANDING_FIT_VIEW : FIT_VIEW;
+  // Set by any interaction, so a click in the first moments after load isn't overridden when the
+  // landing page's autoplay starts.
+  const interacted = useRef(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   // `autoplay` (the landing page): Replay loops until the visitor interacts or presses Stop.
   const [looping, setLooping] = useState(false);
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
   const [helpOpen, setHelpOpen] = useState(false);
-  // Task 14 draw-in: on for the first second after the explorer opens, then off for good.
+  // The first draw (`propagation`): the request goes down, the failure comes back up. The landing
+  // page tells it at the "hero" pace (1.6 s); the dashboard at twice that, and only the first time
+  // a trace is opened in this browser session, so opening trace after trace never waits on it.
+  const drawPlan = useMemo(
+    () => propagation(spanDepths(spans), failurePath(spans).map((s) => s.id), story ? "hero" : "dashboard"),
+    [spans, story],
+  );
   const [drawIn, setDrawIn] = useState(true);
   useEffect(() => {
-    const timer = setTimeout(() => setDrawIn(false), DRAW_IN_MS);
+    const key = `devlens:drawn:${spans[0]?.traceId ?? ""}`;
+    let seen = false;
+    if (!story) {
+      try {
+        seen = sessionStorage.getItem(key) === "1";
+        sessionStorage.setItem(key, "1");
+      } catch {
+        // Storage blocked (private mode, settings): just play it.
+      }
+    }
+    const timer = setTimeout(() => setDrawIn(false), seen ? 0 : drawPlan.totalMs + AFTER_DRAW_MS);
     return () => clearTimeout(timer);
+    // Once per explorer: later changes (collapsing, focus) never replay it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const canvasRef = useRef<HTMLElement>(null);
   // The React Flow instance, so arrow-key navigation can pan the graph from outside <ReactFlow>.
@@ -240,17 +277,20 @@ export function TraceExplorer({
   // and the first client render agree), never under reduced motion, and loops until interrupted.
   useEffect(() => {
     if (!autoplay || !replayAutoplays(steps.length, prefersReducedMotion())) return;
+    // Starts once the first draw is over, so the two never compete for the eye.
     const timer = setTimeout(() => {
+      if (interacted.current) return;
       setMode("walk");
       setStepIndex(0);
       setLooping(true);
       setPlaying(true);
-    }, 800);
+    }, drawPlan.totalMs + AFTER_DRAW_MS);
     return () => clearTimeout(timer);
-  }, [autoplay, steps.length]);
+  }, [autoplay, steps.length, drawPlan.totalMs]);
 
   /** Stops Replay, including the landing page's loop: any interaction hands control to the visitor. */
   function stopReplay() {
+    interacted.current = true;
     setPlaying(false);
     setLooping(false);
   }
@@ -258,7 +298,7 @@ export function TraceExplorer({
   function showMode(next: "explore" | "walk") {
     setMode(next);
     stopReplay();
-    if (next === "walk") setTab("graph"); // the walk-through highlights nodes in the graph
+    // The walk-through follows along in whichever view is open: graph cards or timeline rows.
   }
 
   /** Jumps to a step by hand, which also stops Replay. */
@@ -270,8 +310,8 @@ export function TraceExplorer({
   /** Replay: start the walk-through from step 1; autoplay unless reduced motion is on. */
   function replay() {
     if (playing) return stopReplay();
+    interacted.current = true;
     setMode("walk");
-    setTab("graph");
     setStepIndex(0);
     setPlaying(replayAutoplays(steps.length, prefersReducedMotion()));
   }
@@ -349,12 +389,8 @@ export function TraceExplorer({
     focusSpanNode(to);
   }
   const onPath = useMemo(() => new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id)), [flow.nodes]);
-  const depths = useMemo(() => spanDepths(spans), [spans]);
-  const drawDelays = useMemo(
-    () => (drawIn ? new Map(spans.map((s) => [s.id, drawDelayMs(depths.get(s.id) ?? 0)])) : null),
-    [drawIn, spans, depths],
-  );
-  const edges: Edge[] = useMemo(() => styleEdges(flow.edges, spanById, onPath, drawDelays), [flow.edges, onPath, drawDelays, spanById]);
+  const draw = drawIn ? drawPlan : null;
+  const edges: Edge[] = useMemo(() => styleEdges(flow.edges, spanById, onPath, draw), [flow.edges, onPath, draw, spanById]);
 
   // A pick without the failing span exports little; the status line says so.
   const missingFailure =
@@ -503,7 +539,10 @@ export function TraceExplorer({
       )}
 
       {/* Row 2: how to look at it. Replay lives in the walk-through panel, the focus toggle on the canvas. */}
+      {/* On the landing page the story needs none of this row: the guide button sits on the canvas instead. */}
+      {!story && (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {!story && (
         <div role="tablist" aria-label="Trace view" className="inline-flex rounded-lg border p-0.5">
           {(["graph", "timeline"] as const).map((t) => (
             <button
@@ -523,8 +562,9 @@ export function TraceExplorer({
             </button>
           ))}
         </div>
+        )}
 
-        {steps.length > 0 && (
+        {steps.length > 0 && !story && (
           <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg border p-0.5">
             {(["explore", "walk"] as const).map((m) => (
               <button
@@ -553,8 +593,24 @@ export function TraceExplorer({
           <CircleHelp aria-hidden /> How to read this
         </Button>
       </div>
+      )}
 
       {helpOpen && <GraphGuide demo={demo} />}
+
+      {/* Phones, landing page: the current step and Replay/Stop right above the graph, seen together. */}
+      {story && walk && (
+        <div className="flex items-center justify-between gap-3 sm:hidden">
+          <p className="min-w-0 text-sm">
+            <span className="text-muted-foreground tabular-nums">
+              Step {stepIndex + 1} of {steps.length}:{" "}
+            </span>
+            <span className="font-medium [overflow-wrap:anywhere]">{steps[stepIndex].title}</span>
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={replay} className="shrink-0 pointer-coarse:h-11" aria-label={playing ? "Stop replay" : "Replay"}>
+            {playing ? "Stop" : "Replay"}
+          </Button>
+        </div>
+      )}
 
       {/* Side by side from md up; below md the inspector stacks under the canvas. */}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]">
@@ -567,11 +623,26 @@ export function TraceExplorer({
               id="panel-graph"
               role="tabpanel"
               aria-labelledby="tab-graph"
-              // 28rem: the three lanes at the minimum zoom, with room around them.
-              className="relative h-[28rem] overflow-hidden rounded-lg border [color-scheme:light_dark]"
+              // 28rem: the three lanes at the minimum zoom, with room around them. The landing page on a
+              // phone: just the lanes (408 px at three-quarter size), no empty grid above them.
+              className={cn("relative overflow-hidden rounded-lg border [color-scheme:light_dark]", story && narrow ? "h-[20rem]" : "h-[28rem]")}
             >
               {/* On the canvas, beside what it changes: only for a failed trace. */}
-              {hasError && (
+              {story && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-expanded={helpOpen}
+                  aria-controls="graph-guide"
+                  onClick={() => setHelpOpen((open) => !open)}
+                  // Icon-only on phones, where the canvas is narrow and the label would cover a card.
+                  className="absolute top-2 right-2 z-10 bg-background/90 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
+                >
+                  <CircleHelp aria-hidden /> <span className="max-sm:sr-only">How to read this</span>
+                </Button>
+              )}
+              {hasError && !story && (
                 <label className="absolute bottom-2 left-14 z-10 flex items-center gap-2 rounded-md border bg-background/90 px-2.5 py-1 text-sm shadow-sm max-sm:min-h-11">
                   <input
                     type="checkbox"
@@ -582,7 +653,7 @@ export function TraceExplorer({
                   Focus failing path
                 </label>
               )}
-              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, drawDelays, walk, picked: pickedSet }}>
+              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, draw, walk, picked: pickedSet }}>
                 <ReactFlow
                   // Remount when focus changes so the view re-fits the new set of nodes.
                   key={String(focusFailure)}
@@ -590,7 +661,7 @@ export function TraceExplorer({
                   edges={edges}
                   nodeTypes={nodeTypes}
                   fitView
-                  fitViewOptions={autoplay ? LANDING_FIT_VIEW : FIT_VIEW}
+                  fitViewOptions={fit}
                   minZoom={0.1}
                   // Read-only graph: selection is our own state, nodes are buttons (focusable),
                   // and double-click collapses instead of zooming.
@@ -610,10 +681,10 @@ export function TraceExplorer({
                     flowRef.current = instance;
                   }}
                 >
-                  <RefitOnResize target={canvasRef} focusId={failureSpanId} fit={autoplay ? LANDING_FIT_VIEW : FIT_VIEW} />
+                  <RefitOnResize target={canvasRef} focusId={failureSpanId} fit={fit} />
                   {walk && <FollowStep nodeId={walk.currentId} target={canvasRef} />}
                   <Background />
-                  <Controls showInteractive={false} />
+                  {!story && <Controls showInteractive={false} />}
                   {flow.nodes.length >= 12 && (
                   <MiniMap
                     // Hidden on phones, where it would cover most of the graph. Top right, because the
@@ -643,7 +714,13 @@ export function TraceExplorer({
             </section>
           ) : (
             <section id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" className="rounded-lg border p-2">
-              <TraceWaterfall spans={spans} selected={highlighted} onSelect={select} />
+              <TraceWaterfall
+                spans={spans}
+                // In the walk-through, the row for the current step is the highlighted one.
+                selected={walk?.currentId ? new Set([walk.currentId]) : highlighted}
+                onSelect={select}
+                walk={walk}
+              />
             </section>
           )}
         </div>
@@ -697,7 +774,8 @@ function GraphGuide({ demo }: { demo: boolean }) {
     [<span key="o" className="rounded-md border border-dashed px-2 py-0.5 text-xs">card</span>, "Dashed card border", "Dashed border: this step's parent never arrived."],
     [<span key="h" className="rounded-full border px-1.5 text-xs font-medium">+3</span>, "Plus-number badge", "Hidden steps: double-click the card (or use the side panel) to show them."],
     [<span key="e" className="rounded-full border border-foreground px-1.5 text-xs font-medium">Export</span>, "Export mark", "Picked with Shift-click for a custom export."],
-  ];
+  ].filter(([, name]) => !demo || (name !== "Export mark" && name !== "Plus-number badge")) as Array<[React.ReactNode, string, string]>;
+  // (The demo has no export, and its five steps never hide any.)
   const shortcuts = demo ? SHORTCUTS.filter((s) => !s.does.startsWith("Copy")) : SHORTCUTS;
   return (
     <section id="graph-guide" aria-label="How to read this graph" className="grid gap-6 rounded-lg border p-4 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

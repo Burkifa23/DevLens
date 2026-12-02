@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 /**
  * Copies `value` to the clipboard and briefly confirms with a check mark. `label` is the full
  * name screen readers hear; `short`, when given, is the visible text instead (it must be the
- * start of `label`, so speech input can still say what it sees).
+ * start of `label`, so speech input can still say what it sees). When the browser blocks the
+ * clipboard it says so, and `onFailed` lets the caller show the whole text for selecting.
  */
-export function CopyButton({ value, label = "Copy", short }: { value: string; label?: string; short?: string }) {
+export function CopyButton({ value, label = "Copy", short, onFailed }: { value: string; label?: string; short?: string; onFailed?: () => void }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function copy() {
@@ -19,6 +20,7 @@ export function CopyButton({ value, label = "Copy", short }: { value: string; la
     } catch {
       // Clipboard blocked (permissions, an insecure page): say so, so the text can be selected by hand.
       setState("failed");
+      onFailed?.(); // e.g. unfold the text, so it can be selected by hand
     }
     setTimeout(() => setState("idle"), 2500);
   }

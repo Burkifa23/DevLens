@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { BACKENDS, connectSteps, landingSteps } from "@/lib/connect-backends";
+import { BACKENDS, connectSteps, FOLD_OVER, foldAt, landingSteps } from "@/lib/connect-backends";
 
 const ORIGIN = "https://devlens.example.com";
 const PK = "pk_0123456789abcdef0123456789abcdef";
@@ -88,5 +88,22 @@ test("landing steps: every stack names the secret key the same way, and says whe
     const env = landingSteps(b.id, ORIGIN)[1].code;
     expect(env, b.id).toContain("<your sk_ secret key>");
     expect(env, b.id).not.toContain("you copied when you created the project");
+  }
+});
+
+test("long landing steps fold at a blank line, never mid-thought, and short ones don't fold", () => {
+  const lines = ["// lib/devlens.ts", "import a", "import b", "", "const x = 1;", "const y = 2;", "// a comment", "if (x) {", "  go();", "}", "", "// route.ts", "export"];
+  expect(foldAt(lines)).toBe(3); // the last blank line between lines 3 and 8: after the imports
+  expect(lines.length > FOLD_OVER).toBe(true);
+  const noBlank = Array.from({ length: 12 }, (_, i) => `line ${i}`);
+  expect(foldAt(noBlank)).toBe(8);
+  for (const b of BACKENDS) {
+    for (const s of landingSteps(b.id, ORIGIN)) {
+      const ls = s.code.split("\n");
+      if (ls.length <= FOLD_OVER) continue;
+      const cut = foldAt(ls);
+      expect(cut, `${b.id} ${s.label}`).toBeGreaterThanOrEqual(3);
+      expect(ls[cut - 1]?.trim().endsWith("_"), `${b.id} ${s.label} cut mid-comment`).toBe(false);
+    }
   }
 });

@@ -179,3 +179,15 @@ export function landingSteps(backend: BackendId, origin: string): LandingStep[] 
     { label: backend === "nextjs" || !chosen.zeroCode ? "Add to your app" : "Run", code: third },
   ];
 }
+
+/** Landing steps longer than this many lines open folded, with "Show all" for the rest. */
+export const FOLD_OVER = 10;
+
+/**
+ * Where a long landing step is cut: at the last blank line (a file or paragraph boundary) among
+ * lines 3–8, so the preview never stops mid-thought; otherwise after line 8.
+ */
+export function foldAt(lines: string[]): number {
+  for (let i = 8; i >= 3; i--) if (lines[i]?.trim() === "") return i;
+  return 8;
+}

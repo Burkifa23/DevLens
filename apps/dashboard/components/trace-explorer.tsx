@@ -197,7 +197,25 @@ export function TraceExplorer({
   // Walk-through (only offered when something failed): which step is shown, and whether Replay
   // is stepping through on its own.
   const steps = useMemo(() => explainSteps(spans), [spans]);
-  const [mode, setMode] = useState<"explore" | "walk">("explore");
+  // The landing page tells the story (`autoplay`): it opens in Walk through from the first frame,
+  // so the page doesn't visibly switch modes after load.
+  const story = demo && autoplay;
+  const [mode, setMode] = useState<"explore" | "walk">(story && steps.length > 0 ? "walk" : "explore");
+  // Phone width, on the landing page: the graph keeps a readable zoom and pans to each step
+  // (instead of shrinking to fit), with the step's caption and Replay/Stop right above it.
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (!story) return;
+    const query = window.matchMedia("(max-width: 639px)");
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [story]);
+  const fit = story && !narrow ? LANDING_FIT_VIEW : FIT_VIEW;
+  // Set by any interaction, so a click in the first moments after load isn't overridden when the
+  // landing page's autoplay starts.
+  const interacted = useRef(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   // `autoplay` (the landing page): Replay loops until the visitor interacts or presses Stop.
@@ -241,6 +259,7 @@ export function TraceExplorer({
   useEffect(() => {
     if (!autoplay || !replayAutoplays(steps.length, prefersReducedMotion())) return;
     const timer = setTimeout(() => {
+      if (interacted.current) return;
       setMode("walk");
       setStepIndex(0);
       setLooping(true);
@@ -251,6 +270,7 @@ export function TraceExplorer({
 
   /** Stops Replay, including the landing page's loop: any interaction hands control to the visitor. */
   function stopReplay() {
+    interacted.current = true;
     setPlaying(false);
     setLooping(false);
   }
@@ -270,6 +290,7 @@ export function TraceExplorer({
   /** Replay: start the walk-through from step 1; autoplay unless reduced motion is on. */
   function replay() {
     if (playing) return stopReplay();
+    interacted.current = true;
     setMode("walk");
     setTab("graph");
     setStepIndex(0);
@@ -503,7 +524,10 @@ export function TraceExplorer({
       )}
 
       {/* Row 2: how to look at it. Replay lives in the walk-through panel, the focus toggle on the canvas. */}
+      {/* On the landing page the story needs none of this row: the guide button sits on the canvas instead. */}
+      {!story && (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {!story && (
         <div role="tablist" aria-label="Trace view" className="inline-flex rounded-lg border p-0.5">
           {(["graph", "timeline"] as const).map((t) => (
             <button
@@ -523,8 +547,9 @@ export function TraceExplorer({
             </button>
           ))}
         </div>
+        )}
 
-        {steps.length > 0 && (
+        {steps.length > 0 && !story && (
           <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg border p-0.5">
             {(["explore", "walk"] as const).map((m) => (
               <button
@@ -553,8 +578,24 @@ export function TraceExplorer({
           <CircleHelp aria-hidden /> How to read this
         </Button>
       </div>
+      )}
 
       {helpOpen && <GraphGuide demo={demo} />}
+
+      {/* Phones, landing page: the current step and Replay/Stop right above the graph, seen together. */}
+      {story && walk && (
+        <div className="flex items-center justify-between gap-3 sm:hidden">
+          <p className="min-w-0 text-sm">
+            <span className="text-muted-foreground tabular-nums">
+              Step {stepIndex + 1} of {steps.length}:{" "}
+            </span>
+            <span className="font-medium [overflow-wrap:anywhere]">{steps[stepIndex].title}</span>
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={replay} className="shrink-0 pointer-coarse:h-11" aria-label={playing ? "Stop replay" : "Replay"}>
+            {playing ? "Stop" : "Replay"}
+          </Button>
+        </div>
+      )}
 
       {/* Side by side from md up; below md the inspector stacks under the canvas. */}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]">
@@ -567,11 +608,26 @@ export function TraceExplorer({
               id="panel-graph"
               role="tabpanel"
               aria-labelledby="tab-graph"
-              // 28rem: the three lanes at the minimum zoom, with room around them.
-              className="relative h-[28rem] overflow-hidden rounded-lg border [color-scheme:light_dark]"
+              // 28rem: the three lanes at the minimum zoom, with room around them. The landing page on a
+              // phone: just the lanes (408 px at three-quarter size), no empty grid above them.
+              className={cn("relative overflow-hidden rounded-lg border [color-scheme:light_dark]", story && narrow ? "h-[20rem]" : "h-[28rem]")}
             >
               {/* On the canvas, beside what it changes: only for a failed trace. */}
-              {hasError && (
+              {story && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-expanded={helpOpen}
+                  aria-controls="graph-guide"
+                  onClick={() => setHelpOpen((open) => !open)}
+                  // Icon-only on phones, where the canvas is narrow and the label would cover a card.
+                  className="absolute top-2 right-2 z-10 bg-background/90 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
+                >
+                  <CircleHelp aria-hidden /> <span className="max-sm:sr-only">How to read this</span>
+                </Button>
+              )}
+              {hasError && !story && (
                 <label className="absolute bottom-2 left-14 z-10 flex items-center gap-2 rounded-md border bg-background/90 px-2.5 py-1 text-sm shadow-sm max-sm:min-h-11">
                   <input
                     type="checkbox"
@@ -590,7 +646,7 @@ export function TraceExplorer({
                   edges={edges}
                   nodeTypes={nodeTypes}
                   fitView
-                  fitViewOptions={autoplay ? LANDING_FIT_VIEW : FIT_VIEW}
+                  fitViewOptions={fit}
                   minZoom={0.1}
                   // Read-only graph: selection is our own state, nodes are buttons (focusable),
                   // and double-click collapses instead of zooming.
@@ -610,10 +666,10 @@ export function TraceExplorer({
                     flowRef.current = instance;
                   }}
                 >
-                  <RefitOnResize target={canvasRef} focusId={failureSpanId} fit={autoplay ? LANDING_FIT_VIEW : FIT_VIEW} />
+                  <RefitOnResize target={canvasRef} focusId={failureSpanId} fit={fit} />
                   {walk && <FollowStep nodeId={walk.currentId} target={canvasRef} />}
                   <Background />
-                  <Controls showInteractive={false} />
+                  {!story && <Controls showInteractive={false} />}
                   {flow.nodes.length >= 12 && (
                   <MiniMap
                     // Hidden on phones, where it would cover most of the graph. Top right, because the
@@ -697,7 +753,8 @@ function GraphGuide({ demo }: { demo: boolean }) {
     [<span key="o" className="rounded-md border border-dashed px-2 py-0.5 text-xs">card</span>, "Dashed card border", "Dashed border: this step's parent never arrived."],
     [<span key="h" className="rounded-full border px-1.5 text-xs font-medium">+3</span>, "Plus-number badge", "Hidden steps: double-click the card (or use the side panel) to show them."],
     [<span key="e" className="rounded-full border border-foreground px-1.5 text-xs font-medium">Export</span>, "Export mark", "Picked with Shift-click for a custom export."],
-  ];
+  ].filter(([, name]) => !demo || (name !== "Export mark" && name !== "Plus-number badge")) as Array<[React.ReactNode, string, string]>;
+  // (The demo has no export, and its five steps never hide any.)
   const shortcuts = demo ? SHORTCUTS.filter((s) => !s.does.startsWith("Copy")) : SHORTCUTS;
   return (
     <section id="graph-guide" aria-label="How to read this graph" className="grid gap-6 rounded-lg border p-4 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

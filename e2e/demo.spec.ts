@@ -94,9 +94,38 @@ test("clicking the landing trace hands control to the visitor, and reduced motio
   const reduced = await browser.newPage({ reducedMotion: "reduce" });
   await reduced.goto(state.dashboard);
   await reduced.waitForTimeout(3_000);
-  await expect(reduced.getByTestId("walk-through")).toHaveCount(0); // stays in Explore
-  await expect(reduced.getByTestId("span-node-error")).toBeVisible(); // still fully usable
+  await expect(reduced.getByTestId("walk-through")).toContainText("Step 1 of 5"); // the story, standing still
+  await expect(reduced.getByRole("button", { name: "Replay" })).toBeVisible(); // plays only when asked
+  await expect(reduced.getByTestId("span-node-error")).toBeVisible();
   await reduced.close();
+});
+
+test("the landing hero is the story, not the app: no view or mode switches, no zoom controls", async ({ page }) => {
+  await page.goto(state.dashboard);
+  await expect(page.getByTestId("walk-through")).toBeVisible(); // Walk through from the first frame
+  await expect(page.getByRole("tab", { name: "Timeline" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Explore" })).toHaveCount(0);
+  await expect(page.locator(".react-flow__controls")).toHaveCount(0);
+  await page.getByRole("button", { name: "How to read this" }).click();
+  await expect(page.getByRole("region", { name: "How to read this graph" })).not.toContainText("Shift-click");
+});
+
+test("on a phone, the landing shows the step and Stop right above a graph sized to its lanes, with 44px buttons", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto(state.dashboard);
+  await page.waitForLoadState("networkidle");
+  const caption = page.getByText(/^Step \d of 5:/).first();
+  await expect(caption).toBeVisible({ timeout: 10_000 });
+  const stop = page.getByRole("button", { name: /Stop replay|Replay/ }).first();
+  const canvas = page.locator(".react-flow").first();
+  const [c, s, g] = await Promise.all([caption.boundingBox(), stop.boundingBox(), canvas.boundingBox()]);
+  expect(c!.y + c!.height).toBeLessThanOrEqual(g!.y); // caption above the graph
+  expect(s!.y + s!.height).toBeLessThanOrEqual(g!.y);
+  expect(g!.height).toBeLessThanOrEqual(330); // just the lanes, no empty grid
+  expect((await page.getByRole("link", { name: "Try the demo" }).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByRole("link", { name: "Sign up" }).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await context.close();
 });
 
 test("keyboard shortcuts step through the walk-through, and ? opens the guide", async ({ page }) => {

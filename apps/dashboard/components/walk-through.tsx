@@ -100,10 +100,10 @@ export function WalkThrough({
       </div>
 
       <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => onIndex(index - 1)} disabled={index === 0} aria-label="Previous step">
+        <Button type="button" variant="outline" size="sm" onClick={() => onIndex(index - 1)} disabled={index === 0} aria-label="Previous step" className="pointer-coarse:size-11">
           <ChevronLeft aria-hidden />
         </Button>
-        <div className="flex flex-1 flex-wrap items-center justify-center gap-1.5">
+        <div className="flex flex-1 flex-wrap items-center justify-center gap-1.5 pointer-coarse:gap-0">
           {steps.map((s, i) => (
             <button
               key={s.spanId}
@@ -112,8 +112,8 @@ export function WalkThrough({
               title={s.title}
               aria-current={i === index ? "step" : undefined}
               onClick={() => onIndex(i)}
-              // A 24px hit area around a 10px dot, so it is easy to tap.
-              className="group grid size-6 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              // A 24px hit area around a 10px dot (44px on touch screens), so it is easy to tap.
+              className="group grid size-6 pointer-coarse:size-11 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <span
                 className={cn(
@@ -131,6 +131,7 @@ export function WalkThrough({
           onClick={() => onIndex(index + 1)}
           disabled={index === steps.length - 1}
           aria-label="Next step"
+          className="pointer-coarse:size-11"
         >
           <ChevronRight aria-hidden />
         </Button>

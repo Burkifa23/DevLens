@@ -13,11 +13,11 @@ const ANSWER = "If an account uses that address, we've sent a link. It works for
 
 /** Every email sent to `to` so far, oldest first. */
 function emailsTo(to: string): Array<{ to: string; text: string }> {
-  let files: string[] = [];
+  let files: string[];
   try {
     files = readdirSync(OUTBOX).sort();
   } catch {
-    return [];
+    return []; // no email sent yet: the folder doesn't exist
   }
   return files.map((f) => JSON.parse(readFileSync(path.join(OUTBOX, f), "utf8"))).filter((e) => e.to === to);
 }

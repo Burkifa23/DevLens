@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { auth } from "@/auth";
 import { AskAgent } from "@/components/ask-agent";
-import { CopyButton } from "@/components/copy-button";
+import { CodeBlock } from "@/components/code-block";
 import { StackConnect } from "@/components/stack-connect";
 import { StackLogo, type StackSlug } from "@/components/stack-logos";
 import { TraceExplorer } from "@/components/trace-explorer";
@@ -69,8 +69,8 @@ export default async function Home() {
                   </Link>
                 </>
               )}
-              <AskAgent prompt={agentSetupPrompt(origin)} />
             </div>
+            <AskAgent prompt={agentSetupPrompt(origin)} />
           </div>
           {/* The real explorer on the sample trace: click, inspect, switch views. Its walk-through
               plays on a loop until the visitor interacts or presses Stop. */}
@@ -101,7 +101,10 @@ export default async function Home() {
         <ConnectYourStack origin={origin} />
 
         <HandToAgent origin={origin} />
+
+        <ClosingBand signedIn={Boolean(session?.user)} />
       </main>
+      <SiteFooter />
     </>
   );
 }
@@ -142,11 +145,11 @@ function ConnectYourStack({ origin }: { origin: string }) {
         <h2 id="connect" className="text-2xl font-bold tracking-tight">
           Connect your stack in minutes
         </h2>
-        <Link href="/docs/other-languages" className="text-sm font-medium underline underline-offset-4">
+        <Link href="/docs/other-languages" className="text-sm font-medium underline underline-offset-4 pointer-coarse:py-3">
           Full setup guide
         </Link>
       </div>
-      <p className="max-w-2xl text-muted-foreground">
+      <p className="max-w-prose text-muted-foreground">
         Next.js through the DevLens SDKs. Every other backend through OpenTelemetry, the open standard for tracing,
         mostly with no code changes. After sign-up, your project&apos;s keys are filled in for you.
       </p>
@@ -190,13 +193,7 @@ function HandToAgent({ origin }: { origin: string }) {
           Your AI coding agent can list the failing traces, read the failing path and open it in your browser, through
           the DevLens MCP server. It only reads: it can never change your project.
         </p>
-        <div className="grid min-w-0 gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Claude Code</span>
-            <CopyButton value={command} label="Copy the Claude Code command" short="Copy" />
-          </div>
-          <pre className="min-w-0 rounded-md bg-muted p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{command}</pre>
-        </div>
+        <CodeBlock code={command} label="Claude Code" />
         <p className="text-sm text-muted-foreground">
           Cursor, VS Code, Claude Desktop and other MCP clients take{" "}
           <Link href="/docs/ai-agents" className="font-medium text-foreground underline underline-offset-4">
@@ -205,20 +202,108 @@ function HandToAgent({ origin }: { origin: string }) {
           . The read token comes from your project&apos;s Keys &amp; settings.
         </p>
       </div>
+      {/* The same failure as the graph at the top of the page: DemoUser.create, P2002, registration.ts:14. */}
       <figure className="grid min-w-0 gap-2">
-        <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 text-neutral-100 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)]">
-          <div className="border-b border-neutral-800 px-4 py-2.5 font-mono text-xs text-neutral-400">claude</div>
-          <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-            <span className="text-neutral-400">&gt; </span>Why does sign-up fail for some users?{"\n\n"}
-            <span className="text-neutral-400">devlens · </span>list_failed_traces{"\n"}
-            <span className="text-neutral-400">  Submit registration · DemoUser.create P2002 · 2 min ago</span>{"\n\n"}
-            <span className="text-neutral-400">devlens · </span>get_trace_context{"\n"}
-            <span className="text-neutral-400">  Root cause: DemoUser.create failed with P2002 (unique{"\n"}  constraint on email) at services/registration.ts:14</span>{"\n\n"}
-            The email is already registered. registration.ts:14 creates{"\n"}the user without checking first: I&apos;ll catch P2002 there{"\n"}and return 409 with a clear message.
-          </pre>
+        <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 text-neutral-100 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] dark:border-neutral-700 dark:bg-neutral-900">
+          <div className="border-b border-neutral-800 px-4 py-2.5 font-mono text-xs text-neutral-400 dark:border-neutral-700">claude</div>
+          <div className="grid gap-4 p-4 font-mono text-xs leading-relaxed">
+            <p>
+              <span className="text-neutral-400">&gt; </span>Why does sign-up fail for some users?
+            </p>
+            <div>
+              <p>
+                <span className="text-neutral-400">devlens · </span>list_failed_traces
+              </p>
+              <p className="pl-2 text-neutral-400">Submit registration · DemoUser.create P2002 · 2 min ago</p>
+            </div>
+            <div>
+              <p>
+                <span className="text-neutral-400">devlens · </span>get_trace_context
+              </p>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-2 text-neutral-400">
+                Root cause: <strong className="font-semibold text-neutral-100">DemoUser.create</strong>
+                <span className="rounded bg-red-500/20 px-1.5 text-red-300">P2002</span>
+                unique constraint on email · registration.ts:14
+              </p>
+            </div>
+            <p>
+              The email is already registered. registration.ts:14 creates the user without checking first: I&apos;ll catch
+              P2002 there and return 409 with a clear message.
+            </p>
+          </div>
         </div>
-        <figcaption className="text-sm text-muted-foreground">An example session on the demo trace.</figcaption>
+        <figcaption className="text-sm text-muted-foreground">An example session on the demo trace above.</figcaption>
       </figure>
     </section>
+  );
+}
+
+/**
+ * The page's ending: the failing path arrives at its root cause (the red dashed line and the
+ * filled tag, as in the graph above), then one clear next step, so a convinced visitor doesn't
+ * have to scroll back to the top.
+ */
+function ClosingBand({ signedIn }: { signedIn: boolean }) {
+  return (
+    <section aria-labelledby="next-step" className="grid gap-6 pt-4">
+      <div aria-hidden className="flex items-center gap-3">
+        <span className="h-0 flex-1 border-t-2 border-dashed border-status-error" />
+        <span className="rounded-md bg-foreground px-2 py-0.5 text-xs font-semibold text-background">Root cause</span>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <div className="grid max-w-xl gap-2">
+          <h2 id="next-step" className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+            Follow your own failures to the root cause.
+          </h2>
+          <p className="text-muted-foreground">Try the demo without an account, or connect your app in minutes.</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {signedIn ? (
+            <Link href="/projects" className={buttonVariants({ size: "lg" })}>
+              Your projects
+            </Link>
+          ) : (
+            <>
+              <Link href="/demo" className={buttonVariants({ size: "lg" })}>
+                Try the demo
+              </Link>
+              <Link href="/signup" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                Use it on your project
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Where to go next, and whose project this is. */
+const FOOTER_LINKS = [
+  { href: "/docs", label: "Docs" },
+  { href: "/demo", label: "Demo" },
+  { href: "https://github.com/Burkifa23/DevLens", label: "GitHub" },
+  { href: "https://www.npmjs.com/org/devlenshq", label: "npm" },
+];
+
+/** A minimal footer: the links, and that DevLens is an MIT-licensed CS341 group project. */
+function SiteFooter() {
+  return (
+    <footer className="border-t">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-8 text-sm text-muted-foreground">
+        <p>DevLens · a CS341 Web Technologies group project · MIT licensed</p>
+        <nav aria-label="Footer">
+          <ul className="flex flex-wrap gap-x-5 gap-y-1">
+            {FOOTER_LINKS.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="underline-offset-4 hover:text-foreground hover:underline pointer-coarse:inline-block pointer-coarse:py-3">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </footer>
   );
 }

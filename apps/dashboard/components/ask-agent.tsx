@@ -5,20 +5,31 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /**
- * "Ask your agent" in the landing hero: copies a setup request (`agentSetupPrompt`) to paste
- * into an AI coding agent, which then reads the DevLens guides and does the setup in your repo.
+ * "Ask your agent" under the landing hero's buttons: copies a setup request (`agentSetupPrompt`)
+ * to paste into an AI coding agent, which then reads the DevLens guides and does the setup in
+ * your repository. Hidden on phones, where nobody runs a coding agent.
  */
 export function AskAgent({ prompt }: { prompt: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy() {
-    await navigator.clipboard.writeText(prompt);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+    setTimeout(() => setState("idle"), 3000);
   }
   return (
-    <Button type="button" variant="ghost" size="lg" onClick={copy} aria-label={copied ? "Ask your agent: setup prompt copied" : "Ask your agent: copy a setup prompt for your AI coding agent"}>
-      {copied ? <Check aria-hidden /> : <Bot aria-hidden />}
-      <span aria-live="polite">{copied ? "Prompt copied: paste it to your agent" : "Ask your agent"}</span>
-    </Button>
+    <p className="hidden flex-wrap items-center gap-x-1 text-sm text-muted-foreground sm:flex">
+      Using an AI coding agent?
+      <Button type="button" variant="link" size="sm" onClick={copy} className="h-auto px-1 py-1 font-medium text-foreground" aria-label="Ask your agent: copy a setup prompt for your AI coding agent">
+        {state === "copied" ? <Check aria-hidden /> : <Bot aria-hidden />}
+        Ask your agent
+      </Button>
+      <span aria-live="polite">
+        {state === "copied" ? "Prompt copied: paste it into your agent." : state === "failed" ? "Couldn't copy: your browser blocked the clipboard." : "Copies a setup prompt."}
+      </span>
+    </p>
   );
 }

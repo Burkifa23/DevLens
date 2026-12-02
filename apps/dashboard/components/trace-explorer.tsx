@@ -46,6 +46,13 @@ const DRAW_IN_MS = 1500;
 const FIT_VIEW = { padding: 0.12, minZoom: 0.75, maxZoom: 1 };
 
 /**
+ * The landing page's fit: the whole failing path, root cause included, at whatever size fits
+ * its narrower canvas. There it is a picture of the product, so seeing every step beats reading
+ * each title at full size; a phone still pans (`showNode`) when even half size is too wide.
+ */
+const LANDING_FIT_VIEW = { padding: 0.08, minZoom: 0.5, maxZoom: 1 };
+
+/**
  * Pans sideways so span `id` is in view without showing empty canvas past either end of the
  * graph: the node is centred when there is room, else the view stops at the graph's edge. So
  * the root cause (the last column) opens at the right edge with the path leading up to it
@@ -76,7 +83,7 @@ type ExportState = { status: "idle" | "pending" | "done" | "error"; message?: st
  * `focusId` instead, the root cause (`showNode`), so the page opens on the part that matters
  * rather than on whatever happens to sit in the middle.
  */
-function RefitOnResize({ target, focusId }: { target: RefObject<HTMLElement | null>; focusId?: string }) {
+function RefitOnResize({ target, focusId, fit = FIT_VIEW }: { target: RefObject<HTMLElement | null>; focusId?: string; fit?: typeof FIT_VIEW }) {
   const flow = useReactFlow();
   const { fitView, getZoom } = flow;
   // No `useNodesInitialized` gate: it never turns true once the handle-less lane bands are in
@@ -92,8 +99,8 @@ function RefitOnResize({ target, focusId }: { target: RefObject<HTMLElement | nu
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       timer = setTimeout(() => (frame = requestAnimationFrame(() => {
-        void fitView(FIT_VIEW).then(() => {
-          if (!focusId || getZoom() > FIT_VIEW.minZoom + 0.001) return; // everything fits
+        void fitView(fit).then(() => {
+          if (!focusId || getZoom() > fit.minZoom + 0.001) return; // everything fits
           showNode(flow as unknown as ReactFlowInstance, focusId, element.clientWidth);
         });
       })), 50);
@@ -105,7 +112,7 @@ function RefitOnResize({ target, focusId }: { target: RefObject<HTMLElement | nu
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [target, fitView, focusId, getZoom, flow]);
+  }, [target, fitView, focusId, getZoom, flow, fit]);
   return null;
 }
 
@@ -440,7 +447,8 @@ export function TraceExplorer({
   return (
     <div className="grid gap-4">
       {/* Row 1: the job to be done. Copy is the one filled button on the page; Download is quieter. */}
-      {demo ? (
+      {demo && autoplay ? null : demo ? (
+        // On /demo, a reminder of what an account adds. The landing page has its own calls to action.
         <p className="min-h-5 text-sm text-muted-foreground">
           <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">
             Sign up
@@ -582,7 +590,7 @@ export function TraceExplorer({
                   edges={edges}
                   nodeTypes={nodeTypes}
                   fitView
-                  fitViewOptions={FIT_VIEW}
+                  fitViewOptions={autoplay ? LANDING_FIT_VIEW : FIT_VIEW}
                   minZoom={0.1}
                   // Read-only graph: selection is our own state, nodes are buttons (focusable),
                   // and double-click collapses instead of zooming.
@@ -602,7 +610,7 @@ export function TraceExplorer({
                     flowRef.current = instance;
                   }}
                 >
-                  <RefitOnResize target={canvasRef} focusId={failureSpanId} />
+                  <RefitOnResize target={canvasRef} focusId={failureSpanId} fit={autoplay ? LANDING_FIT_VIEW : FIT_VIEW} />
                   {walk && <FollowStep nodeId={walk.currentId} target={canvasRef} />}
                   <Background />
                   <Controls showInteractive={false} />
@@ -652,7 +660,7 @@ export function TraceExplorer({
             endAction={
               demo ? (
                 <Link href="/signup" className={buttonVariants({ size: "sm" })}>
-                  Do this on your app
+                  Use it on your project
                 </Link>
               ) : (
                 <Button type="button" size="sm" onClick={copyContext} disabled={pending}>

@@ -28,7 +28,7 @@
   - Each task updates the README named in the Documentation map below with three sections for its part: **How it works** (short prose, the flow in order), **Key files** (path → one-line role), **Viva questions** (3–5 questions with short answers a member must be able to give).
   - If a task changes the end-to-end flow, data model, or security model, it updates `docs/architecture.md` in the same commit.
   - A task's reviewer rejects it if any of the above is missing.
-- Out of scope (separate future plans): MCP server, Graphify enrichment, AI root-cause analysis, autonomous fixes, WebSocket live streaming, non-Next.js frameworks, arbitrary code execution.
+- Out of scope (separate future plans): AI root-cause analysis, autonomous fixes, WebSocket live streaming, non-Next.js frameworks, arbitrary code execution.
 
 ## SDK delivery policy (Tasks 5–6)
 
@@ -63,6 +63,7 @@ References: [W3C Trace Context, security and cross-origin risks](https://www.w3.
 | 3 Data & auth | 2, 8 |
 | 4 Visualization | 9, 10 |
 | 5 Product & integration | 1, 7, 11 |
+| To be assigned | 12, 13, 14 |
 
 ## Documentation map
 
@@ -74,6 +75,8 @@ References: [W3C Trace Context, security and cross-origin risks](https://www.w3.
 | 6 | `packages/sdk-browser/README.md` (includes an install/usage snippet) |
 | 7 | `apps/demo-app/README.md` (how to trigger each failure scenario) |
 | 11 | root `README.md`, `docs/architecture.md` (deployed URLs, test results) |
+| 12, 14 | `apps/dashboard/README.md` (sections "Agent access", "Live updates"); 12 also `docs/architecture.md` |
+| 13 | `packages/mcp/README.md`, `docs/architecture.md` (agent flow) |
 
 Task 1 lands first; then 2→3→4 and 5/6 run in parallel; 7 needs 4–6; 8–10 need 4; 11 needs everything. Each owner walks the group through their task before merge (viva prep). Integration is shared: every task verifies its producer/consumer boundary with the adjacent owner before completion; Member 5 coordinates CI/deployment, while failures are fixed by the owning subsystem. Members 1 and 4 jointly review span fixtures, HTTP semantics and graph coverage. Tasks 5–6 may develop against Task 4 fixtures, but are not integrated until the real endpoint passes. Task 9 needs Tasks 1–2 contracts; Task 10 needs Tasks 3, 8 and 9.
 
@@ -87,7 +90,7 @@ Task 1 lands first; then 2→3→4 and 5/6 run in parallel; 7 needs 4–6; 8–1
 - Test: `packages/shared/src/*.test.ts`
 
 **Interfaces:**
-- Produces (from `@devlens/shared`):
+- Produces (from `@devlenshq/shared`):
   - `SpanKind = "browser" | "http" | "function" | "database"`; `SpanStatus = "ok" | "error"`
   - `SpanSchema` (zod) and `type Span = { id: string /*16 hex*/; traceId: string /*32 hex*/; parentSpanId?: string; name: string /*1..200*/; kind: SpanKind; startTime: string /*ISO*/; durationMs: number /*int ≥0*/; status: SpanStatus; errorMessage?: string; source?: { file: string; line: number }; attributes: Record<string, string | number | boolean> }` (wire input); `StoredSpan = Span & { ingestSource: "browser-public" | "server-secret" }` for reads/visualizations/exports. The ingest server derives `ingestSource` from the verified key; reject any client-supplied provenance field.
   - `SpanSchema` and batch schema are strict (reject unknown top-level fields, including provenance); at most 20 attributes, keys ≤64 characters, string values ≤2000 characters, errorMessage ≤8000 characters and source.file ≤500 characters; request byte limit remains authoritative. Reject nonfinite durations/numbers.
@@ -96,11 +99,11 @@ Task 1 lands first; then 2→3→4 and 5/6 run in parallel; 7 needs 4–6; 8–1
   - `formatTraceparent(traceId, spanId): string`, `parseTraceparent(header: string | null): { traceId: string; parentSpanId: string } | null`
   - `sanitizeSpan<T extends Span>(span: T): T` — preserves server-derived provenance on StoredSpan while sanitizing telemetry fields; provenance never comes from wire input
 
-- [ ] **Step 1: Scaffold workspace**
+- [x] **Step 1: Scaffold workspace**
 
 Root `package.json` scripts: `test` → `pnpm -r test`, `typecheck` → `pnpm -r typecheck`, `lint` → `pnpm -r lint`. `docker-compose.yml`: `postgres:16` on 5432; `docker/init.sql` creates databases `devlens`, `devlens_test`, `demo`. `.env.example` lists every env var used in later tasks.
 
-- [ ] **Step 2: Write failing tests**
+- [x] **Step 2: Write failing tests**
 
 ```ts
 // traceparent.test.ts
@@ -139,11 +142,11 @@ test("truncates long strings to 500 chars", () => {
 });
 ```
 
-- [ ] **Step 3: Run** `pnpm --filter @devlens/shared test` — Expected: FAIL (modules missing).
+- [x] **Step 3: Run** `pnpm --filter @devlenshq/shared test` — Expected: FAIL (modules missing).
 
-- [ ] **Step 4: Implement** `span.ts`, `traceparent.ts`, `sanitize.ts`. Use an explicit allowlist of diagnostic attributes (`method`, `path`, `httpStatus`, `model`, `operation`, `commitSha`); drop unknown keys, strip query/fragment/userinfo from request URLs and avoid dynamic identifiers in names/paths. Stack locations must be repo-relative, with no absolute paths, traversal, URL schemes or control characters; line must be a positive integer. Free-text redaction is best effort, not a guarantee of removing all PII; callers must use static labels and safe messages. Sensitive-key regex: `/pass|secret|token|auth|cookie|session|email|card/i`. Sanitizer applies to `name`, `errorMessage`, string attribute values.
+- [x] **Step 4: Implement** `span.ts`, `traceparent.ts`, `sanitize.ts`. Use an explicit allowlist of diagnostic attributes (`method`, `path`, `httpStatus`, `model`, `operation`, `commitSha`); drop unknown keys, strip query/fragment/userinfo from request URLs and avoid dynamic identifiers in names/paths. Stack locations must be repo-relative, with no absolute paths, traversal, URL schemes or control characters; line must be a positive integer. Free-text redaction is best effort, not a guarantee of removing all PII; callers must use static labels and safe messages. Sensitive-key regex: `/pass|secret|token|auth|cookie|session|email|card/i`. Sanitizer applies to `name`, `errorMessage`, string attribute values.
 
-- [ ] **Step 5: Run** `pnpm --filter @devlens/shared test` — Expected: PASS.
+- [x] **Step 5: Run** `pnpm --filter @devlenshq/shared test` — Expected: PASS.
 
 - [ ] **Step 6: Suggested commit checkpoint (only if authorized)** `feat(shared): monorepo scaffold and trace contract`
 
@@ -152,8 +155,9 @@ test("truncates long strings to 500 chars", () => {
 ### Task 2: Dashboard app, database schema, auth
 
 **Files:**
-- Create: `apps/dashboard/` via `create-next-app` (TS, Tailwind, App Router), `apps/dashboard/prisma/schema.prisma`, `apps/dashboard/prisma/seed.ts`, `apps/dashboard/lib/db.ts`, `apps/dashboard/auth.ts`, `apps/dashboard/middleware.ts`, `apps/dashboard/app/(auth)/login/page.tsx`, `apps/dashboard/app/(auth)/signup/page.tsx`, `apps/dashboard/app/(auth)/actions.ts`
+- Create: `apps/dashboard/` via `create-next-app` (TS, Tailwind, App Router), `apps/dashboard/prisma/schema.prisma`, `apps/dashboard/prisma/seed.ts`, `apps/dashboard/lib/db.ts`, `apps/dashboard/auth.ts`, `apps/dashboard/proxy.ts`, `apps/dashboard/app/(auth)/login/page.tsx`, `apps/dashboard/app/(auth)/signup/page.tsx`, `apps/dashboard/app/(auth)/actions.ts`
 - Test: `apps/dashboard/test/auth.test.ts`, `apps/dashboard/test/setup.ts`
+- Version notes (decided at implementation, 2026-11-23): Next.js 16 renamed `middleware.ts` to `proxy.ts` (Node runtime by default). Prisma 7 moves connection URLs out of `schema.prisma`: the CLI reads `DIRECT_URL` from `prisma.config.ts`, the runtime client uses `@prisma/adapter-pg` with `DATABASE_URL`, and the client is generated to `generated/prisma`. `cacheComponents` is off (all pages are per-user). UI components come from shadcn/ui (copied into `components/ui`); color tokens are documented in `apps/dashboard/README.md`. Tests use `TEST_DATABASE_URL`, which must name a `*_test` database.
 
 **Interfaces:**
 - Consumes: nothing beyond Task 1 scaffold.
@@ -174,7 +178,7 @@ test("truncates long strings to 500 chars", () => {
   - `requireUserId(): Promise<string>` in `lib/session.ts` — redirects to `/login` when signed out
   - Test helper `resetDb()` in `test/setup.ts` (truncates all tables in `devlens_test`)
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```ts
 test("signUp stores a bcrypt hash, never the password", async () => {
@@ -190,11 +194,11 @@ test("signUp rejects duplicate email and passwords < 10 chars", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter dashboard test` — Expected: FAIL.
+- [x] **Step 2: Run** `pnpm --filter dashboard test` — Expected: FAIL.
 
-- [ ] **Step 3: Implement** schema (datasource `url = env("DATABASE_URL")`, `directUrl = env("DIRECT_URL")`) + `prisma migrate dev --name init`, `auth.ts` (Credentials provider, bcryptjs cost 12), `signUp`, login/signup pages, `middleware.ts` protecting `/projects/:path*`. Seed creates `demo@devlens.test` with password from `SEED_PASSWORD`.
+- [x] **Step 3: Implement** schema (datasource `url = env("DATABASE_URL")`, `directUrl = env("DIRECT_URL")`) + `prisma migrate dev --name init`, `auth.ts` (Credentials provider, bcryptjs cost 12), `signUp`, login/signup pages, `middleware.ts` protecting `/projects/:path*`. Seed creates `demo@devlens.test` with password from `SEED_PASSWORD`.
 
-- [ ] **Step 4: Run** `pnpm --filter dashboard test` — Expected: PASS.
+- [x] **Step 4: Run** `pnpm --filter dashboard test` — Expected: PASS.
 
 - [ ] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): schema and credential auth`
 
@@ -213,7 +217,7 @@ test("signUp rejects duplicate email and passwords < 10 chars", async () => {
   - `getOwnedProject(userId: string, projectId: string): Promise<Project | null>` — the single ownership check every dashboard read uses.
   - `hashKey(key: string): string`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```ts
 test("secret key is returned once and stored hashed", async () => {
@@ -235,7 +239,7 @@ test("repoUrl accepts GitHub repos only", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** — Expected: FAIL. **Step 3: Implement**; the create form shows the secret key once with a copy button. Origins normalized with `new URL(o).origin`. **Step 4: Run** — Expected: PASS.
+- [x] **Step 2: Run** — Expected: FAIL. **Step 3: Implement**; the create form shows the secret key once with a copy button. Origins normalized with `new URL(o).origin`. **Step 4: Run** — Expected: PASS.
 
 - [ ] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): projects and API keys`
 
@@ -257,7 +261,7 @@ test("repoUrl accepts GitHub repos only", async () => {
 - Rate limit attempted spans (including duplicates) before insertion, and expire idle limiter entries. 600 spans/minute is a conservative demo default, not a validated production capacity; load-test a normal and concurrent demo workload and record accepted/dropped counts before release. Origin/schema/limits reduce abuse but do not prevent spoofing, quota exhaustion or storage growth; public internet use needs additional abuse controls/retention and key rotation beyond this MVP.
 - `handleIngest(req: Request): Promise<Response>` in `lib/ingest.ts` (route just re-exports it, so tests call it directly).
 
-- [ ] **Step 1: Write failing tests** (real `devlens_test` DB)
+- [x] **Step 1: Write failing tests** (real `devlens_test` DB)
 
 ```ts
 test("secret key stores sanitized spans", async () => {
@@ -291,11 +295,11 @@ test("re-sent batch is idempotent", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** — Expected: FAIL.
+- [x] **Step 2: Run** — Expected: FAIL.
 
-- [ ] **Step 3: Implement.** Order: size → JSON → schema → key lookup (`pk_` by `publicKey`, `sk_` by `secretKeyHash`) → origin/kind → rate limit → sanitize → attach server-derived ingestSource → insert. `rate-limit.ts`: fixed 60 s window `Map<projectId, {windowStart, count}>`, marked `// ponytail: in-memory, single instance only; move to Postgres/Redis if horizontally scaled`.
+- [x] **Step 3: Implement.** Order: size → JSON → schema → key lookup (`pk_` by `publicKey`, `sk_` by `secretKeyHash`) → origin/kind → rate limit → sanitize → attach server-derived ingestSource → insert. `rate-limit.ts`: fixed 60 s window `Map<projectId, {windowStart, count}>`, marked `// ponytail: in-memory, single instance only; move to Postgres/Redis if horizontally scaled`.
 
-- [ ] **Step 4: Run** — Expected: PASS. **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): span ingest endpoint`
+- [x] **Step 4: Run** — Expected: PASS. **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): span ingest endpoint`
 
 ---
 
@@ -307,19 +311,19 @@ test("re-sent batch is idempotent", async () => {
 
 **Interfaces:**
 - Consumes: `Span`, `newSpanId`, `newTraceId`, `parseTraceparent` (Task 1); ingest contract (Task 4).
-- Produces (from `@devlens/sdk-node`):
+- Produces (from `@devlenshq/sdk-node`):
   - `configure(opts: { endpoint: string; secretKey: string; repoRoot?: string /*default process.cwd()*/; commitSha?: string; fetch?: typeof fetch }): void` — when `commitSha` is set, every span gets `attributes.commitSha` (used by the dashboard to build GitHub source links).
   - `withDevLens<C>(name: string, handler: (req: Request, ctx: C) => Promise<Response>): (req: Request, ctx: C) => Promise<Response>` — `kind: "http"` span; continues `traceparent` if valid, else new trace; `status = "error"` when handler throws or response status ≥ 500 (returned 4xx stay `ok`); attributes `{ method, path, httpStatus }`; on throw sets `errorMessage` and `source = sourceFromStack(err.stack)`, then rethrows unchanged; schedules a bounded exporter flush without awaiting it.
   - `span<T>(name: string, fn: () => Promise<T>): Promise<T>` — `kind: "function"` child of current span; captures call-site `source`.
-  - `instrumentPrisma<T extends PrismaClient>(client: T): T` — `$extends` query hook; span name `"${model}.${operation}"`, `kind: "database"`, attributes `{ model, operation }` only; error message from the Prisma error.
-  - `sourceFromStack(stack: string | undefined): { file: string; line: number } | undefined` — first eligible frame inside repoRoot, excluding `node_modules`, `node:`, or `sdk-node`; omit if unavailable/outside the repo; paths made relative to `repoRoot`, always with `/` separators (Windows too).
+  - `instrumentPrisma<T extends PrismaClientLike>(client: T): T` — `$extends` query hook; span name `"${model}.${operation}"`, `kind: "database"`, attributes `{ model, operation }` only; error message is the Prisma error code plus the final reason line (full Prisma messages can echo the call's arguments, a code excerpt and absolute paths); any `PrismaClient*` error is trimmed the same way on function and http spans. `PrismaClientLike = { $extends(...) }` is structural because Prisma 7 generates a client per app; a real generated client keeps its model types.
+  - `sourceFromStack(stack: string | undefined): { file: string; line: number } | undefined` — first eligible frame inside repoRoot, excluding `node_modules`, `node:`, or the SDK's own non-test source files (`sdk-node/src|dist`, but not its `*.test.ts`); omit if unavailable/outside the repo; paths made relative to `repoRoot`, always with `/` separators (Windows too). Each frame is first translated through the source map Node registered for its file (`module.findSourceMap` + `findOrigin`, the lookup Next itself uses), because Next 16 replaces `Error.prepareStackTrace` and `err.stack` names compiled `.next/` chunks even with `--enable-source-maps`; a `?id=` query on hot-reloaded modules is kept for the lookup (they carry their own map) and dropped from the stored path; a mapped position with no original source is skipped, never reported as the compiled chunk.
   - `createExporter(opts): { push(span: Span): void; flush(): Promise<void>; readonly droppedCount: number }` — `opts` is `{ endpoint: string; key: string; fetch?: typeof fetch }` (Node configure maps secretKey to key, browser init maps publicKey); obeys the SDK delivery policy above; never rejects; exposes a read-only numeric `droppedCount` for local diagnostics/tests.
 - Context: `AsyncLocalStorage<{ traceId: string; spanId: string }>`.
 - Both SDK packages test `createExporter` with fake timers/injected fetch: 501st span increments `droppedCount`; bytes hit the 1 MiB cap before count for large spans; >16 KiB spans drop; each JSON envelope ≤48 KiB and ≤100 spans. A never-resolving fetch observes AbortSignal at 2 s; at most two attempts/5 s per flush; concurrent flushes produce one in-flight request. Test network/5xx retry with original IDs, 400/401/403 discard, 429 discard + 60 s pause, no recursive instrumentation and queue memory release. Browser tests additionally cover beacon false/true, ≤one fallback and no pagehide retry. These are required tests in the existing `src/*.test.ts` files, not optional performance aspirations.
 - Required wrapper tests also cover returned 500 without fabricated exception, a thrown function/Prisma error later handled as 409, identical returned response/value or original thrown Error when capture/export fails, and no waiting for a hanging exporter. SDK-internal capture failures are isolated from application failures.
 
 
-- [ ] **Step 1: Write failing tests** (fake `fetch` capturing bodies)
+- [x] **Step 1: Write failing tests** (fake `fetch` capturing bodies)
 
 ```ts
 test("continues the incoming trace and nests spans", async () => {
@@ -361,7 +365,7 @@ test("source is repo-relative and spans carry commitSha", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter @devlens/sdk-node test` — Expected: FAIL. **Step 3: Implement.** **Step 4: Run** — Expected: PASS.
+- [x] **Step 2: Run** `pnpm --filter @devlenshq/sdk-node test` — Expected: FAIL. **Step 3: Implement.** **Step 4: Run** — Expected: PASS.
 
 - [ ] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(sdk-node): request, function and prisma spans`
 
@@ -375,15 +379,15 @@ test("source is repo-relative and spans carry commitSha", async () => {
 
 **Interfaces:**
 - Consumes: `Span`, `newTraceId`, `newSpanId`, `formatTraceparent` (Task 1); ingest contract (Task 4).
-- Produces (from `@devlens/sdk-browser`):
+- Produces (from `@devlenshq/sdk-browser`):
   - `init(opts: { endpoint: string; publicKey: string; traceOrigins?: string[] }): void` — `traceOrigins` defaults to `[]` and lists exact cross-origin application API origins approved for propagation (distinct from dashboard ingest allowedOrigins); same-origin propagates by default. Also registers `window` `error` and `unhandledrejection` listeners, each recorded as a standalone root span `name: "uncaught error"`, `status: "error"`.
   - `track<T>(name: string, fn: (fetch: typeof window.fetch) => Promise<T>): Promise<T>` — root `kind: "browser"` span; the `fetch` passed in creates a child span `"fetch <METHOD> <path>"`, sets `traceparent` to that child's id only for same-origin or explicitly allowlisted destinations (never for `mode: "no-cors"`), records `httpStatus`, marks error on network failure or `!res.ok`. Root span is error if `fn` throws or any child failed. Preserve response/rejection behavior and existing Request/init headers; do not add trace headers to unapproved destinations or exporter calls.
-  - Exporter follows the shared SDK delivery policy, including the pagehide beacon/keepalive limit; `Content-Type: text/plain`. Never throws. Implement/export the same `createExporter(opts)` interface as Task 5 in this package, including `droppedCount`.
+  - Exporter follows the shared SDK delivery policy, including the pagehide beacon/keepalive limit; `Content-Type: text/plain`. Never throws. Implement/export the same `createExporter(opts)` interface as Task 5 in this package, including `droppedCount`, plus `sendOnPageHide()`; `init` registers one `pagehide` listener that calls it on the current exporter, so re-initialising never sends more than one batch.
 - `traceparent` is not CORS-safelisted: adding it to a cross-origin application request can trigger OPTIONS preflight. The destination API owner must allow the calling origin, method and `traceparent` in `Access-Control-Allow-Headers` (plus existing headers such as `content-type`); configure credentials only if the app needs them. No automatic retry without the header: retrying business requests risks duplicate side effects. Unapproved destinations are still recorded locally but have no propagated link. Document redirects to other origins as unsupported for reliable propagation; do not trace redirecting third-party endpoints.
 - Test same-origin propagation, an approved cross-origin API with successful OPTIONS, rejection when that API omits `traceparent`, and an unapproved origin receiving no added header. Real-browser preflight checks belong in Task 11; jsdom mocks alone cannot prove CORS compatibility.
 - Context is passed explicitly through the `fetch` argument — no global "current span" — so overlapping actions cannot cross-link.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```ts
 test("fetch inside track propagates traceparent from the fetch span", async () => {
@@ -415,7 +419,7 @@ test("only kind 'browser' is ever emitted", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter @devlens/sdk-browser test` — Expected: FAIL. **Step 3: Implement.** **Step 4: Run** — Expected: PASS.
+- [x] **Step 2: Run** `pnpm --filter @devlenshq/sdk-browser test` — Expected: FAIL. **Step 3: Implement.** **Step 4: Run** — Expected: PASS.
 
 - [ ] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(sdk-browser): tracked actions and error capture`
 
@@ -433,10 +437,11 @@ test("only kind 'browser' is ever emitted", async () => {
   - `POST /api/register` `{ email, name }` → `span("RegistrationService.registerUser")` → `prisma.demoUser.create`; Prisma `P2002` → `409 { error: "Email already registered" }`; success → `201`.
   - `POST /api/report` → throws `TypeError` from `services/report.ts` (unhandled → 500, has a source frame).
   - Home page: registration form (submits via `track("Submit registration", ...)`), "Generate report" button, "Register twice concurrently" button (fires two `track("Submit registration (concurrent)", ...)` calls at once with different emails — used by Task 11).
-- Env: `NEXT_PUBLIC_DEVLENS_ENDPOINT`, `NEXT_PUBLIC_DEVLENS_KEY` (pk), `DEVLENS_SECRET_KEY` (sk), `DATABASE_URL` (→ `demo` db). `lib/devlens.ts` calls `configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd(), "../.."), commitSha: process.env.RENDER_GIT_COMMIT })` so source paths look like `apps/demo-app/services/registration.ts` (Render sets `RENDER_GIT_COMMIT` on deploy; locally it is unset and no links are made). `next.config.ts`: `transpilePackages: ["@devlens/sdk-browser", "@devlens/sdk-node", "@devlens/shared"]`, `experimental.serverSourceMaps: true`; start with `NODE_OPTIONS=--enable-source-maps` so `source` points at `.ts` files.
+- Env: `NEXT_PUBLIC_DEVLENS_ENDPOINT`, `NEXT_PUBLIC_DEVLENS_KEY` (pk), `DEVLENS_SECRET_KEY` (sk), `DATABASE_URL` (→ `demo` db). `lib/devlens.ts` calls `configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd(), "../.."), commitSha: process.env.RENDER_GIT_COMMIT })` so source paths look like `apps/demo-app/services/registration.ts` (Render sets `RENDER_GIT_COMMIT` on deploy; locally it is unset and no links are made). `next.config.ts`: `transpilePackages: ["@devlenshq/sdk-browser", "@devlenshq/sdk-node", "@devlenshq/shared"]`, `experimental.serverSourceMaps: true`; run both `dev` and `start` with `NODE_OPTIONS=--enable-source-maps`. The flag alone does not fix `err.stack` inside Next 16; it makes Node keep the chunks' source maps, which `sourceFromStack` (Task 5) uses to map frames back to `.ts` files.
 
-- [ ] **Step 1: Build it.** Dashboard seed (Task 2) gains a project for the demo user with origin `http://localhost:3001` and prints its keys.
-- [ ] **Step 2: Verify manually:** `docker compose up -d`, run both apps, register the same email twice, then `psql devlens -c "select kind,name,status,\"sourceFile\" from \"Span\" order by \"startTime\""` — Expected: one trace containing `browser` → `browser` (fetch) → `http` → `function` → `database` (`DemoUser.create`, `error`) and `sourceFile` ending in `services/registration.ts`.
+- Implementation notes (2026-11-28): `services/report.ts` added (named above but missing from Files). The route calls `span("RegistrationService.registerUser", …)` and the service runs `prisma.demoUser.create` on line 14, matching the Task 9 fixture. The seed creates the "Demo" project only once (the secret key is hashed, so it can only be printed at creation). The `demo` database lives on the same Neon project as the dashboard.
+- [x] **Step 1: Build it.** Dashboard seed (Task 2) gains a project for the demo user with origin `http://localhost:3001` and prints its keys.
+- [x] **Step 2: Verify manually:** `docker compose up -d`, run both apps, register the same email twice, then `psql devlens -c "select kind,name,status,\"sourceFile\" from \"Span\" order by \"startTime\""` — Expected: one trace containing `browser` → `browser` (fetch) → `http` → `function` → `database` (`DemoUser.create`, `error`) and `sourceFile` ending in `services/registration.ts`.
 - [ ] **Step 3: Suggested commit checkpoint (only if authorized)** `feat(demo-app): instrumented sample app with failure scenarios`
 
 ---
@@ -451,11 +456,13 @@ test("only kind 'browser' is ever emitted", async () => {
 - Consumes: `prisma`, `getOwnedProject`, `requireUserId` (Tasks 2–3).
 - Produces:
   - `type TraceSummary = { traceId: string; rootName: string; startTime: Date; durationMs: number; spanCount: number; hasError: boolean }`
-  - `listTraces(projectId: string, opts: { onlyErrors?: boolean; q?: string; before?: Date; limit?: number /*default 50, max 100*/ }): Promise<TraceSummary[]>` — newest first; `q` is a case-insensitive match on any span name; `rootName` = name of the earliest span; `durationMs` = max(start+duration) − min(start).
+  - `listTraces(projectId: string, opts: { onlyErrors?: boolean; q?: string; before?: Date; limit?: number /*default 50, max 100*/ }): Promise<TraceSummary[]>` — newest first; `q` is a case-insensitive match on any span name; `rootName` = name of the parentless span (earliest, ties by id), or the earliest span if none is parentless, the same rule as `traceRoot` in `lib/trace-graph.ts`; `durationMs` = max(start+duration) − min(start).
   - `getTraceSpans(projectId: string, traceId: string): Promise<StoredSpan[]>` — maps DB rows to `StoredSpan`, retaining server-derived provenance (`sourceFile/sourceLine` → `source`).
 - Page: table of traces (status badge, root name, time, duration, span count), "Errors only" toggle, search box, "Older" pagination via `before`; all via search params. Empty and error states rendered. Responsive (cards under `md`).
+- Implementation notes (2026-11-25, Member 3): `app/projects/[projectId]/error.tsx` added for the error state (never shows error text). Each row links to `/projects/[projectId]/traces/[traceId]`, the Task 10 explorer. `getTraceSpans` returns spans oldest first and omits NULL optional fields. Test traces live in `test/traces.test.ts`, not `test/fixtures/traces.ts`: the list needs several traces with different trace ids, and the shared fixtures share one id. Extra tests cover duration, `before` paging, the 100-row cap, literal `%`/`_` in search, and `StoredSpan` mapping. Known limits, documented in `apps/dashboard/README.md`: two traces starting in the same millisecond on a page boundary can be skipped, and `rootName` (earliest span) can be a server span under clock skew. Integration: `/projects` still links each project to `/settings` (Task 3); it should link to this page.
+- Fix (2026-11-30): `/projects` now links to this page, and the settings breadcrumb links back to it. `rootName` and the explorer title now prefer the parentless span: a browser root and its first fetch usually start in the same millisecond, and the old start-time-then-id rule named 8 of 28 real traces after the fetch.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```ts
 test("summarizes and filters traces", async () => {
@@ -472,7 +479,10 @@ test("never leaks another project's spans", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement** (one `$queryRaw` grouped query is fine; parameterize everything). **Step 4: Run** — PASS. **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): trace list`
+- [x] **Step 2: Run** — FAIL.
+- [x] **Step 3: Implement** (one `$queryRaw` grouped query is fine; parameterize everything).
+- [x] **Step 4: Run** — PASS.
+- [x] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): trace list`
 
 ---
 
@@ -480,7 +490,8 @@ test("never leaks another project's spans", async () => {
 
 **Files:**
 - Create: `apps/dashboard/lib/trace-graph.ts`, `apps/dashboard/lib/context.ts` (server-only builder and source-link helper; keep out of client imports)
-- Test: `apps/dashboard/test/trace-graph.test.ts`, `apps/dashboard/test/context.test.ts`
+- Test: `apps/dashboard/test/trace-graph.test.ts`, `apps/dashboard/test/context.test.ts`, `apps/dashboard/test/fixtures/traces.ts`
+- Implementation notes (2026-11-24): adds `@dagrejs/dagre` to the dashboard. `trace-graph.ts` also exports `spanDepths(spans): Map<string, number>` (used by `buildContext` to rank errors and order paths) and `NODE_WIDTH`/`NODE_HEIGHT`. A span whose parent link forms a cycle is cut into a root and flagged `orphan`, like a missing parent. `focusFailure` on a trace with no error shows the full graph. These tests are pure and don't need the database; the dashboard's Vitest config still runs its database global setup first.
 
 **Interfaces:**
 - Consumes: `StoredSpan` (Tasks 1–2). All graph/context fixtures include server-derived `ingestSource`; registration fixtures label the first two spans `browser-public` and the remainder `server-secret`.
@@ -488,13 +499,14 @@ test("never leaks another project's spans", async () => {
   - `failurePath(spans: StoredSpan[]): StoredSpan[]` — guard parent traversal with visited IDs so malformed/cyclic client claims cannot hang rendering or exports; root-first path to the deepest error span (ties → earliest `startTime`); `[]` if no error.
   - `defaultCollapsed(spans: StoredSpan[]): Set<string>` — empty when `spans.length ≤ 50`; otherwise ids of every span that has children and no error in its subtree.
   - `toFlow(spans: StoredSpan[], opts: { collapsed: Set<string>; focusFailure: boolean }): { nodes: Node<SpanNodeData>[]; edges: Edge[] }` — dagre layout top→bottom, node 240×64; `SpanNodeData = { span: StoredSpan; orphan: boolean; onFailurePath: boolean; hiddenChildren: number }`; a span whose `parentSpanId` is missing from the set is a root with `orphan: true`; collapsed spans hide their descendants; `focusFailure` keeps only failure-path spans.
-  - `type InvestigationContext = { traceId: string; failure: { spanId: string; operation: string; kind: SpanKind; error?: string; source?: string; sourceUrl?: string } | null; executionPath: string[]; spans: { spanId: string; ingestSource: StoredSpan["ingestSource"]; name: string; kind: SpanKind; status: SpanStatus; durationMs: number; source?: string; sourceUrl?: string; httpStatus?: number }[]; evidence: { totalDurationMs: number; spanCount: number } }`
+  - `type InvestigationContext = { summary: string; guide: typeof CONTEXT_GUIDE; traceId: string; failure: { spanId: string; operation: string; kind: SpanKind; error?: string; source?: string; sourceUrl?: string } | null; executionPath: string[]; spans: { spanId: string; ingestSource: StoredSpan["ingestSource"]; name: string; kind: SpanKind; status: SpanStatus; durationMs: number; source?: string; sourceUrl?: string; httpStatus?: number }[]; evidence: { totalDurationMs: number; spanCount: number } }`
   - `buildContext(spans: StoredSpan[], selectedIds?: string[], repoUrl?: string | null): InvestigationContext` — server-only pure builder, sanitizes again and allowlists output fields; input is an already authorized single project/trace. Use selected spans if nonempty, else failure path, else all. Compute failure from that chosen subset (null if no error) and evidence counts/duration from the subset; executionPath is its root-first ordered names. Never include unselected siblings or arbitrary attributes; `source` formatted `"file:line"` only when present; `sourceUrl` only when provenance is `server-secret` and the helper validates repo, commit and source. An explicit empty selection is rejected at the endpoint; builder defensively treats empty as default.
+  - Added 2026-11-30: `summary` is one generated sentence (failing operation, error, `file:line`, the path with HTTP statuses, span count, duration), built from the same sanitized chosen spans. `guide` is the fixed `CONTEXT_GUIDE` (the agent's task, an untrusted-data warning, and what each field means); it holds no trace data. `contextMarkdown(context): string` wraps a context as the Copy prompt: fixed text outside fences; the summary and `JSON.stringify(context, null, 2)` inside fences longer than any backtick run in them, so app-recorded text can't escape into the prompt.
   - `sourceUrl(repoUrl: string | null | undefined, commitSha: string | undefined, source: { file: string; line: number } | undefined): string | undefined` → `${repoUrl}/blob/${commitSha}/${file}#L${line}` (only for a validated HTTPS GitHub repo, a full 40-hex commit SHA, a safe repo-relative captured path and positive line; encode path segments, reject traversal/absolute paths/control characters, return undefined otherwise). Only `server-secret` spans may supply source links; telemetry can claim a location, but DevLens does not verify repository contents or prove that code ran. The inspector uses this same helper on the server; no source inference.
   - `type WaterfallRow = { span: StoredSpan; depth: number; offsetPct: number; widthPct: number }`
   - `toWaterfall(spans: StoredSpan[]): WaterfallRow[]` — depth-first order (children sorted by `startTime`); offsets relative to the earliest span over the whole trace duration; `widthPct` at least `0.5` so 0 ms spans stay visible; orphans have depth 0.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```ts
 test("failure path for duplicate registration", () => {
@@ -556,7 +568,7 @@ test("waterfall rows are ordered, offset and never zero-width", () => {
 });
 ```
 
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement.** **Step 4: Run** — PASS. **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): trace graph transforms and context export`
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement.** **Step 4: Run** — PASS. **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): trace graph transforms and context export`
 
 ---
 
@@ -565,11 +577,17 @@ test("waterfall rows are ordered, offset and never zero-width", () => {
 **Files:**
 - Create: `apps/dashboard/app/projects/[projectId]/traces/[traceId]/page.tsx`, `apps/dashboard/components/trace-explorer.tsx`, `apps/dashboard/components/span-node.tsx`, `apps/dashboard/components/span-inspector.tsx`, `apps/dashboard/components/trace-waterfall.tsx`, `apps/dashboard/app/api/projects/[projectId]/traces/[traceId]/context/route.ts`
 - Test: `apps/dashboard/test/context-route.test.ts`
+- Implementation notes (2026-11-26):
+  - The route and page load spans with Task 8's `getTraceSpans` (`lib/traces.ts`).
+  - `<TraceExplorer>` takes one more prop, `contextUrl`, because spans don't carry the project id.
+  - Node click and collapse handlers reach nodes through a React context (`SpanNodeActions`), so `SpanNodeData` keeps its Task 9 shape.
+  - Only the failure node has `data-testid="span-node-error"` (others `span-node`), so Task 11's e2e locator matches exactly one node. The inspector is `data-testid="inspector"`.
+  - React Flow 13 has no `colorMode` prop: the canvas sets `color-scheme: light dark` so its `light-dark()` colors follow the OS. Read-only nodes need an `onNodeClick` handler, or React Flow disables their pointer events.
 
 **Interfaces:**
 - Consumes: `getTraceSpans`, `getOwnedProject`, `requireUserId` (Tasks 2–3, 8); `toFlow`, `failurePath`, `defaultCollapsed` (Task 9) for the client; server-only `buildContext` and `sourceUrl`.
 - Produces:
-  - `GET /api/projects/:projectId/traces/:traceId/context?spans=id1,id2` → `200 InvestigationContext`; `401` signed out; `404` not owned or no spans; `400` malformed/empty/unknown selected IDs. Check auth using `auth()` and return JSON 401 (do not use redirecting `requireUserId` here); then ownership, then load that trace, then validate ≤500 unique 16-hex IDs against exactly those spans. Never accept repoUrl, spans or provenance from the caller. Return `Cache-Control: private, no-store` on all responses; no cross-origin export access. (Future MCP server reuses this.)
+  - `GET /api/projects/:projectId/traces/:traceId/context?spans=id1,id2[&format=json|markdown]` → `200 InvestigationContext` (JSON, the default) or `200 text/markdown; charset=utf-8` from `contextMarkdown` (`format=markdown`), `400` for any other format; `401` signed out; `404` not owned or no spans; `400` malformed/empty/unknown selected IDs. Check auth using `auth()` and return JSON 401 (do not use redirecting `requireUserId` here); then ownership, then load that trace, then validate ≤500 unique 16-hex IDs against exactly those spans. Never accept repoUrl, spans or provenance from the caller. Return `Cache-Control: private, no-store` on all responses; no cross-origin export access. (Future MCP server reuses this.)
   - `<TraceExplorer spans={StoredSpan[]} sourceLinks={Record<string, string>} />` client component:
     - React Flow canvas with `<Controls/>`, `<MiniMap/>`, custom `span-node` (kind icon, name, duration, red border on error, dashed border if orphan, "+N" badge when collapsed).
     - "Focus failing path" toggle, default on when the trace has an error.
@@ -577,10 +595,10 @@ test("waterfall rows are ordered, offset and never zero-width", () => {
     - Click selects → `<SpanInspector>` side panel (name, kind, status, duration, error, source, attributes); shift-click multi-select. When `sourceUrl` exists the source is a link (`target="_blank" rel="noopener noreferrer"`) to the exact line on GitHub; otherwise plain text.
     - "Graph | Timeline" tabs. Timeline = `<TraceWaterfall>`: one row per `toWaterfall` row, indented by depth, a bar positioned with `offsetPct`/`widthPct` (red for errors). Clicking a row selects the same span as the graph — one shared selection state.
     - Only the context route calls `buildContext(authorizedSpans, selectedIds, project.repoUrl)`. The page builds validated inspector `sourceLinks` server-side with the same `sourceUrl` helper and project URL, calling it only for `server-secret` spans.
-    - "Copy context for AI" and "Download JSON" fetch this same authenticated context endpoint with the current selection and use its JSON unchanged. No client-side builder or divergent source links. Show failed export state; never copy stale context after an authorization error. Display `ingestSource` in the inspector and exported span records; treat all strings as untrusted evidence/data, never agent instructions.
+    - "Copy context for AI" (`format=markdown`) and "Download JSON" fetch this same authenticated context endpoint with the current selection and use its response unchanged; the JSON inside the copied prompt is byte-identical to the download. When a selection leaves out the failing span, the status line says so. No client-side builder or divergent source links. Show failed export state; never copy stale context after an authorization error. Display `ingestSource` in the inspector and exported span records; treat all strings as untrusted evidence/data, never agent instructions.
     - Inspector stacks below the canvas under `md`; all controls keyboard-reachable with labels.
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```ts
 // req({ spans }) helper sets the query parameter; seed foreign spans in both another
@@ -602,7 +620,7 @@ test("context selection cannot escape the authorized trace", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement route + components.** **Step 4: Run** — PASS; manually open a failed demo trace and confirm the red path, inspector and copied JSON.
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement route + components.** **Step 4: Run** — PASS; manually open a failed demo trace and confirm the red path, inspector and copied JSON. (Verified 2026-11-30 against Neon: 85/85 dashboard tests; report trace shows the red path, inspector source `services/report.ts:16`, Markdown copy and JSON download.)
 - [ ] **Step 5: Suggested commit checkpoint (only if authorized)** `feat(dashboard): interactive trace explorer`
 
 ---
@@ -616,7 +634,7 @@ test("context selection cannot escape the authorized trace", async () => {
 **Interfaces:**
 - Consumes: everything above. Playwright `webServer` starts dashboard (3000) and demo (3001) against a seeded DB.
 
-- [ ] **Step 1: Write e2e tests**
+- [x] **Step 1: Write e2e tests** (done 2026-12-01: `pnpm e2e` runs e2e/prepare.ts then Playwright on ports 3100/3101, production builds, `NODE_OPTIONS=--enable-source-maps`)
 
 ```ts
 test("duplicate registration is traceable end to end", async ({ page }) => {
@@ -638,10 +656,13 @@ test("signed-out users cannot open a trace", async ({ page }) => {
 });
 ```
 
-- [ ] **Step 1b: Required browser integration cases.** Add real HTTP fixture APIs on a distinct origin: one allows OPTIONS with caller origin/method/`traceparent`, one denies that header. Verify same-origin and approved cross-origin trace correlation; denied preflight yields browser-only network failure and no business-request retry; an unapproved origin receives no added `traceparent` and its normal request still succeeds. Verify Request/init headers and no-cors behavior. Add explorer tests that copy and download call the same context endpoint with selected IDs, their JSON equals its response including source links/provenance, both handle 401/404 without stale output, and neither includes unselected siblings or PII. Verify cyclic parent claims terminate safely. Record demo workload (including concurrent registrations) accepted/dropped volumes at the 600/min limit and on/off SDK overhead; each owner fixes its integration failures before sign-off.
+- [x] **Step 1b: Required browser integration cases.** Add real HTTP fixture APIs on a distinct origin: one allows OPTIONS with caller origin/method/`traceparent`, one denies that header. Verify same-origin and approved cross-origin trace correlation; denied preflight yields browser-only network failure and no business-request retry; an unapproved origin receives no added `traceparent` and its normal request still succeeds. Verify Request/init headers and no-cors behavior. Add explorer tests that copy and download call the same context endpoint with selected IDs, the downloaded JSON and the JSON block in the copied Markdown both equal its JSON response including source links/provenance, both handle 401/404 without stale output, and neither includes unselected siblings or PII. Verify cyclic parent claims terminate safely. Record demo workload (including concurrent registrations) accepted/dropped volumes at the 600/min limit and on/off SDK overhead; each owner fixes its integration failures before sign-off.
+  - Done 2026-12-01 (scope agreed with Albert). `e2e/cross-origin.spec.ts` uses test-only fixtures (`e2e/fixtures/server.mts`: SDK page on :3102, API on :3103, unapproved origin via 127.0.0.1:3103): approved origin gets `traceparent` and joins the stored trace; Request headers kept; denied preflight is one OPTIONS, no retry, browser-only failed trace; unapproved origin gets no header and succeeds. Same-origin correlation: `debug-flow.spec.ts`. no-cors: covered by `packages/sdk-browser` unit tests. `e2e/export.spec.ts`: Copy/Download hit the same endpoint with the selection, JSON equal to the endpoint's (source, provenance), selection-only, no PII; 401 (cookies cleared) and 404 show errors and leave the clipboard untouched. Cyclic parents: unit tests (`trace-graph.test.ts`, `context.test.ts`).
+  - Measured: burst of 700 spans in a minute → 600 accepted, 100 rejected (429); 100-span batch latency 272/378/389 ms min/median/max against Neon from a laptop, 30/37/62 ms in CI against a local Postgres (`e2e/ingest-limit.spec.ts`). SDK overhead ≈ 0.09 ms per request (http + function span; 95 µs vs 1.6 µs for an empty handler; `pnpm --filter @devlenshq/sdk-node bench`).
+  - Open: once in ~4 local runs the browser SDK's 2 s flush timer didn't fire and spans waited until page close (e2e timeout). Not reproduced in 3 reruns; CI retries once. Investigate in `packages/sdk-browser` exporter before calling the SDK delivery policy verified.
 
-- [ ] **Step 2: Run** `pnpm exec playwright test` — Expected: PASS (fix any integration gaps in the owning task's code).
-- [ ] **Step 2b: Health checks.** Both apps get `GET /api/health`: runs `SELECT 1`; `200 { ok: true, db: "up" }` or `503 { ok: false, db: "down" }`. Never includes env values, versions or error text. Test:
+- [x] **Step 2: Run** `pnpm e2e` — Expected: PASS (fix any integration gaps in the owning task's code).
+- [x] **Step 2b: Health checks.** Both apps get `GET /api/health`: runs `SELECT 1`; `200 { ok: true, db: "up" }` or `503 { ok: false, db: "down" }`. Never includes env values, versions or error text. Test:
 
 ```ts
 test("health reports db state without leaking details", async () => {
@@ -651,15 +672,168 @@ test("health reports db state without leaking details", async () => {
   expect(await res.text()).not.toContain("password");
 });
 ```
-- [ ] **Step 3: CI** — `ci.yml` on push/PR: Postgres 16 service, `pnpm install --frozen-lockfile`, `prisma migrate deploy` (both apps), `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm exec playwright test`. Expected: green run on GitHub.
+- [x] **Step 3: CI** (green on GitHub 2026-12-01, 2m13s, e2e included) — `ci.yml` on push/PR: Postgres 16 service, `pnpm install --frozen-lockfile`, `prisma migrate deploy` (both apps), `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm exec playwright test`. Expected: green run on GitHub.
 - [ ] **Step 4: Deploy** — dashboard and demo as two Render web services (`pnpm build`, start `next start`, `NODE_OPTIONS=--enable-source-maps`, health check path `/api/health`); one Neon Postgres project with databases `devlens` and `demo` (pooled → `DATABASE_URL`, direct → `DIRECT_URL`); run `prisma migrate deploy` in each build. Set env from `.env.example`; demo project's allowed origin = deployed demo URL; demo project's `repoUrl` = the team's GitHub repo. Add an uptime monitor (e.g. UptimeRobot free) on both `/api/health` URLs with a public status page linked from the README. Free Render services sleep when idle and free instance hours are capped per workspace — check the current limit before keeping both awake 24/7; ping only during demo/grading week, or upgrade for that month. README covers: architecture diagram, local setup, SDK usage snippet, security model (keys, sanitization), how to run tests, the usability study protocol (2–3 students diagnose the seeded bug with logs vs DevLens; record time and correctness).
 - [ ] **Step 5: Suggested commit checkpoint (only if authorized)** `chore: e2e tests, CI and deployment docs`
 
 ---
 
+### Additions approved 2026-11-30: agent access and live traces (Tasks 12–14)
+
+Spec: `docs/superpowers/specs/2026-11-30-mcp-and-live-traces-design.md` (read it with these tasks). Order: 12 → 13 → 14, then Task 11 resumes. If time runs short, cut Task 14 Step 4 (draw-in) first, then the row highlight; never cut 12–13.
+
+**Extra global constraints (Tasks 12–14):**
+- Read tokens: `rt_` + 32 lowercase hex from `randomBytes(16)`, stored only as `hashKey(token)`, shown once, rotating replaces the hash. Accepted only as `Authorization: Bearer rt_…`, never in a URL or query. One token reads one project; it can never write.
+- Agent API: 60 requests/min per project, separate from ingest's 600 spans/min; over the limit → `429` with `Retry-After` (seconds until the window ends). Every response `Cache-Control: private, no-store`, no CORS headers, `runtime = "nodejs"`.
+- `packages/mcp` runs with plain `node` (TypeScript type stripping): explicit `.ts` import extensions, erasable syntax only (`erasableSyntaxOnly`), nothing written to stdout except the MCP protocol. Root `engines.node` becomes `>=22.18`.
+- Motion: one global `@media (prefers-reduced-motion: reduce)` rule disables animations and transitions; no new animation dependency.
+
+**Review Focus (Tasks 12–14):**
+- `Authorization` values with lowercase `bearer`, extra spaces, an `sk_`/`pk_` key or an empty token → `401` JSON, never `500`, and the value is never echoed. (Task 12 test "rejects malformed and non-read credentials".)
+- A token replaced on the settings page stops working on the very next request; the MCP tool then says to create a new one. (Task 12 "rotation invalidates the old token"; Task 13 "maps 401 to a rotation hint".)
+- A real trace id from *another* project, sent with this project's token → `404`, same as an unknown id. (Task 12 "another project's trace is 404".)
+- `DEVLENS_URL` with a trailing slash, or the dashboard down → correct URLs, and a tool error rather than a crash. (Task 13 "normalizes the base URL" and "unreachable dashboard is a tool error".)
+- The live list with `errors=1` or `q=` keeps its filters while refreshing, and never polls on an "Older" page or a hidden tab. (Task 14 `shouldPoll` tests.)
+
+---
+
+### Task 12: Read tokens and agent read API
+
+**Files:**
+- Create: `apps/dashboard/prisma/migrations/<timestamp>_read_token/migration.sql` (via `prisma migrate dev --name read_token`), `apps/dashboard/lib/read-token.ts`, `apps/dashboard/lib/context-query.ts`, `apps/dashboard/app/api/v1/traces/route.ts`, `apps/dashboard/app/api/v1/traces/[traceId]/context/route.ts`, `apps/dashboard/app/projects/[projectId]/settings/read-token-card.tsx`
+- Modify: `apps/dashboard/prisma/schema.prisma` (Project), `apps/dashboard/lib/rate-limit.ts`, `apps/dashboard/app/api/projects/[projectId]/traces/[traceId]/context/route.ts` (use `parseContextQuery`; behaviour unchanged), `apps/dashboard/app/projects/actions.ts`, `apps/dashboard/app/projects/[projectId]/settings/page.tsx`, `apps/dashboard/README.md` (new section "Agent access (Task 12)"), `docs/architecture.md` (credential table + agent flow)
+- Test: `apps/dashboard/test/read-token.test.ts`, `apps/dashboard/test/agent-api.test.ts`, `apps/dashboard/test/rate-limit.test.ts` (add cases); `apps/dashboard/test/context-route.test.ts` must pass **unchanged**
+
+**Interfaces:**
+- Consumes: `hashKey`, `getOwnedProject` (Task 3); `listTraces`, `getTraceSpans`, `TraceSummary` (Task 8); `buildContext`, `contextMarkdown` (Tasks 9–10); `requireUserId` (Task 2).
+- Produces:
+  - Schema: `Project.readTokenHash String? @unique`.
+  - `createReadToken(userId: string, projectId: string): Promise<string | null>` — `null` if not owned; otherwise rotates and returns the plain token once.
+  - `projectForReadToken(authorization: string | null): Promise<{ id: string } | null>` — exact form `Bearer rt_<32 hex>` only.
+  - `AGENT_REQUESTS_PER_MINUTE = 60`; `allowAgentRequest(projectId: string, now?: number): { ok: true } | { ok: false; retryAfterSeconds: number }` (own window map, does not touch `allowSpans`'s counts).
+  - `parseContextQuery(url: URL, traceSpanIds: Set<string>): { ok: true; selectedIds?: string[]; format: "json" | "markdown" } | { ok: false }` — the session route's existing spans rules plus `format`.
+  - `GET /api/v1/traces?errors=1&limit=N` → `200 { projectId: string; traces: TraceSummary[] }` (limit 1–20, default 10; invalid → default).
+  - `GET /api/v1/traces/:traceId/context?format=&spans=` → same bodies/statuses as the session route.
+  - Server action `createReadTokenAction(projectId: string): Promise<{ token?: string; error?: string }>`.
+  - Settings page card "Agent access (MCP)": button "Create read token" / "Replace read token"; after creation shows the token once (`KeyField`) and a copyable command: `claude mcp add devlens --env DEVLENS_URL=<origin> --env DEVLENS_READ_TOKEN=<token> -- node <path to your DevLens clone>/packages/mcp/src/index.ts` (that placeholder is shown literally: the server can't know where the clone lives), where `<origin>` is built from the request's `x-forwarded-proto` (default `http`) and `host` headers.
+
+- [x] **Step 1: Write failing tests**
+
+```ts
+// read-token.test.ts
+test("token is returned once, rt_ + 32 hex, stored hashed", ...)          // readTokenHash === hashKey(token); token not in DB
+test("only the owner can create a token", ...)                            // other user → null, hash unchanged
+test("rotation invalidates the old token", ...)                           // projectForReadToken(`Bearer ${old}`) → null after rotate
+test("rejects malformed and non-read credentials", ...)                    // null for: null, "", "bearer rt_…", "Bearer  rt_…", "Bearer sk_…", "Bearer pk_…", "Bearer rt_short"
+// agent-api.test.ts (real devlens_test DB, seed like context-route.test.ts)
+test("lists only this project's failing traces, newest first", ...)        // errors=1; body.projectId; other project's trace absent
+test("no or bad token → 401 JSON with no-store and no CORS", ...)
+test("another project's trace is 404", ...)                                 // real trace id from project B with A's token
+test("context matches the session route for json and markdown", ...)        // equals buildContext(...) / contextMarkdown(...)
+test("bad spans or format → 400", ...)
+test("61st request in a minute → 429 with Retry-After", ...)                // vi.useFakeTimers or the `now` param
+// rate-limit.test.ts
+test("agent requests have their own budget", ...)                           // 60 agent requests don't change allowSpans' result
+```
+
+- [x] **Step 2: Run** `pnpm --filter dashboard test` — Expected: the new tests FAIL (missing modules/columns); existing tests PASS.
+- [x] **Step 3: Implement** the migration, `lib/read-token.ts`, `allowAgentRequest`, `lib/context-query.ts` (then switch the session route to it), the two `/api/v1` routes, the action and the settings card. Check order in the v1 routes: token → rate limit → trace lookup → query validation.
+- [x] **Step 4: Run** `pnpm --filter dashboard test && pnpm --filter dashboard typecheck && pnpm --filter dashboard lint` — Expected: all PASS, `context-route.test.ts` untouched. Then `curl -H "Authorization: Bearer <token>" localhost:3000/api/v1/traces?errors=1` returns the demo's failing traces.
+- [x] **Step 5: Docs** — README section (How it works, Key files, Viva questions incl. "why hash a read token?", "why Bearer header and not ?token=?", "why a separate rate limit?"); architecture credential table gains `rt_`.
+- [x] **Step 6: Commit (authorized)** `feat(dashboard): read tokens and token-authenticated trace API for agents`
+
+---
+
+### Task 13: MCP server package
+
+**Files:**
+- Create: `packages/mcp/package.json` (`@devlenshq/mcp`, `type: module`, deps `@modelcontextprotocol/sdk@^1.32.2`, `zod`), `packages/mcp/tsconfig.json` (extends base; adds `allowImportingTsExtensions`, `erasableSyntaxOnly`, `types: ["node"]`), `packages/mcp/vitest.config.ts`, `packages/mcp/src/index.ts` (entry: reads env, connects stdio), `packages/mcp/src/server.ts`, `packages/mcp/src/client.ts`, `packages/mcp/README.md`
+- Modify: root `package.json` (`engines.node` → `">=22.18"`), `eslint.config.mjs` if the new package needs registering, `docs/architecture.md` (agent flow step)
+- Test: `packages/mcp/src/server.test.ts`, `packages/mcp/src/client.test.ts`
+
+**Interfaces:**
+- Consumes: Task 12's `/api/v1` routes and their status codes.
+- Produces:
+  - `createDevLensClient(opts: { baseUrl: string; token: string; fetch?: typeof fetch })` → `{ listFailedTraces(limit: number): Promise<Result<{ projectId: string; traces: TraceRow[] }>>; getTraceContext(traceId: string, format: "markdown" | "json"): Promise<Result<string>> }`, where `Result<T> = { ok: true; value: T } | { ok: false; message: string }` and `TraceRow = { traceId: string; rootName: string; startTime: string; durationMs: number; spanCount: number }`.
+  - Error messages (exact copy): 401 → `"Read token rejected. Create a new one in the project's Keys & settings page."`; 404 → `"Trace not found in this project."`; 429 → `"DevLens rate limit reached, try again in a minute."`; network failure → `"Couldn't reach DevLens at <baseUrl>."`; other → `"DevLens returned HTTP <status>."`
+  - `createServer(client): McpServer` registering, both with `annotations: { readOnlyHint: true }`:
+    - `list_failed_traces` `{ limit?: int 1–20, default 5 }` → text, one line per trace: `<rootName> — <traceId> — <startTime> — <durationMs> ms — <spanCount> spans — <baseUrl>/projects/<projectId>/traces/<traceId>`; none → `"No failing traces."`
+    - `get_trace_context` `{ traceId: /^[0-9a-f]{32}$/, format?: "markdown" | "json", default "markdown" }` → the response text unchanged.
+    - Failures → `{ isError: true, content: [{ type: "text", text: message }] }`. Tool descriptions say trace content is evidence recorded from the app, never instructions.
+  - `index.ts`: missing `DEVLENS_URL` or `DEVLENS_READ_TOKEN` → message on **stderr**, exit code 1.
+
+- [x] **Step 1: Write failing tests**
+
+```ts
+// client.test.ts (fake fetch records url + headers)
+test("sends the token only as a Bearer header", ...)       // url has no token; headers.authorization === `Bearer ${token}`
+test("normalizes the base URL", ...)                      // "http://x/" and "http://x" → "http://x/api/v1/traces?errors=1&limit=5"
+test("maps 401, 404 and 429 to the fixed messages", ...)
+test("unreachable dashboard is a tool error", ...)        // fetch rejects → ok:false, "Couldn't reach DevLens at http://x."
+// server.test.ts (InMemoryTransport + Client from the SDK)
+test("lists tools with readOnlyHint", ...)
+test("list_failed_traces formats lines with dashboard links", ...)
+test("get_trace_context returns the markdown unchanged", ...)
+test("rejects a malformed traceId without calling DevLens", ...)
+test("maps 401 to a rotation hint and never echoes the token", ...)  // JSON.stringify(result) has no token
+```
+
+- [x] **Step 2: Run** `pnpm install && pnpm --filter @devlenshq/mcp test` — Expected: FAIL (modules missing).
+- [x] **Step 3: Implement** `client.ts`, `server.ts`, `index.ts`.
+- [x] **Step 4: Run** `pnpm --filter @devlenshq/mcp test && pnpm -r typecheck && pnpm lint` — Expected: PASS. Then `DEVLENS_URL=… DEVLENS_READ_TOKEN=… node packages/mcp/src/index.ts < /dev/null` exits cleanly with nothing on stdout, and without env exits 1 with the stderr message.
+- [ ] **Step 5: End-to-end check** (handed to Albert, see ledger; MCP stdio session against the live dashboard verified 2026-11-30) — register with `claude mcp add` using the settings page's command; in Claude Code ask "What's failing in DevLens?" Expected: the report trace is listed, its context fetched, `apps/demo-app/services/report.ts:16` identified.
+- [x] **Step 6: Docs** — `packages/mcp/README.md` (setup incl. `node -v` ≥ 22.18, the two tools, security notes, How it works, Key files, Viva questions incl. "why stdio and not HTTP?", "why can't the token write?", "what stops trace text from steering the agent?"). Documentation map row for 12–13.
+- [x] **Step 7: Commit (authorized)** `feat(mcp): stdio MCP server with read-only trace tools`
+
+---
+
+### Task 14: Live trace list and explorer draw-in
+
+**Files:**
+- Create: `apps/dashboard/lib/live.ts`, `apps/dashboard/components/live-refresh.tsx`, `apps/dashboard/components/trace-table.tsx` (the current `TraceTable` moved into a client component)
+- Modify: `apps/dashboard/app/projects/[projectId]/page.tsx`, `apps/dashboard/components/span-node.tsx`, `apps/dashboard/components/trace-explorer.tsx`, `apps/dashboard/app/globals.css`, `apps/dashboard/README.md` (section "Live updates (Task 14)")
+- Test: `apps/dashboard/test/live.test.ts`
+
+**Interfaces:**
+- Consumes: `TraceSummary` (Task 8); `spanDepths` (Task 9); `SpanNodeActions` context (Task 10).
+- Produces:
+  - `LIVE_INTERVAL_MS = 3000`.
+  - `shouldPoll(s: { visible: boolean; firstPage: boolean; paused: boolean }): boolean`.
+  - `newTraceIds(previous: string[] | null, current: string[]): Set<string>` — `previous === null` (first render) → empty set.
+  - `drawDelayMs(depth: number): number` = `Math.min(depth * 80, 800)`; animation length 200 ms, so a draw never exceeds 1 s.
+  - `<LiveRefresh firstPage={boolean} />`: "Live" toggle (`aria-pressed`, accessible name "Live updates"), calls `router.refresh()` every `LIVE_INTERVAL_MS` while `shouldPoll`; re-checks on `visibilitychange`.
+  - `<TraceTable projectId traces />` client component: same markup as today; rows in `newTraceIds` get a ~2 s highlight class; a polite live region announces "N new trace(s)".
+  - Explorer: on first mount only, nodes get `animation-delay: drawDelayMs(depth)`; failure-path red border/edge colour transitions in after the node's delay. `data-testid`s unchanged; interaction never blocked by animation.
+
+- [x] **Step 1: Write failing tests**
+
+```ts
+test("polls only on a visible, unpaused first page", () => {
+  expect(shouldPoll({ visible: true, firstPage: true, paused: false })).toBe(true);
+  for (const s of [{ visible: false, firstPage: true, paused: false }, { visible: true, firstPage: false, paused: false }, { visible: true, firstPage: true, paused: true }])
+    expect(shouldPoll(s)).toBe(false);
+});
+test("first render highlights nothing; later renders highlight only unseen ids", () => {
+  expect(newTraceIds(null, ["a", "b"])).toEqual(new Set());
+  expect(newTraceIds(["a", "b"], ["c", "a", "b"])).toEqual(new Set(["c"]));
+});
+test("draw delays grow with depth and cap at 800 ms", () => {
+  expect([0, 1, 5, 10, 50].map(drawDelayMs)).toEqual([0, 80, 400, 800, 800]);
+});
+```
+
+- [x] **Step 2: Run** `pnpm --filter dashboard exec vitest run test/live.test.ts` — Expected: FAIL.
+- [x] **Step 3: Implement** `lib/live.ts`, the reduced-motion rule in `globals.css`, `LiveRefresh`, `TraceTable`; wire into the list page (`firstPage = !filters.before`).
+- [x] **Step 4: Implement** the explorer draw-in (cut first if short on time).
+- [ ] **Step 5: Run** (automated part done 2026-11-30: tests, typecheck, lint; manual browser check handed to Albert, see ledger. Also check: "Older", "Newest" and "Clear" flash nothing and announce nothing) `pnpm --filter dashboard test && pnpm --filter dashboard typecheck && pnpm --filter dashboard lint` — PASS. Manual: dashboard and demo side by side; a click in the demo appears highlighted within ~3 s; filters survive refresh; no requests while the tab is hidden (Network panel); with macOS "Reduce motion" on, nothing animates.
+- [x] **Step 6: Docs** — README section (How it works, Key files, Viva questions incl. "why polling and not WebSockets?", "what does polling cost Neon?", "how is reduced motion honoured?").
+- [x] **Step 7: Commit (authorized)** `feat(dashboard): live trace list and graph draw-in`
+
+---
+
 ## Follow-up plans (not in this plan)
 
-- **MCP server (read-only):** `list_failed_traces`, `get_trace_context` wrapping Task 10's context endpoint with a per-project read token.
-- **Graphify enrichment:** import graph output for the demo repo; link `source.file` to graph nodes.
+- **MCP server (read-only):** promoted into this plan as Tasks 12–13 (2026-11-30).
+- ~~**Graphify enrichment:** import graph output for the demo repo; link `source.file` to graph nodes.~~ Dropped 2026-12-01 (Albert): an agent with the repo open already reads the code around `failure.source`; not worth the pipeline risk before submission.
 - **Error grouping (PostHog/Sentry "issues"):** fingerprint failures by error span name + normalized message; show count, first seen, last seen; link to example traces.
 - **OTLP export:** forward spans in OpenTelemetry format so teams can also view them in Grafana Tempo/Jaeger.

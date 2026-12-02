@@ -1,0 +1,25 @@
+node_modules/
+.next/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+# Prisma client, rebuilt by `prisma generate` (build/typecheck scripts run it)
+generated/
+# Local, per-session agent plans (not shared with the team)
+/plans/
+e2e/.state.json
+
+# Python e2e fixture (OpenTelemetry ingest): local venv and generated browser bundle
+e2e/fixtures/python-otel/.venv/
+e2e/fixtures/python-otel/static/sdk.js
+e2e/fixtures/python-otel/static/config.js
+__pycache__/
+
+# Emails written instead of sent, in local dev and e2e (EMAIL_OUTBOX_DIR)
+.email-outbox/

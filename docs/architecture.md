@@ -16,7 +16,7 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 
 ```
 ┌──────────────── demo-app (port 3001) ────────────────┐
-│ Browser: @devlens/sdk-browser  ── fetch + traceparent ─┼─► Next.js API: @devlens/sdk-node
+│ Browser: @devlenshq/sdk-browser  ── fetch + traceparent ─┼─► Next.js API: @devlenshq/sdk-node
 └───────────┬──────────────────────────────────────────┘           │ (http, function, database spans)
             │ spans (public key)                                    │ spans (secret key)
             ▼                                                       ▼
@@ -31,8 +31,10 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 | `packages/shared` | The contract everyone agrees on: the `Span` shape, `traceparent` helpers, the sanitizer |
 | `packages/sdk-browser` | Records user actions and their `fetch` calls in the browser; captures uncaught errors |
 | `packages/sdk-node` | Records server requests, service functions and Prisma queries; sends them with the secret key |
-| `apps/dashboard` | Stores spans, logs users in, lists traces, draws the explorer, exports AI context |
+| OpenTelemetry (any language) | Backends in Python, Go, Java, .NET, Ruby, PHP and others send their normal OpenTelemetry traces to `POST /api/otlp/v1/traces` with the secret key; the dashboard maps them to DevLens spans |
+| `apps/dashboard` | Stores spans, logs users in, lists traces, draws the explorer (Browser / Server / Database lanes, plain-language walk-through), exports AI context; public landing page and `/demo` on a bundled sample trace |
 | `apps/demo-app` | A small registration app with intentional bugs, used to demonstrate and test DevLens |
+| `packages/mcp` | MCP server an AI coding agent runs locally: read-only tools that fetch failing traces and their AI context with a read token |
 
 ## 3. Key concepts
 
@@ -52,9 +54,10 @@ Each app owner must initialize the SDKs, choose safe static labels, wrap the rel
 5. The instrumented Prisma client creates a **database** span `DemoUser.create`. Postgres rejects the duplicate email → span status `error`.
 6. The API handles the conflict and returns `409`: the server http span stays `ok` with `httpStatus: 409`; the database/function throw remains captured as `error`. The browser fetch/root are flagged `error` for an unsuccessful request, without inventing an exception. Returned 5xx and thrown handler exceptions flag server HTTP error; thrown application exceptions still propagate unchanged. These display flags use a simplified DevLens policy, not the full OpenTelemetry status model.
 7. Both SDKs send their spans to `POST /api/ingest`. Order does not matter — spans are joined later by id.
-8. The dashboard lists the trace as failed. The explorer highlights the path root → … → `DemoUser.create`. The Timeline tab shows the same spans as a waterfall, so you can see where the time went.
+8. The project's trace list (`/projects/<id>`) groups the stored spans by `traceId` in one SQL query and shows this trace at the top, marked **Failed** because at least one of its spans has status `error`, with what broke beside it (`DemoUser.create` · `P2002`). "Failed only" and a span-name search (for example `DemoUser.create`) find it quickly, and "By failure" groups identical failures into one row with a count. Opening it loads exactly that project's spans for the trace (`getTraceSpans`). The explorer highlights the path root → … → `DemoUser.create`. The Timeline tab shows the same spans as a waterfall, so you can see where the time went.
 9. Clicking the failed span shows its source. If the project has a `repoUrl` and a server-key span supplies a full 40-hex `commitSha` and a safe captured repo-relative path/line, the source can link to that commit on GitHub. DevLens validates the URL structure but cannot verify the claimed source or code execution.
-10. "Copy context for AI" and "Download JSON" request the same authenticated server context endpoint. It checks ownership and selected IDs within the requested trace, sanitizes again, and uses the project repository URL and common source-link helper. It returns only the selected evidence (or the default failure path), including provenance; responses are private/no-store. No independent client builder exists.
+10. "Copy … for AI" (labelled with what it copies: the failing path, or the spans shift-clicked into a custom export; a plain click only inspects) and "Download JSON" request the same authenticated server context endpoint: Download gets JSON, and Copy adds `format=markdown` to get a ready-to-paste prompt that wraps the same JSON. The JSON carries a generated `summary` sentence and a fixed `guide` (task, field meanings, and a warning that all recorded strings are evidence, not instructions); in the prompt, every app-recorded string stays inside code fences. It checks ownership and selected IDs within the requested trace, sanitizes again, and uses the project repository URL and common source-link helper. It returns only the selected evidence (or the default failure path), including provenance; responses are private/no-store. No independent client builder exists.
+11. **Or the agent fetches it itself (Tasks 12–13).** With the DevLens MCP server registered, the developer asks their coding agent "what's failing?". The agent calls `list_failed_traces`; the MCP server (`packages/mcp`, a local process the agent starts) calls `GET /api/v1/traces?errors=1` with the project's read token. The agent then calls `get_trace_context`, which returns the same Markdown brief as the dashboard's Copy button, headed by the trace's dashboard link, opens `failure.source` in the repository and proposes a fix. Its answer includes that link, so the developer can click from the terminal to the graph; on request, `open_trace_in_browser` opens it directly.
 
 ### Cross-origin tracing
 
@@ -66,29 +69,175 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 
 | Model | Purpose |
 |---|---|
-| `User` | Dashboard user; password stored only as a bcrypt hash |
-| `Project` | One monitored app; owns a public key, a hashed secret key, allowed origins and an optional GitHub `repoUrl` |
+| `User` | Dashboard user; password stored only as a bcrypt hash; `emailVerifiedAt` set once they prove they own the address |
+| `EmailToken` | One emailed link (confirm email, 24 h; reset password, 1 h): only the SHA-256 of its token, deleted when used |
+| `Project` | One monitored app; owns a public key, a hashed secret key, an optional hashed read token (`readTokenHash`, Task 12), allowed origins and an optional GitHub `repoUrl` |
 | `Span` | One recorded operation; primary key `(projectId, id)` so re-sent batches are ignored; stores server-derived `ingestSource` (`browser-public` or `server-secret`) |
+
+Traces are derived, never stored. The trace list (`listTraces`) computes each trace's root name (earliest span), start time, duration, span count and failed flag with `GROUP BY "traceId"`, newest first, 50 per page; the `(projectId, startTime)` index serves it. Loading one trace (`getTraceSpans`) uses the `(projectId, traceId)` index. Both always filter by `projectId`, so one project's spans never appear in another's list.
 
 ## 6. Security model
 
 - **Two keys per project.** The public key (`pk_…`) is visible and permits browser spans only, with an exact allowed Origin header (missing/`null` rejected). CORS/Origin constrain browsers, not attacker authentication: a non-browser caller can forge Origin and trace IDs. Browser spans are untrusted claims. The secret key (`sk_…`) stays server-side, is shown once and stored as SHA-256. Server provenance means key possession, not verified truth.
+- **Read tokens for agents (Task 12).** A third credential, `rt_…`, lets an AI agent's MCP server *read* one project's traces through `/api/v1/traces` and `/api/v1/traces/:traceId/context`. It can never write and never reaches another project: the project comes from the token lookup, not the URL. Stored as SHA-256, shown once, replaced (old one dead immediately) or turned off ("Turn off agent access" clears it) from the settings page. Accepted only as exactly `Authorization: Bearer rt_<32 hex>`, never in a URL, so it doesn't end up in logs or browser history. Requests are limited to 60/min per project, counted separately from ingest. Another project's real trace id gets the same 404 as a made-up one.
+
+| Credential | Who holds it | Can do |
+|---|---|---|
+| `pk_` public key | Browser code (visible to anyone) | Send `browser` spans from an allowed Origin |
+| `sk_` secret key | The instrumented app's server | Send any spans, to `/api/ingest` or (as `x-devlens-key`) to `/api/otlp/v1/traces` |
+| `rt_` read token | The developer's AI agent (MCP server) | Read this project's traces and their AI context |
+
 - **Provenance and correlation.** Ingest derives `ingestSource` from the verified key and rejects client-supplied provenance. The inspector and exports retain it. Correlation IDs/parent links never authorize reads or prove causality. First stored span ID wins; collisions cannot overwrite records but public telemetry can still pollute/collide with traces. This is an explicit MVP limitation.
 - **Sanitization at the trust boundary.** Strict input schema, allowlisted diagnostic attributes, no raw bodies/query arguments or URL query strings; redact emails/bearer tokens, drop sensitive keys, truncate free text and reject unsafe source paths. Sanitize again on export. Redaction cannot guarantee removal of all PII: app owners must supply safe static names and messages, inspect representative exports and never submit secrets.
 - **Limits and caveats.** 1 MiB per ingest request, 500 spans per batch, 600 attempted spans/minute/project including duplicates. Exact allowed-origin responses include `Vary: Origin`; no wildcard or credentialed ingest. The rate limit is a conservative demo default to validate with normal/concurrent workloads, not proven production capacity. Single-instance in-memory limits reset on restart and need expired-entry cleanup. Public-key spoofing, quota exhaustion and cumulative storage growth remain possible; wider deployment requires abuse controls, retention and key rotation beyond this MVP.
 - **Ownership and AI context.** Every read checks `getOwnedProject`; export then loads exactly that project's trace and validates all selected IDs against it. Signed-out API requests get 401 JSON, another owner's/missing trace gets 404, invalid selections get 400. Only the server calls `buildContext(authorizedSpans, selectedIds, project.repoUrl)`; copy/download share this endpoint. Allowlist output fields and treat telemetry strings as data, never instructions for the receiving AI agent.
 - **Bounded SDK overhead.** Errors in capture/export must not change application results; capture/delivery still consume CPU, memory and network. Both exporters cap retained spans (including in flight) at 500/1 MiB, discard newest overflow and oversized spans, send ≤100 spans/48 KiB at once, allow one in-flight request, abort at 2 s and retry at most once after 1 s for transient failure. Other 4xx discard; 429 also pauses delivery 60 s. Node wrappers never await export; pagehide sends one best-effort bounded batch. The plan's SDK delivery policy defines counters, timing and loss tests. Loss on exit/outage is expected; measure on/off demo overhead rather than claim zero overhead.
 - **Safe links.** Only a validated `https://github.com/owner/repo`, full commit SHA and captured safe relative path/positive line form a link; omit invalid/missing evidence. Inspector and context use the same server helper. Browser-public source claims do not generate links. Links remain telemetry claims, not repository verification.
+- **OpenTelemetry ingest is a second trust boundary.** `/api/otlp/v1/traces` accepts OTLP/HTTP as protobuf or JSON, only with the secret key (a public key gets 403, so it can't be used to bypass the browser-only rule), within the same 1 MiB and 600 spans/minute limits as `/api/ingest`. OTel records far more than DevLens needs, so `mapOtlpRequest` copies an allowlist and drops the rest: no SQL text, full URLs, headers or user attributes. Error messages keep their first line only, with quoted values hidden in SQL errors, because real drivers (SQLAlchemy, H2, MySQL) put the submitted values there. Every span then goes through `sanitizeSpan` like any other. Spans that can't be mapped without guessing are counted in OTLP's `partialSuccess`, not stored.
+- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per 15 minutes per email + IP pair (5), per IP (30) and per email from all IPs (50). The pair limit is what stops one attacker guessing, without letting them lock the real owner out: a limit per email alone would refuse even the owner's correct password after anyone's 5 failures. A password reset clears the email's counts. Sign-ups are limited to 30 per network, counting only attempts that pass the form's checks. The client address comes from `X-Real-IP`, set by Railway's edge (it replaces any copy the client sent), with `X-Forwarded-For` only as a fallback for local development, because a client can write its own first entry. `CF-Connecting-IP` and `True-Client-IP` aren't trusted: Railway passes a client's copies through unchanged. An IPv6 address counts as its /64 network, because one connection usually controls a whole /64 and could otherwise switch addresses to dodge the limits. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request (cached within a page render; the proxy adds one more check, so about two small queries per protected page), so "Log out everywhere" ends them on every device. Password reset and email confirmation go through emailed links sent with Resend from `devlenshq.dev`:
+  - only the SHA-256 of each link's token is stored, and a link works once (1 hour for reset, 24 hours to confirm);
+  - links are built from `APP_URL`, never the request's `Host` header, so they can't be pointed at another site;
+  - Forgot password answers the same for every address;
+  - a reset ends every session;
+  - sends are limited to 3 per address and 20 per IP per 15 minutes.
+
+  Confirmation is soft (a banner, nothing blocked). It matters for GitHub login: joining an account whose email was never confirmed first removes its password and ends its sessions, so nobody can sign up with someone else's address and wait. Resend receives the recipient's address and the message.
+
+  Known trade-offs, accepted for the MVP:
+  - Sign-up says "Email already registered", so it reveals which addresses have accounts (login and Forgot password don't). Task 2's tests require that message; the 10-per-IP sign-up limit slows probing.
+  - If someone signs up with another person's address and that person then clicks "Confirm" in the email, the account is verified while the squatter still knows its password. The email tells people to ignore it if they didn't sign up. Fixing this fully (e.g. ending sessions on confirm, or asking for the password before GitHub links) would change the flow for every legitimate user, so it is left for after the MVP.
 - **Health checks reveal nothing.** `/api/health` returns only `{ ok, db }`, never error text or settings.
+- **Public demo holds no real data.** `/` and `/demo` are the only public pages besides login/signup. `/demo` renders the explorer on `lib/demo-trace.ts`, a sample trace bundled with the app (made-up ids, no personal data, `file:line` pointing at the real demo-app lines). It touches no database (its header only reads the signed JWT session cookie to choose "Log in" or "Your projects") and runs the explorer in `demo` mode, which has no export, so no route serves trace data without auth. `proxy.ts` still matches only `/projects/:path*`; every protected page and route keeps its own session check.
 
 ## 6b. Deployment
 
 | Piece | Where | Note |
 |---|---|---|
-| Dashboard, demo app | Two Render web services (long-running Node) | Not serverless: spans are sent after the response, and a frozen function would drop them |
+| Dashboard, demo app | Two Railway services (long-running Node, Hobby plan) | Not serverless: spans are sent after the response, and a frozen function would drop them |
 | PostgreSQL | Neon (databases `devlens` and `demo`) | Pooled URL for the app, direct URL for migrations |
-| Uptime | Monitor on both `/api/health` + public status page | Evidence of production quality; free Render services sleep when idle |
+| Uptime | Monitor on both `/api/health` + public status page | Evidence of production quality; Railway's health check only runs during a deploy |
 | CI | GitHub Actions | Typecheck, lint, unit and e2e tests on every push |
+
+**Migrations run before each deploy.** Railway runs `prisma migrate deploy` as the pre-deploy command, after the build and before the new version starts, and deploys every push to `main`. A failing migration stops the deploy, so the old version keeps running on the old schema. But if the migration succeeds and the new version then fails its health check, the old code keeps running against the new schema. Two rules keep that safe:
+
+- **Migrations are additive only:** add tables, columns (nullable or with a default) and indexes. To rename or drop something, first ship code that no longer uses it, then remove it in a later migration ("expand, then contract").
+- **`main` only takes merges whose CI is green.** CI applies every migration to a fresh database and runs the e2e suite against it.
+
+### Deployment checklist
+
+Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlenshq.dev` (demo app). The domain is registered and its DNS is managed in Cloudflare. Go through these in order; the first deploy takes about an hour, most of it waiting for DNS and certificates.
+
+**1. Before anything goes live**
+- [ ] `developer` is merged into `main`, and CI is green on `main`.
+- [ ] Neon has the production databases `devlens` and `demo`. Note the pooled URL (host contains `-pooler`) and the direct URL for each.
+
+**2. Create the services**
+- [ ] In Railway, on the **Hobby** plan ($5 a month, including $5 of usage): New project → Deploy from GitHub repo → this repository. Add a second service from the same repository, so there are two. Name them `devlens-dashboard` and `devlens-demo`.
+- [ ] In each service's **Settings**. Leave the root directory empty: the pnpm workspace builds from the repository root. Railway's builder (Railpack) runs `pnpm install` itself before the build command.
+
+  | Setting | devlens-dashboard | devlens-demo |
+  |---|---|---|
+  | Branch | `main` | `main` |
+  | Build command | `pnpm --filter dashboard build` | `pnpm --filter demo-app build` |
+  | Pre-deploy command | `pnpm --filter dashboard exec prisma migrate deploy` | `pnpm --filter demo-app exec prisma migrate deploy` |
+  | Start command | `pnpm --filter dashboard start` | `pnpm --filter demo-app exec next start` |
+  | Healthcheck path | `/api/health` | `/api/health` |
+  | Serverless | **off** | **off** |
+
+  `next start` listens on the `PORT` Railway sets. Serverless (app sleeping) stays off so nobody meets a cold start.
+- [ ] Variables on **devlens-dashboard**:
+  - `NODE_OPTIONS`: `--enable-source-maps`.
+  - `DATABASE_URL`: the pooled URL, ending `?sslmode=verify-full&channel_binding=require`.
+  - `DIRECT_URL`: the direct URL, ending `?sslmode=require&connect_timeout=15`. Neon's free tier can take more than 5 s to wake up.
+  - `AUTH_SECRET`: a new random value (`openssl rand -base64 32`).
+  - `AUTH_URL` and `APP_URL`: `https://devlenshq.dev`. Never the `up.railway.app` address: emailed links and the GitHub callback are built from these.
+  - `RESEND_API_KEY`: a **production** key with Sending access only, restricted to `devlenshq.dev`. Don't reuse the local development key.
+  - `EMAIL_FROM`: `DevLens <noreply@devlenshq.dev>`.
+  - `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET`: from a **production** GitHub OAuth app (step 5). Leave them unset to deploy without GitHub login.
+  - `SEED_PASSWORD`: a long random password for `demo@devlens.test`.
+  - `DEMO_ORIGIN`: `https://demo.devlenshq.dev`.
+- [ ] Variables on **devlens-demo**: `NODE_OPTIONS=--enable-source-maps`, its own `DATABASE_URL` and `DIRECT_URL` (database `demo`), and `NEXT_PUBLIC_DEVLENS_ENDPOINT=https://devlenshq.dev/api/ingest`. The two keys come in step 4. Railway sets `RAILWAY_GIT_COMMIT_SHA` itself, which turns on GitHub source links.
+- [ ] The first deploy log of each service shows `pnpm install`, then the build, then the migration ("No pending migrations" or the list applied).
+
+**3. Domains and TLS**
+- [ ] In each service's Settings → Networking, add the custom domain: `devlenshq.dev` on the dashboard and `demo.devlenshq.dev` on the demo. Railway shows the DNS records for each.
+- [ ] In Cloudflare DNS, add exactly the records Railway shows:
+  - `@` → the CNAME target Railway gives the dashboard (Cloudflare flattens a CNAME at the root);
+  - `demo` → the demo's CNAME target;
+  - any TXT verification record Railway lists;
+  - optionally `www` → the dashboard, with a redirect rule to `devlenshq.dev`.
+
+  Delete any other `A` or `AAAA` record on `@` and `demo`.
+- [ ] Every record is **DNS only** (grey cloud). This matters for security as well as TLS: with Cloudflare's proxy on, Railway would see Cloudflare's addresses, and the login limits would count everyone as a few clients. If the proxy is ever turned on, revisit `clientIp` (`lib/login-guard.ts`) and set Cloudflare's SSL/TLS mode to **Full (strict)**, never "Flexible".
+- [ ] Wait until Railway shows both domains as verified with a certificate issued. Railway issues and renews free Let's Encrypt certificates itself.
+- [ ] Nothing else to do for TLS:
+  - `.dev` is on the browsers' HSTS preload list, so browsers only ever use HTTPS for it.
+  - Auth.js marks its cookies `Secure` on HTTPS.
+  - The database connections are TLS (`sslmode` above).
+  - Resend's API and its delivery to inboxes are TLS.
+
+**4. Seed the demo**
+- [ ] Run the seed **from your own machine**, pointed at the production database. Pass the production values for this one command only, instead of saving them in `apps/dashboard/.env`. In PowerShell:
+
+  ```powershell
+  $env:DATABASE_URL="<Neon pooled URL, database devlens>"; $env:DIRECT_URL="<Neon direct URL, same database, ending ?sslmode=require&connect_timeout=15>"; $env:SEED_PASSWORD="<a password for demo@devlens.test>"; $env:DEMO_ORIGIN="https://demo.devlenshq.dev"
+  pnpm --filter dashboard db:seed
+  Remove-Item Env:DATABASE_URL, Env:DIRECT_URL, Env:SEED_PASSWORD, Env:DEMO_ORIGIN
+  ```
+
+  (In bash: `DATABASE_URL=… DIRECT_URL=… SEED_PASSWORD=… DEMO_ORIGIN=https://demo.devlenshq.dev pnpm --filter dashboard db:seed`.) It prints the demo project's keys **once**. `DEMO_ORIGIN` must be the demo's real origin: the seed stops if it is set but empty, because a project with no allowed origins rejects every browser span.
+- [ ] On **devlens-demo**, set `NEXT_PUBLIC_DEVLENS_KEY` (the `pk_…` key) and `DEVLENS_SECRET_KEY` (the `sk_…` key), then **redeploy**. `NEXT_PUBLIC_*` values are baked in at build time.
+
+**5. GitHub login (optional)**
+- [ ] Create a GitHub OAuth app just for production:
+  - homepage `https://devlenshq.dev`;
+  - callback URL `https://devlenshq.dev/api/auth/callback/github`.
+- [ ] Keep the local app (callback on `localhost:3000`) separate.
+- [ ] Put the production app's id and secret on the dashboard service, then redeploy.
+
+**6. Email**
+- [ ] Resend shows `devlenshq.dev` as **Verified**. In Cloudflare, the `send`, `rsend` and `resend._domainkey` records and `_dmarc` (`v=DMARC1; p=none;`) are present and DNS only.
+- [ ] After a few weeks of clean sending, consider tightening DMARC to `p=quarantine`.
+
+**7. Check it works**
+- [ ] **The client address can't be faked.** The login, sign-up and email limits trust `X-Real-IP` from Railway's edge, so confirm Railway replaces whatever a client sends. This fails six logins for a made-up account, each with a *different* fake address in every address header:
+
+  ```bash
+  URL=https://devlenshq.dev; J=$(mktemp)
+  for i in 1 2 3 4 5 6; do
+    T=$(curl -s -c $J -b $J $URL/api/auth/csrf | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
+    curl -s -o /dev/null -w "$i %{redirect_url}\n" -c $J -b $J \
+      -H "X-Real-IP: 198.51.100.$i" -H "X-Forwarded-For: 198.51.100.$i" -H "CF-Connecting-IP: 198.51.100.$i" \
+      --data-urlencode "csrfToken=$T" --data-urlencode "email=ip-check@example.com" \
+      --data-urlencode "password=not-the-password" $URL/api/auth/callback/credentials
+  done; rm -f $J
+  ```
+
+  - **Pass:** line 6 ends in `code=rate_limited`. Railway replaced the fake addresses with your real one, so all six counted as one client (5 failures per email and network).
+  - **Fail:** line 6 still ends in `code=credentials`. Each fake address counted as a new client, so anyone could dodge the limits. Fix `clientIp` (`lib/login-guard.ts`) before going live.
+- [ ] **Different visitors stay different.** Straight after the script, on your phone with Wi-Fi **off** (mobile data, so a different network), log in as `ip-check@example.com` with any password.
+  - **Pass:** "That email and password don't match an account". Your phone counted as a different client.
+  - **Fail:** "Too many attempts for this account". Railway gave both of you the same address (for example its own CDN's), so one person's failures would lock others out. Raise it with Railway before going live.
+
+  The account doesn't exist, and the counts clear themselves after 15 minutes.
+- [ ] `https://devlenshq.dev/api/health` and `https://demo.devlenshq.dev/api/health` return `{ "ok": true, "db": "up" }`.
+- [ ] Register on the demo twice with the same email, then open the failed trace in the dashboard: it shows `DemoUser.create` · P2002 · `registration.ts:14`.
+- [ ] Sign up with a real address:
+  - the confirmation email arrives from `noreply@devlenshq.dev`, and its link starts with `https://devlenshq.dev`;
+  - Forgot password works the same way;
+  - in Gmail, "Show original" shows SPF, DKIM and DMARC all PASS.
+- [ ] Log in with GitHub, if configured.
+- [ ] Add both `/api/health` URLs to the uptime monitor.
+- [ ] **No cold starts:** both services show Serverless **off** in Settings, so they never sleep. The Hobby plan's $5 of included usage should cover two small, quiet services; check Usage after the first week.
+
+### Publishing the SDKs and the MCP server
+
+Outside apps install the SDKs from npm (`npm install @devlenshq/sdk-browser @devlenshq/sdk-node`); `@devlenshq/shared` comes with them. AI agents run the MCP server straight from npm (`npx -y @devlenshq/mcp`), so nobody needs a copy of this repository.
+
+- **Two shapes of one package.** In the repo, each library's `exports` points at `src/index.ts`, so the dashboard, the demo app and the tests use the TypeScript source with no build step. On `pnpm pack`/`publish`, `publishConfig.exports` replaces it with `dist/index.js` + `dist/index.d.ts`, built by `tsc -p tsconfig.build.json` (run automatically by `prepack`). pnpm also rewrites `workspace:*` to the real version. The MCP server is a command, not a library: its package has a `bin` (`devlens-mcp` → `dist/index.js`, with a `#!/usr/bin/env node` line) instead of exports.
+- **Imports name real `.ts` files** (`"./span.ts"`). Next's Turbopack resolves them, and the build's `rewriteRelativeImportExtensions` turns them into `./span.js`, which plain Node ESM needs. (`.js`-style imports compile too, but Turbopack can't map them back to `.ts` inside workspace packages.)
+- **Proof it works outside the repo:** `pnpm check:packages` packs all four packages, installs the tarballs with npm into an empty project outside the repo, imports each library with plain Node, checks the tarballs ship types (or the server's entry) and no tests, and starts the MCP server the way an agent does: it completes the MCP handshake over stdin/stdout and must list all three tools, and without `DEVLENS_URL` it must exit 1 with a reason on stderr. A throwaway Next.js app built from the SDK tarballs recorded a linked browser → server → function trace against the dashboard.
+- **Published** as `@devlenshq/*` (the `devlens` scope was taken), MIT licensed. The maintainer's npm account uses a security key, so publishing is done from an interactive terminal: pack with `pnpm pack` (which applies the rewrites above), then `npm publish <tarball> --access public --auth-type=web` for each and approve in the browser. Bump versions first; a published version can't be replaced.
 
 ## 7. Why these choices (likely viva questions)
 
@@ -97,6 +246,8 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 | Why Next.js + TypeScript and not Laravel? | The whole team knows JS; one language for SDKs, API and UI; shared types between them. The rubric does not require PHP. |
 | Why React Flow and not Mermaid? | Mermaid draws static diagrams. We need click-to-inspect, collapse/expand and multi-select to narrow a bug down — that is interactive UI. |
 | Why not store traces as a table? | A trace is just spans with the same `traceId`; storing it twice risks inconsistency. |
+| How does the trace list work without a Trace table? | One parameterized SQL query groups spans by `traceId`. "Failed only" and search are `HAVING` conditions on whole traces, not single spans; an index on `(projectId, startTime)` keeps it fast. |
+| Can a user see another user's traces by changing the URL? | No. The page checks the session, then `getOwnedProject` (someone else's project is a 404), and every trace query filters by that `projectId`. |
 | What if the browser's spans never arrive? | The server spans' parent is missing; the explorer shows them as an "orphan" root instead of failing. |
 | Why not full OpenTelemetry? | Its SDK is large; we only need the `traceparent` standard and a few span types. Upgrading later is possible because our format follows the same standard. |
 | How do you prove usefulness? | Usability test: students diagnose the seeded bug with logs vs DevLens; we record time and correctness. |

@@ -1,0 +1,18 @@
+// Demo app data model: one table, so the duplicate-email failure is easy to follow.
+// Prisma 7: connection URLs live in prisma.config.ts (CLI) and lib/db.ts (runtime), not here.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A registered demo user. `email` is unique, so registering it twice raises Prisma P2002.
+model DemoUser {
+  id    String @id @default(cuid())
+  email String @unique
+  name  String
+}

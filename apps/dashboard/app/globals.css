@@ -1,0 +1,285 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Dark mode follows the operating system setting; no toggle or extra JS needed. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/*
+ * DevLens color rules (see apps/dashboard/README.md, "Design tokens"):
+ * - Black, white and grays only: buttons, links, focus rings and selection are monochrome.
+ * - Color is reserved for meaning: red = error, plus the four span-kind accents.
+ * - Red means "error" and nothing else, so it is never used for decoration or brand.
+ * - Status and span kind are never shown by color alone: always add an icon or text.
+ */
+@theme inline {
+  --color-status-ok: var(--status-ok);
+  --color-status-error: var(--status-error);
+  --color-kind-browser: var(--kind-browser);
+  --color-kind-http: var(--kind-http);
+  --color-kind-function: var(--kind-function);
+  --color-kind-database: var(--kind-database);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  /* Headings and the wordmark get their own voice (Schibsted Grotesk, loaded in app/layout.tsx);
+     body text stays Geist. */
+  --font-heading: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  /* Edges of controls people type into or press (inputs, outline buttons): about 3:1 against
+     the white background, the WCAG minimum for a control's boundary. --border stays light for
+     purely decorative dividers. */
+  --input: oklch(0.66 0 0);
+  /* Focus rings use the text colour (at 50% in most components): about 4:1 on the page. */
+  --ring: oklch(0.145 0 0);
+  --status-ok: oklch(0.56 0.13 155);
+  --status-error: var(--destructive);
+  --kind-browser: oklch(0.58 0.14 230);
+  --kind-http: oklch(0.55 0.17 295);
+  --kind-function: oklch(0.56 0.1 185);
+  --kind-database: oklch(0.6 0.13 70);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+@media (prefers-color-scheme: dark) {
+:root {
+  --status-ok: oklch(0.72 0.14 155);
+  --kind-browser: oklch(0.72 0.12 230);
+  --kind-http: oklch(0.72 0.14 295);
+  --kind-function: oklch(0.74 0.1 185);
+  --kind-database: oklch(0.78 0.12 70);
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  /* About 3:1 against the dark background, like the light value: control edges must be visible. */
+  --input: oklch(0.48 0 0);
+  --ring: oklch(0.985 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.922 0 0);
+  --sidebar-primary-foreground: oklch(0.205 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 25%, transparent) transparent;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* Browser surfaces in the palette instead of the browser's blue defaults. */
+  ::selection {
+    background: color-mix(in oklch, var(--foreground) 18%, transparent);
+  }
+  input, textarea {
+    caret-color: var(--foreground);
+  }
+  a {
+    text-decoration-color: color-mix(in oklch, currentColor 35%, transparent);
+    text-underline-offset: 0.25em;
+  }
+  a:hover {
+    text-decoration-color: currentColor;
+  }
+  /* Durations, counts and times line up in columns. */
+  td, time, dd {
+    font-variant-numeric: tabular-nums;
+  }
+}
+/* Task 14 motion. All of it is decoration: the content is usable before, during and without it. */
+
+/* A trace row that arrived with a live refresh: a soft neutral flash that fades out (red stays for errors). */
+@keyframes devlens-row-new {
+  from { background-color: color-mix(in oklch, var(--foreground) 14%, transparent); }
+}
+.devlens-row-new { animation: devlens-row-new 2s ease-out; }
+
+/*
+ * The docs reading style: a comfortable measure, clear heading steps with more space above than
+ * below, and code, tables and lists that match the rest of the app. Plain CSS on element names
+ * because the pages are hand-written TSX, not generated HTML. Headings and lists are styled only
+ * as direct children, so components placed in the text (the backend picker) keep their own look.
+ */
+.docs-prose { display: grid; gap: 1rem; max-width: 38rem; /* about 68 characters of Geist at this size */ line-height: 1.7; }
+.docs-prose > h2 { margin-top: 1.75rem; font-size: 1.375rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+.docs-prose > h3 { margin-top: 1rem; font-size: 1.0625rem; font-weight: 600; }
+.docs-prose > ul, .docs-prose > ol { display: grid; gap: 0.4rem; padding-left: 1.25rem; }
+.docs-prose > ul { list-style: disc; }
+.docs-prose > ol { list-style: decimal; }
+.docs-prose li::marker { color: var(--muted-foreground); }
+.docs-prose a { text-decoration: underline; text-underline-offset: 4px; }
+/* Heading anchors: a link to the section, underlined only on hover. */
+.docs-prose > h2 a { text-decoration: none; }
+.docs-prose > h2 a:hover { text-decoration: underline; }
+.docs-prose :not(pre) > code { border-radius: 0.3rem; background: var(--muted); padding: 0.1rem 0.35rem; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.85em; overflow-wrap: anywhere; }
+.docs-prose table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.docs-prose .table-wrap { overflow-x: auto; }
+.docs-prose th { border-bottom: 1px solid var(--border); padding: 0.5rem 1rem 0.5rem 0; text-align: left; font-weight: 600; }
+.docs-prose td { border-bottom: 1px solid var(--border); padding: 0.5rem 1rem 0.5rem 0; vertical-align: top; }
+.docs-prose strong { font-weight: 600; }
+
+/* React Flow's zoom buttons: bordered like the app's other controls, so they don't vanish in dark mode. */
+.react-flow__controls {
+  box-shadow: none;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 2px);
+  overflow: hidden;
+}
+.react-flow__controls-button { border-color: var(--border); }
+/* 44 px touch targets for the zoom buttons on phones. */
+@media (max-width: 639px) {
+  .react-flow__controls-button { width: 44px; height: 44px; }
+}
+
+/* Graph draw-in, applied inline by the explorer with a per-depth delay (lib/live.ts drawDelayMs). */
+@keyframes devlens-node-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
+@keyframes devlens-fade-in {
+  from { opacity: 0; }
+}
+/* A line draws itself from its caller towards the next step: lines run right or down a lane, so
+   revealing from the top-left corner draws both directions. */
+@keyframes devlens-edge-draw {
+  from { clip-path: inset(0 100% 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+/* A failing step flashes red as the failure passes back up through it. */
+@keyframes devlens-fail-flash {
+  40% { box-shadow: 0 0 0 4px color-mix(in oklch, var(--status-error) 35%, transparent); }
+}
+/* Failing nodes and edges start neutral and turn red after they appear: the failure lights up last. */
+@keyframes devlens-fail-fill {
+  from { border-color: var(--border); background-color: var(--card); color: var(--card-foreground); }
+}
+@keyframes devlens-fail-stroke {
+  from { stroke: var(--border); }
+}
+
+/* The root cause (end of the failing path) pulses three times once the graph has drawn, then
+   rests: the filled slab already marks it. Under reduced motion the global rule below stops the
+   pulse, and this ring stays as a still marker instead. */
+@keyframes devlens-root-pulse {
+  50% { box-shadow: 0 0 0 6px color-mix(in oklch, var(--status-error) 30%, transparent); }
+}
+.devlens-root-cause { animation: devlens-root-pulse 1.6s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) {
+  .devlens-root-cause { box-shadow: 0 0 0 4px color-mix(in oklch, var(--status-error) 30%, transparent); }
+}
+
+/*
+ * Honour the OS "reduce motion" setting everywhere: animations and transitions finish instantly,
+ * so everything appears in its final state. !important beats the explorer's inline animations.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

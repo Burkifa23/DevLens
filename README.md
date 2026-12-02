@@ -1,0 +1,155 @@
+# DevLens
+
+DevLens follows a failure from the click to the database. It traces each request from the browser through your server to the database query, draws it as an interactive graph that points at the step that broke, and hands that evidence to your AI coding agent: copied as a Markdown prompt, downloaded as JSON, or fetched by the agent itself through the DevLens MCP server.
+
+- **Live:** [devlenshq.dev](https://devlenshq.dev) (dashboard) and [demo.devlenshq.dev](https://demo.devlenshq.dev) (the instrumented demo app), once deployed. Until then, run it locally (below).
+- **Works with:**
+  - Next.js through the DevLens SDKs;
+  - any other backend (Python, Java/Kotlin, .NET, Node.js, PHP, Go, Ruby) through OpenTelemetry;
+  - any web frontend through the browser SDK.
+- **Packages on npm:** [`@devlenshq/sdk-browser`](https://www.npmjs.com/package/@devlenshq/sdk-browser), [`@devlenshq/sdk-node`](https://www.npmjs.com/package/@devlenshq/sdk-node), [`@devlenshq/mcp`](https://www.npmjs.com/package/@devlenshq/mcp). MIT licensed.
+- **Design, security model and viva study guide:** [`docs/architecture.md`](docs/architecture.md). Implementation contracts: [`docs/superpowers/plans/2026-11-20-devlens-mvp.md`](docs/superpowers/plans/2026-11-20-devlens-mvp.md).
+
+## Architecture
+
+```
+┌──────────────── demo-app (port 3001) ─────────────────┐
+│ Browser: @devlenshq/sdk-browser ── fetch + traceparent ┼─► Next.js API: @devlenshq/sdk-node
+└───────────┬───────────────────────────────────────────┘          │ (http, function, database spans)
+            │ spans (public key)                                     │ spans (secret key)
+            ▼                                                        ▼
+┌──────────────────────── dashboard (port 3000) ──────────────────────────────┐
+│ POST /api/ingest  ─┐                                                         │
+│ POST /api/otlp/v1/traces (OpenTelemetry, any backend) ─┴─► validate → check  │
+│ key/origin → rate limit → sanitize → PostgreSQL (Span table) → trace list →  │
+│ React Flow explorer → AI export (copy, JSON, MCP)                            │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Folder | What it is |
+|---|---|
+| `packages/shared` | Span schema, `traceparent` helpers, sanitizer |
+| `packages/sdk-browser` | Browser SDK: tracked actions, their `fetch` calls, uncaught errors |
+| `packages/sdk-node` | Server SDK: request, function and Prisma spans |
+| `packages/mcp` | Read-only MCP server, so an AI coding agent can list failing traces and fetch their context itself |
+| `apps/dashboard` | Next.js dashboard: accounts (with email confirmation and password reset), projects and keys, ingest (DevLens SDK and OpenTelemetry), trace list, explorer, AI export, built-in docs at `/docs` |
+| `apps/demo-app` | Instrumented sample app with intentional failures |
+| `e2e` | Playwright end-to-end tests |
+
+## Local setup
+
+Needs Node 22+, pnpm (via `corepack`) and PostgreSQL 16 (`docker compose up -d`, or a Neon project).
+
+1. `corepack enable`, then `pnpm install`.
+2. Copy the blocks of `.env.example` into `apps/dashboard/.env` and `apps/demo-app/.env`. Each app has its **own** database (`devlens` and `demo`).
+3. Migrate: `pnpm --filter dashboard exec prisma migrate deploy` and `pnpm --filter demo-app exec prisma migrate deploy`.
+4. Seed: `pnpm --filter dashboard db:seed`. It creates:
+   - the user `demo@devlens.test` (password = `SEED_PASSWORD`);
+   - the "Demo" project (allowed origin `DEMO_ORIGIN`, default `http://localhost:3001`).
+
+   It prints the project's keys **once**. Put them in `apps/demo-app/.env`.
+5. Run: `pnpm --filter dashboard dev` (http://localhost:3000) and `pnpm --filter demo-app dev` (http://localhost:3001).
+
+How to trigger each failure: [`apps/demo-app/README.md`](apps/demo-app/README.md).
+
+**Email** (confirm your email, reset your password) is sent with Resend when `RESEND_API_KEY` is set. Without it, set `EMAIL_OUTBOX_DIR` and each email is written there as a JSON file instead. The settings are in [`apps/dashboard/README.md`](apps/dashboard/README.md).
+
+## Using DevLens in your app
+
+The dashboard's **Connect a backend** picker (and [`/docs`](apps/dashboard/app/docs)) gives the exact steps for each stack, with your keys filled in. For Next.js:
+
+```ts
+// Server (lib/devlens.ts): secret key, server only.
+import path from "node:path";
+import { configure } from "@devlenshq/sdk-node";
+configure({
+  endpoint: process.env.NEXT_PUBLIC_DEVLENS_ENDPOINT!,
+  secretKey: process.env.DEVLENS_SECRET_KEY!,
+  repoRoot: path.resolve(process.cwd()), // file:line relative to your repository
+  commitSha: process.env.RENDER_GIT_COMMIT, // optional: links to the exact line on GitHub
+});
+
+// Route: one http span per request, continuing the browser's trace.
+export const POST = withDevLens("POST /api/register", async (req) => { /* … */ });
+
+// Browser: public key; track() gives the action its own traced fetch.
+init({ endpoint, publicKey });
+await track("Submit registration", (fetch) => fetch("/api/register", { method: "POST", body }));
+```
+
+**Any other backend:** point your language's OpenTelemetry exporter at `<dashboard>/api/otlp/v1/traces` with the header `x-devlens-key=<secret key>`. Most languages need no code changes.
+
+**Details:**
+- the SDKs: [`packages/sdk-node/README.md`](packages/sdk-node/README.md), [`packages/sdk-browser/README.md`](packages/sdk-browser/README.md);
+- letting a coding agent read traces itself: [`packages/mcp/README.md`](packages/mcp/README.md).
+
+## Security model (short version)
+
+- **Two keys.** The browser only ever holds the public `pk_` key, which can submit only `browser` spans from an allowed Origin. The server uses the secret `sk_` key, shown once and stored as a SHA-256 hash.
+- **No sensitive data stored.** Sanitization drops sensitive attributes and redacts emails and bearer tokens. Database spans record only the model and operation, never query arguments. OpenTelemetry data passes through an allowlist.
+- **Provenance.** The server labels each span `browser-public` or `server-secret` from the key it verified; clients can't set it. Only server spans get GitHub source links.
+- **Accounts:**
+  - bcrypt passwords and login limits;
+  - revocable 7-day sessions ("Log out everywhere");
+  - GitHub login only through a verified email;
+  - emailed links that are hashed, single-use and short-lived.
+- **Telemetry never breaks the app.** SDK failures only lose spans.
+- **Health checks reveal nothing** beyond `{ ok, db }`.
+
+Full model: [`docs/architecture.md` §6](docs/architecture.md).
+
+## Running the tests
+
+| What | Command |
+|---|---|
+| Typecheck | `pnpm typecheck` |
+| Lint (packages, apps and e2e) | `pnpm lint` |
+| Unit and integration tests | `pnpm test` |
+| End to end (Playwright, Chromium) | `pnpm exec playwright install chromium` once, then `pnpm e2e` |
+
+The dashboard tests and `pnpm e2e` both use `TEST_DATABASE_URL`, which must name a database ending in `_test`: they wipe it.
+
+`pnpm e2e`:
+- first runs `e2e/prepare.ts`, which migrates and wipes the test database and creates a test user and Demo project;
+- then builds both apps and starts them on ports 3100 (dashboard) and 3101 (demo), plus fixture servers on 3102–3104 (cross-origin pages and a Python OpenTelemetry app). Those ports never clash with your dev servers on 3000/3001.
+
+The suites cover:
+- the debugging flow, AI export parity, cross-origin tracing and the ingest rate limit;
+- OpenTelemetry from a real Python app;
+- accounts and email;
+- settings, the landing page and responsive layout.
+
+The e2e suite runs on macOS, Linux and Windows.
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck, lint, all tests and the e2e suite on every push and pull request, against a fresh Postgres 16.
+
+## Deployment
+
+Both apps run as long-lived Node web services on Render (not serverless: the SDK sends spans after the response), with Postgres on Neon, the domain on Cloudflare and email through Resend.
+
+[`render.yaml`](render.yaml) is a Render Blueprint describing both services, their build and start commands, the `/api/health` health check and every environment variable. The step-by-step **deployment checklist** (settings, domains and TLS, seeding the demo, GitHub login, email, final checks) is in [`docs/architecture.md`, section 6b](docs/architecture.md).
+
+Free Render services sleep when idle, so the first request after a while is slow.
+
+## Usability study protocol
+
+Goal: check whether DevLens helps someone find a bug faster than server logs.
+
+1. Recruit 2–3 students who haven't seen the demo app's code.
+2. Seed the bug: register the same email twice on the demo app.
+3. Group A gets only the demo server's terminal logs; group B gets the DevLens dashboard. Swap tools for a second, different failure (Generate report).
+4. Task: "Find the file and line that failed and say why." Time each attempt (stop at 10 minutes).
+5. Record the time taken and whether the answer was correct (file, line, cause), plus one sentence of feedback.
+6. Report the results as a small table. With 2–3 people this is a sanity check, not a statistically significant result.
+
+## Team
+
+DevLens started as a CS341 Web Technologies group project (5 members).
+
+| Member | Area | Tasks |
+|---|---|---|
+| 1 | Instrumentation (SDKs) | 5, 6 |
+| 2 | Backend and security | 3, 4 |
+| 3 | Data and auth | 2, 8 |
+| 4 | Visualization | 9, 10 |
+| 5 | Product and integration | 1, 7, 11 |

@@ -9,6 +9,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { confirmEmail, requestPasswordReset, resetPassword, sendVerification } from "@/lib/account-email";
+import { afterResponse } from "@/lib/after-response";
 import { clientIp, loginAllowed } from "@/lib/login-guard";
 import { PasswordSchema } from "@/lib/password";
 import { requireUserId } from "@/lib/session";
@@ -34,8 +35,9 @@ const SignUpSchema = z.object({
  * (Prisma error P2002) rather than by checking first, so two simultaneous
  * sign-ups with one email cannot both succeed.
  *
- * Then emails a link to confirm the address (`ip` counts toward the send limit). Email trouble
- * never fails sign-up: the user can resend from the banner.
+ * Then emails a link to confirm the address, just after the response (`afterResponse`), so
+ * sign-up never waits on Resend. `ip` counts toward the send limit. Email trouble never fails
+ * sign-up: the user can resend from the banner.
  */
 export async function signUp(formData: FormData, ip = "unknown"): Promise<FormState> {
   const parsed = SignUpSchema.safeParse({
@@ -47,7 +49,7 @@ export async function signUp(formData: FormData, ip = "unknown"): Promise<FormSt
   const { email, password } = parsed.data;
   try {
     const user = await prisma.user.create({ data: { email, passwordHash: await bcrypt.hash(password, 12) } });
-    await sendVerification(user.id, ip).catch(() => undefined);
+    await afterResponse(() => sendVerification(user.id, ip));
     return {};
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -98,7 +100,10 @@ export async function signUpAndLogIn(prev: FormState, formData: FormData): Promi
  * Always answers the same, so the page never reveals whether an address is registered.
  */
 export async function forgotPasswordAction(_prev: { sent?: boolean }, formData: FormData): Promise<{ sent?: boolean }> {
-  await requestPasswordReset(String(formData.get("email") ?? ""), clientIp(await headers()));
+  const email = String(formData.get("email") ?? "");
+  const ip = clientIp(await headers());
+  // After the response: the answer comes at once, in the same time for every address.
+  await afterResponse(() => requestPasswordReset(email, ip));
   return { sent: true };
 }
 

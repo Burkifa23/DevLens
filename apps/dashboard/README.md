@@ -68,7 +68,8 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
    - Opening `/reset-password?token=…` only checks the link (`peekToken`); submitting uses it (`resetPassword`). Mail scanners that open links can't burn it, and the hour is checked again on submit.
    - A reset sets the bcrypt hash and confirms the email (the link reached its owner). It bumps `sessionVersion`, which logs out every session, and deletes other reset links.
 6. **GitHub and unconfirmed accounts** (`findOrCreateGitHubUser`): someone could sign up with your address before you, with their own password. When you then log in with GitHub (which proves the address is yours), that account's password is removed and its sessions end. A confirmed account is joined as it is. A new GitHub account starts confirmed.
-7. **Limits** (`lib/email-guard.ts`): 3 emails per address and 20 per IP every 15 minutes, in memory. Past the limit, Forgot password still gives its usual answer, and Resend says to wait.
+7. **After the response** (`lib/after-response.ts`): sign-up and Forgot password send their email with Next's `after()`, just after the page has answered. So sign-up never waits on Resend, and Forgot password takes the same time for every address, which means its speed can't reveal who has an account. (Resend on the banner still waits, so it can say "Sent" or "Wait a few minutes".)
+8. **Limits** (`lib/email-guard.ts`): 3 emails per address and 20 per IP every 15 minutes, in memory. Past the limit, Forgot password still gives its usual answer, and Resend says to wait.
 
 **Settings:**
 - `RESEND_API_KEY`
@@ -86,6 +87,7 @@ Until the `devlenshq.dev` DNS records are verified in Resend, Resend only delive
 | `lib/email-tokens.ts` | `issueToken`, `peekToken`, `consumeToken`, `hashToken` |
 | `lib/account-email.ts` | `sendVerification`, `confirmEmail`, `requestPasswordReset`, `resetPassword` |
 | `lib/email-guard.ts` | Send limits |
+| `lib/after-response.ts` | `afterResponse`: send after the response (`after()`), or straight away outside a request |
 | `lib/password.ts` | `PasswordSchema`, shared by sign-up and reset |
 | `app/(auth)/forgot-password/`, `reset-password/`, `verify-email/` | The three pages |
 | `components/verify-email-banner.tsx`, `components/resend-verification.tsx` | The banner and its Resend button |

@@ -34,7 +34,7 @@ export const githubLoginEnabled = Boolean(process.env.AUTH_GITHUB_ID && process.
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
   pages: { signIn: "/login", error: "/login" },
-  // Render runs the app behind its own proxy, so trust its Host header.
+  // Railway runs the app behind its own proxy, so trust its Host header.
   trustHost: true,
   providers: [
     Credentials({

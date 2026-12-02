@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/db";
 
 export const runtime = "nodejs";
-// Always run the check: a cached "up" would hide an outage from Render and the uptime monitor.
+// Always run the check: a cached "up" would hide an outage from Railway and the uptime monitor.
 export const dynamic = "force-dynamic";
 
 /**
  * `GET /api/health` (Task 11): is the dashboard running and can it reach its database?
- * Render's health check and the uptime monitor call it.
+ * Railway's deploy health check and the uptime monitor call it.
  *
  * Runs `SELECT 1`: `200 { ok: true, db: "up" }` or `503 { ok: false, db: "down" }`.
  * The body never includes error text, versions or settings. A database error can contain the

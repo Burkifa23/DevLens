@@ -214,3 +214,16 @@ test("on a phone, a trace opens on the Timeline (a vertical list), with the grap
   await page.getByRole("tab", { name: "Graph" }).click();
   await expect(page.getByTestId("span-node-error")).toBeVisible();
 });
+
+test("Connect a backend copies a setup prompt for your agent, for the chosen stack, without the secret key", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(`${state.dashboard}/docs/other-languages`);
+  await page.waitForLoadState("networkidle");
+  await page.getByText("Java / Kotlin", { exact: true }).click();
+  await page.getByRole("button", { name: /^Set up with your agent/ }).click();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  expect(prompt).toContain("Set up DevLens tracing in this project (backend: Java / Kotlin)");
+  expect(prompt).toContain("java -javaagent:opentelemetry-javaagent.jar");
+  expect(prompt).toContain("<your sk_ secret key>");
+  expect(prompt).not.toMatch(/sk_[0-9a-f]{32}/);
+});

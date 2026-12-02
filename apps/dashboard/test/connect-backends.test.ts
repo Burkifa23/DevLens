@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { BACKENDS, connectSteps, FOLD_OVER, foldAt, landingSteps } from "@/lib/connect-backends";
+import { agentSetupPromptFor, BACKENDS, connectSteps, FOLD_OVER, foldAt, landingSteps } from "@/lib/connect-backends";
 
 const ORIGIN = "https://devlens.example.com";
 const PK = "pk_0123456789abcdef0123456789abcdef";
@@ -106,4 +106,24 @@ test("long landing steps fold at a blank line, never mid-thought, and short ones
       expect(ls[cut - 1]?.trim().endsWith("_"), `${b.id} ${s.label} cut mid-comment`).toBe(false);
     }
   }
+});
+
+test("the agent setup prompt carries the picker's exact steps for each stack, and never the real secret key", () => {
+  for (const b of BACKENDS) {
+    const keys = { origin: ORIGIN, publicKey: PK, secretKey: SK }; // even right after creating the project
+    const prompt = agentSetupPromptFor(b.id, keys);
+    const steps = connectSteps(b.id, { origin: ORIGIN, publicKey: PK });
+    expect(prompt, b.id).toContain(b.label);
+    expect(prompt, b.id).toContain(steps.install);
+    expect(prompt, b.id).not.toContain(SK);
+    expect(prompt, b.id).toContain("<your sk_ secret key>");
+    expect(prompt, b.id).toMatch(/never commit/i);
+    expect(prompt, b.id).toContain(`${ORIGIN}/docs/`);
+  }
+  const next = agentSetupPromptFor("nextjs", { origin: ORIGIN, publicKey: PK });
+  for (const path of ["app/devlens-init.tsx", "lib/devlens.ts", "lib/db.ts"]) expect(next).toContain(path);
+  expect(next).toContain(PK); // the public key is safe to share: it only lets a browser send spans
+  const python = agentSetupPromptFor("python", { origin: ORIGIN, publicKey: PK });
+  expect(python).toContain("opentelemetry-instrument");
+  expect(python).toContain("@devlenshq/sdk-browser"); // the browser step, for OpenTelemetry stacks
 });

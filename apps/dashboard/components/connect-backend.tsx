@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { CodeBlock } from "@/components/code-block";
+import { CopyButton } from "@/components/copy-button";
 import { StackLogo } from "@/components/stack-logos";
-import { BACKENDS, connectSteps, type BackendId, type ConnectKeys } from "@/lib/connect-backends";
+import { agentSetupPromptFor, BACKENDS, connectSteps, type BackendId, type ConnectKeys } from "@/lib/connect-backends";
 import { cn } from "cn";
 
 /**
@@ -14,6 +15,9 @@ import { cn } from "cn";
  * tooling, and most of them need no code changes (Go and Ruby need a few lines). The secret key
  * is filled in only when it is known (right after creating the project); otherwise a placeholder
  * says where it goes.
+ *
+ * "Set up with your agent" copies the same steps as a prompt (`agentSetupPromptFor`), so a coding
+ * agent can make the changes; the secret key stays out of it.
  *
  * The choice is a real radio group (visually a grid of logos), so arrow keys move between stacks
  * and screen readers announce "Python, radio button, 2 of 8".
@@ -58,6 +62,18 @@ export function ConnectBackend({ keys, initial = "nextjs" }: { keys: ConnectKeys
             : "Uses OpenTelemetry, with a few lines of setup code."}
         {steps.note && ` ${steps.note}`}
       </p>
+
+      {/* The same steps as a request for an AI coding agent. The secret key is never in it: see agentSetupPromptFor. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <CopyButton
+          value={agentSetupPromptFor(backend, keys)}
+          label={`Set up with your agent: copy a setup prompt for ${chosen.label}`}
+          short="Set up with your agent"
+        />
+        <p className="text-sm text-muted-foreground">
+          Copies these steps as a prompt for Claude Code, Cursor or any coding agent. Your secret key isn&apos;t included.
+        </p>
+      </div>
 
       <ol className="grid min-w-0 grid-cols-1 gap-5">
         <li className="grid min-w-0 gap-2">

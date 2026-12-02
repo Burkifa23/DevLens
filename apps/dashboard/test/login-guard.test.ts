@@ -12,6 +12,7 @@ import {
   resetLoginGuard,
   SIGNUPS_PER_IP,
   signUpAllowed,
+  trackedCounts,
 } from "@/lib/login-guard";
 
 beforeEach(resetLoginGuard);
@@ -63,7 +64,6 @@ test("clientIp prefers the headers the platform sets over the X-Forwarded-For a 
   const h = (init: Record<string, string>) => new Headers(init);
   // Cloudflare (in front of Render) overwrites CF-Connecting-IP; the client's own XFF entry is ignored.
   expect(clientIp(h({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "1.2.3.4, 203.0.113.7" }))).toBe("203.0.113.7");
-  expect(clientIp(h({ "true-client-ip": "203.0.113.8", "x-forwarded-for": "1.2.3.4" }))).toBe("203.0.113.8");
   // Without those (local dev, other hosts) it falls back to the first X-Forwarded-For entry, then X-Real-IP.
   expect(clientIp(h({ "x-forwarded-for": "198.51.100.1, 10.0.0.1" }))).toBe("198.51.100.1");
   expect(clientIp(h({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
@@ -71,9 +71,39 @@ test("clientIp prefers the headers the platform sets over the X-Forwarded-For a 
   expect(clientIp(h({ "cf-connecting-ip": "  " , "x-real-ip": "198.51.100.3" }))).toBe("198.51.100.3");
 });
 
-test("sign-up: at most 10 attempts per IP per window (each costs a bcrypt hash and can probe emails)", () => {
+test("sign-up: at most SIGNUPS_PER_IP attempts per network per window (each costs a bcrypt hash and can probe emails)", () => {
   for (let i = 0; i < SIGNUPS_PER_IP; i++) expect(signUpAllowed("10.0.0.1", T)).toBe(true);
   expect(signUpAllowed("10.0.0.1", T)).toBe(false);
   expect(signUpAllowed("10.0.0.2", T)).toBe(true); // other IPs are unaffected
   expect(signUpAllowed("10.0.0.1", T + LOGIN_WINDOW_MS)).toBe(true); // the window passes
+});
+
+test("IPv6: one connection's whole /64 network counts as one client", () => {
+  const ip = (a: string) => clientIp(new Headers({ "cf-connecting-ip": a }));
+  // Two addresses a single home or phone connection can switch between freely.
+  expect(ip("2001:db8:1:2:aaaa::1")).toBe(ip("2001:db8:1:2:bbbb:cccc:dddd:9"));
+  expect(ip("2001:db8:1:2::5")).toBe("2001:db8:1:2::/64");
+  expect(ip("2001:db8::1")).toBe("2001:db8:0:0::/64"); // compressed forms expand first
+  expect(ip("2001:db8:1:3::1")).not.toBe(ip("2001:db8:1:2::1")); // another network is another client
+  expect(ip("::ffff:203.0.113.9")).toBe("203.0.113.9"); // IPv4 written as IPv6 is just IPv4
+  expect(ip("fe80::1%en0")).toBe("fe80:0:0:0::/64"); // a zone id is dropped
+  expect(ip("203.0.113.9")).toBe("203.0.113.9");
+
+  // So rotating addresses inside the /64 doesn't reset the per-IP limit.
+  for (let i = 0; i < LOGIN_FAILURES_PER_IP; i++) recordLoginFailure(`u${i}@b.co`, ip(`2001:db8:1:2::${(i + 1).toString(16)}`), T);
+  expect(loginAllowed("fresh@b.co", ip("2001:db8:1:2:ffff::1"), T)).toBe(false);
+});
+
+test("True-Client-IP isn't trusted: only Cloudflare Enterprise sets it, so elsewhere anyone can", () => {
+  expect(clientIp(new Headers({ "true-client-ip": "203.0.113.8", "x-forwarded-for": "198.51.100.1" }))).toBe("198.51.100.1");
+});
+
+test("sign-up: 30 per network per window, so a shared campus network still fits a class", () => {
+  expect(SIGNUPS_PER_IP).toBe(30);
+});
+
+test("old sign-up counts are swept like login ones, so memory can't grow without bound", () => {
+  for (let i = 0; i < 10_001; i++) signUpAllowed(`10.${i >> 16}.${(i >> 8) & 255}.${i & 255}`, T);
+  signUpAllowed("192.0.2.1", T + LOGIN_WINDOW_MS); // a later call, after every earlier window ended
+  expect(trackedCounts()).toBe(1);
 });

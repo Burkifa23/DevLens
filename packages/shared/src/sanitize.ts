@@ -13,6 +13,16 @@ const MAX_STRING = 500;
 const MAX_NAME = 200;
 const EMPTY_NAME = "(unnamed span)";
 
+/**
+ * Cuts `text` to at most `max` UTF-16 code units (what JavaScript's `.length` and the schema's
+ * limits count), without leaving half of a character that takes two units, such as an emoji:
+ * a plain `.slice` would end the name in a broken "�".
+ */
+export function cutText(text: string, max: number): string {
+  const cut = text.slice(0, max);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 // Best-effort free-text redaction. It cannot catch every piece of personal
 // data, so SDK callers must still use static span names and safe messages.
 const EMAIL = /[^\s@()<>"'`]+@[^\s@()<>"'`]+\.[^\s@()<>"'`]+/g;
@@ -77,7 +87,7 @@ export function sanitizeSpan<T extends Span>(span: T): T {
 
   return {
     ...rest,
-    name: redact(span.name).slice(0, MAX_NAME) || EMPTY_NAME,
+    name: cutText(redact(span.name), MAX_NAME) || EMPTY_NAME,
     attributes,
     ...(errorMessage !== undefined && { errorMessage: redact(errorMessage) }),
     ...(safeSource && { source: { file: safeSource.file, line: safeSource.line } }),

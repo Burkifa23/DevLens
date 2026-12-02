@@ -353,3 +353,8 @@ test("a source path over 500 characters drops the source, not the span", () => {
   expect(rejected).toBe(0);
   expect(spans[0]!.source).toBeUndefined();
 });
+
+test("a long OpenTelemetry span name is cut at 200 without splitting an emoji", () => {
+  const { spans } = mapOtlpRequest(req([otlpSpan({ name: "x".repeat(199) + "😀 more" })]));
+  expect(spans[0].name).toBe("x".repeat(199));
+});

@@ -94,7 +94,7 @@ Traces are derived, never stored. The trace list (`listTraces`) computes each tr
 - **Bounded SDK overhead.** Errors in capture/export must not change application results; capture/delivery still consume CPU, memory and network. Both exporters cap retained spans (including in flight) at 500/1 MiB, discard newest overflow and oversized spans, send ≤100 spans/48 KiB at once, allow one in-flight request, abort at 2 s and retry at most once after 1 s for transient failure. Other 4xx discard; 429 also pauses delivery 60 s. Node wrappers never await export; pagehide sends one best-effort bounded batch. The plan's SDK delivery policy defines counters, timing and loss tests. Loss on exit/outage is expected; measure on/off demo overhead rather than claim zero overhead.
 - **Safe links.** Only a validated `https://github.com/owner/repo`, full commit SHA and captured safe relative path/positive line form a link; omit invalid/missing evidence. Inspector and context use the same server helper. Browser-public source claims do not generate links. Links remain telemetry claims, not repository verification.
 - **OpenTelemetry ingest is a second trust boundary.** `/api/otlp/v1/traces` accepts OTLP/HTTP as protobuf or JSON, only with the secret key (a public key gets 403, so it can't be used to bypass the browser-only rule), within the same 1 MiB and 600 spans/minute limits as `/api/ingest`. OTel records far more than DevLens needs, so `mapOtlpRequest` copies an allowlist and drops the rest: no SQL text, full URLs, headers or user attributes. Error messages keep their first line only, with quoted values hidden in SQL errors, because real drivers (SQLAlchemy, H2, MySQL) put the submitted values there. Every span then goes through `sanitizeSpan` like any other. Spans that can't be mapped without guessing are counted in OTLP's `partialSuccess`, not stored.
-- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per 15 minutes per email + IP pair (5), per IP (30) and per email from all IPs (50). The pair limit is what stops one attacker guessing, without letting them lock the real owner out: a limit per email alone would refuse even the owner's correct password after anyone's 5 failures. A password reset clears the email's counts. Sign-ups are limited to 10 per IP. The client IP comes from `CF-Connecting-IP` / `True-Client-IP` (set by Cloudflare in front of Render), with `X-Forwarded-For` only as a fallback, because a client can write its own `X-Forwarded-For` first entry. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request (once per request, cached), so "Log out everywhere" ends them on every device. Password reset and email confirmation go through emailed links sent with Resend from `devlenshq.dev`:
+- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per 15 minutes per email + IP pair (5), per IP (30) and per email from all IPs (50). The pair limit is what stops one attacker guessing, without letting them lock the real owner out: a limit per email alone would refuse even the owner's correct password after anyone's 5 failures. A password reset clears the email's counts. Sign-ups are limited to 30 per network, counting only attempts that pass the form's checks. The client address comes from `CF-Connecting-IP`, set by Render's edge (Render runs behind Cloudflare; this project's own Cloudflare records are DNS only), with `X-Forwarded-For` only as a fallback, because a client can write its own `X-Forwarded-For` first entry. `True-Client-IP` isn't trusted. An IPv6 address counts as its /64 network, because one connection usually controls a whole /64 and could otherwise switch addresses to dodge the limits. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request (cached within a page render; the proxy adds one more check, so about two small queries per protected page), so "Log out everywhere" ends them on every device. Password reset and email confirmation go through emailed links sent with Resend from `devlenshq.dev`:
   - only the SHA-256 of each link's token is stored, and a link works once (1 hour for reset, 24 hours to confirm);
   - links are built from `APP_URL`, never the request's `Host` header, so they can't be pointed at another site;
   - Forgot password answers the same for every address;
@@ -183,6 +183,22 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
 - [ ] After a few weeks of clean sending, consider tightening DMARC to `p=quarantine`.
 
 **7. Check it works**
+- [ ] **The client address can't be faked.** The login, sign-up and email limits trust `CF-Connecting-IP` from Render's edge, so confirm Render replaces whatever a client sends. This fails six logins for a made-up account, each with a *different* fake address in that header:
+
+  ```bash
+  URL=https://devlenshq.dev; J=$(mktemp)
+  for i in 1 2 3 4 5 6; do
+    T=$(curl -s -c $J -b $J $URL/api/auth/csrf | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
+    curl -s -o /dev/null -w "$i %{redirect_url}\n" -c $J -b $J -H "CF-Connecting-IP: 198.51.100.$i" \
+      --data-urlencode "csrfToken=$T" --data-urlencode "email=ip-check@example.com" \
+      --data-urlencode "password=not-the-password" $URL/api/auth/callback/credentials
+  done; rm -f $J
+  ```
+
+  - **Pass:** line 6 ends in `code=rate_limited`. Render replaced the fake addresses with your real one, so all six counted as one client (5 failures per email and network).
+  - **Fail:** line 6 still ends in `code=credentials`. Each fake address counted as a new client, so anyone could dodge the limits. Fix `clientIp` (`lib/login-guard.ts`) before going live.
+
+  The account doesn't exist, and the counts clear themselves after 15 minutes.
 - [ ] `https://devlenshq.dev/api/health` and `https://demo.devlenshq.dev/api/health` return `{ "ok": true, "db": "up" }`.
 - [ ] Register on the demo twice with the same email, then open the failed trace in the dashboard: it shows `DemoUser.create` · P2002 · `registration.ts:14`.
 - [ ] Sign up with a real address:
@@ -190,7 +206,8 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
   - Forgot password works the same way;
   - in Gmail, "Show original" shows SPF, DKIM and DMARC all PASS.
 - [ ] Log in with GitHub, if configured.
-- [ ] Add both `/api/health` URLs to the uptime monitor. Free Render services sleep when idle, so the first request after a while is slow.
+- [ ] Add both `/api/health` URLs to the uptime monitor.
+- [ ] **No cold starts for graders:** free Render services sleep after about 15 minutes without traffic, and the next visitor waits about a minute. Put at least the dashboard on Render's paid always-on instance (Starter, about $7 a month at the time of writing) for grading week. The demo app can stay free if a slow first load is acceptable. Pinging both all month isn't an option: the free tier's monthly hours are shared across services.
 
 ### Publishing the SDKs and the MCP server
 

@@ -6,8 +6,11 @@
  *   limit were per email alone, anyone could lock the real owner out by failing 5 times every
  *   15 minutes (the owner's own correct password would be refused too).
  * - **IP: 30.** Stops one IP spraying guesses across many accounts.
- * - **email: 50.** Stops guessing one account from many IPs. Locking an owner out this way takes
- *   at least 10 IPs every 15 minutes, and a password reset clears it (`clearLoginFailuresFor`).
+ * - **email: 50.** Stops guessing one account from many IPs. Reaching it locks the owner out too,
+ *   so a password reset clears it (`clearLoginFailuresFor`). "IP" means network here: an IPv6
+ *   connection usually controls a whole /64 network (billions of addresses), so `clientIp` counts
+ *   those as one client. Rotating addresses inside it gains nothing; an attacker needs ten
+ *   separate networks every 15 minutes.
  *
  * A successful login clears its email + IP count. Counting failures only means a user who types
  * their password right is never slowed down.
@@ -21,6 +24,16 @@ export const LOGIN_FAILURES_PER_EMAIL = 50;
 export const LOGIN_WINDOW_MS = 15 * 60_000;
 
 const failures = new Map<string, { windowStart: number; count: number }>();
+
+/** Forgets counts whose window has ended, once the map is large (memory stays bounded). */
+function sweep(now: number): void {
+  if (failures.size > 10_000) for (const [key, entry] of failures) if (now - entry.windowStart >= LOGIN_WINDOW_MS) failures.delete(key);
+}
+
+/** How many counts are held right now (tests: shows the sweep works). */
+export function trackedCounts(): number {
+  return failures.size;
+}
 
 function current(key: string, now: number) {
   const entry = failures.get(key);
@@ -53,7 +66,7 @@ export function recordLoginFailure(email: string, ip: string, now: number = Date
     entry.count += 1;
     failures.set(key, entry);
   }
-  if (failures.size > 10_000) for (const [key, entry] of failures) if (now - entry.windowStart >= LOGIN_WINDOW_MS) failures.delete(key);
+  sweep(now);
 }
 
 /** A correct password: forget the failures from this email + IP pair. */
@@ -72,11 +85,13 @@ export function clearLoginFailuresFor(email: string): void {
 }
 
 /**
- * Sign-up attempts per IP in the same 15-minute window, counted whether they succeed or not.
- * Each one costs a bcrypt hash (CPU), and sign-up answers "Email already registered" (a plan
- * requirement), so without a limit it would be a free way to test which emails have accounts.
+ * Sign-up attempts per network in the same 15-minute window. Each one costs a bcrypt hash (CPU),
+ * and sign-up answers "Email already registered" (a plan requirement), so without a limit it would
+ * be a free way to test which emails have accounts. Only attempts that pass the form's checks
+ * count (the sign-up action asks), and 30 leaves room for a class signing up on one campus or
+ * demo-day network.
  */
-export const SIGNUPS_PER_IP = 10;
+export const SIGNUPS_PER_IP = 30;
 
 /** Records one sign-up attempt from `ip` and says whether it may go ahead. */
 export function signUpAllowed(ip: string, now: number = Date.now()): boolean {
@@ -85,6 +100,7 @@ export function signUpAllowed(ip: string, now: number = Date.now()): boolean {
   if (entry.count >= SIGNUPS_PER_IP) return false;
   entry.count += 1;
   failures.set(key, entry);
+  sweep(now);
   return true;
 }
 
@@ -96,24 +112,44 @@ export function resetLoginGuard(): void {
 const firstValue = (value: string | null | undefined) => value?.split(",")[0]?.trim() || undefined;
 
 /**
- * The client's IP, for the per-IP limits. Shared by Auth.js's `authorize`, the login action and
- * the email-sending limits.
+ * The key the per-IP limits count by: an IPv4 address as it is; an IPv6 address as its /64
+ * network ("2001:db8:1:2::/64"), because one home or phone connection usually gets a whole /64
+ * and could otherwise switch address to get a fresh budget. IPv4 written as IPv6
+ * ("::ffff:203.0.113.9") counts as the IPv4 address. Anything unparseable is returned as is.
+ */
+export function networkKey(address: string): string {
+  const ip = address.replace(/%.*$/, ""); // a zone id ("fe80::1%en0") isn't part of the address
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (mapped) return mapped[1];
+  if (!ip.includes(":")) return ip;
+  const [head, tail, extra] = ip.toLowerCase().split("::");
+  if (extra !== undefined) return ip; // more than one "::" isn't an IPv6 address
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return ip;
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/**
+ * The client's network, for the per-IP limits (`networkKey`). Shared by Auth.js's `authorize`,
+ * the login and sign-up actions and the email-sending limits.
  *
- * Render runs behind Cloudflare, which *sets* `CF-Connecting-IP` (and on some plans
- * `True-Client-IP`) to the address it saw, replacing anything the client sent. `X-Forwarded-For`
- * is only appended to, so its first entry is whatever the client wrote and can be faked on every
- * request, giving an attacker a fresh per-IP budget each time. So the platform headers win, and
- * `X-Forwarded-For` (then `X-Real-IP`) is only the fallback for local development and other hosts.
+ * On Render, its edge (Render runs behind Cloudflare: not this project's own Cloudflare zone,
+ * whose records are DNS only) *sets* `CF-Connecting-IP` to the address it saw, replacing
+ * anything the client sent. The deployment checklist has a step to confirm that after the first
+ * deploy. `X-Forwarded-For` is only appended to, so its first entry is whatever the client wrote
+ * and can be faked on every request. So `CF-Connecting-IP` wins, and `X-Forwarded-For` (then
+ * `X-Real-IP`) is only the fallback for local development and other hosts. `True-Client-IP` is not
+ * used: only Cloudflare Enterprise sets it, so anywhere else a client could write it.
  *
  * Don't switch to the *last* X-Forwarded-For entry: behind a CDN that is the CDN's own address,
  * shared by every user, so one person's failures would lock everyone out.
  */
 export function clientIp(headers: Headers | undefined): string {
-  return (
+  const address =
     firstValue(headers?.get("cf-connecting-ip")) ??
-    firstValue(headers?.get("true-client-ip")) ??
     firstValue(headers?.get("x-forwarded-for")) ??
-    firstValue(headers?.get("x-real-ip")) ??
-    "unknown"
-  );
+    firstValue(headers?.get("x-real-ip"));
+  return address ? networkKey(address) : "unknown";
 }

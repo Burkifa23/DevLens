@@ -67,7 +67,7 @@ The `EmailToken` model has these fields:
   - `peekToken(token: string, purpose: EmailTokenPurpose, now = new Date()): Promise<{ userId: string } | null>`. It only checks the token and consumes nothing; the reset page uses it to decide whether to show the form.
   - `consumeToken(token: string, purpose: EmailTokenPurpose, now = new Date()): Promise<{ userId: string } | null>`. It looks up the row by hash, purpose and `expiresAt > now`, then runs `deleteMany({ where: { id, tokenHash } })` and returns the user only when `count === 1`. Of two simultaneous calls, only one wins.
 
-- [ ] **Step 1: Write the failing tests** in `test/email-tokens.test.ts`:
+- [x] **Step 1: Write the failing tests** in `test/email-tokens.test.ts`:
 
 ```ts
 test("stores only the hash of the token", async () => {
@@ -113,11 +113,11 @@ test("the wrong purpose is rejected", async () => {
 
 `beforeEach` creates `userId` with `prisma.user.create({ data: { email: "a@b.co", passwordHash: "x" } })`.
 
-- [ ] **Step 2: Run them and watch them fail.** Run `npx pnpm --filter dashboard exec vitest run test/email-tokens.test.ts`. Expected: FAIL (module not found).
-- [ ] **Step 3: Add the schema and migration.** Run `npx pnpm --filter dashboard exec prisma migrate dev --name email_tokens`. Check that the SQL only adds the column, the enum, the table and its indexes. Then apply it to the test database the way `test/global-setup.ts` does (`prisma migrate deploy`).
-- [ ] **Step 4: Implement `lib/email-tokens.ts`** with the interfaces above. Use `randomBytes(32).toString("base64url")` and `createHash("sha256")`.
-- [ ] **Step 5: Run the tests.** Expected: 6 passed.
-- [ ] **Step 6: Commit:** `feat(auth): single-use hashed email tokens`.
+- [x] **Step 2: Run them and watch them fail.** Run `npx pnpm --filter dashboard exec vitest run test/email-tokens.test.ts`. Expected: FAIL (module not found).
+- [x] **Step 3: Add the schema and migration.** Run `npx pnpm --filter dashboard exec prisma migrate dev --name email_tokens`. Check that the SQL only adds the column, the enum, the table and its indexes. Then apply it to the test database the way `test/global-setup.ts` does (`prisma migrate deploy`).
+- [x] **Step 4: Implement `lib/email-tokens.ts`** with the interfaces above. Use `randomBytes(32).toString("base64url")` and `createHash("sha256")`.
+- [x] **Step 5: Run the tests.** Expected: 6 passed.
+- [x] **Step 6: Commit:** `feat(auth): single-use hashed email tokens`.
 
 ---
 
@@ -146,7 +146,7 @@ test("the wrong purpose is rejected", async () => {
   - `resetEmailGuard(): void`, for tests.
   - Addresses are normalised with `trim().toLowerCase()` inside.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 `email.test.ts` (no database), with `fetch` stubbed by `vi.stubGlobal`:
 - **Resend path:** the URL is `https://api.resend.com/emails` and the header is `Authorization: Bearer re_test`. The body's `to` is `["you@example.com"]`. With `EMAIL_FROM` unset, `from` is `"DevLens <noreply@devlenshq.dev>"`. The result is `"sent"`.
@@ -161,10 +161,10 @@ test("the wrong purpose is rejected", async () => {
 - `" You@Example.COM "` and `"you@example.com"` share the limit.
 - 20 different addresses from one IP are allowed, and the 21st is blocked.
 
-- [ ] **Step 2: Run them and watch them fail.** Run `npx pnpm --filter dashboard exec vitest run test/email.test.ts test/email-guard.test.ts`. Expected: FAIL (modules not found).
-- [ ] **Step 3: Implement both modules.**
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit:** `feat(email): Resend sender with dev outbox, links from APP_URL, send limits`.
+- [x] **Step 2: Run them and watch them fail.** Run `npx pnpm --filter dashboard exec vitest run test/email.test.ts test/email-guard.test.ts`. Expected: FAIL (modules not found).
+- [x] **Step 3: Implement both modules.**
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit:** `feat(email): Resend sender with dev outbox, links from APP_URL, send limits`.
 
 ---
 
@@ -194,7 +194,7 @@ test("the wrong purpose is rejected", async () => {
     - A verified existing user joins unchanged.
     - An existing user with `emailVerifiedAt == null`: in one update, set `emailVerifiedAt = now`, set `passwordHash = null` and increment `sessionVersion`, then return the updated `sessionVersion`.
 
-- [ ] **Step 1: Write the failing tests** in `test/account-email.test.ts`.
+- [x] **Step 1: Write the failing tests** in `test/account-email.test.ts`.
 
 Setup: `EMAIL_OUTBOX_DIR` points at a fresh temporary folder per test, and `APP_URL=https://devlenshq.dev`. Add a helper `lastLink()` that reads the newest outbox file and pulls out the `https://devlenshq.dev/...token=...` URL. Call `resetEmailGuard()` in `beforeEach`.
 
@@ -218,10 +218,10 @@ Setup: `EMAIL_OUTBOX_DIR` points at a fresh temporary folder per test, and `APP_
   - joining a verified user leaves `passwordHash` unchanged;
   - creating a new user gives `emailVerifiedAt` set.
 
-- [ ] **Step 2: Run them and watch them fail.** Run `npx pnpm --filter dashboard exec vitest run test/account-email.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** `lib/password.ts`, then `lib/account-email.ts`, then the `signUp` and `findOrCreateGitHubUser` changes. `signUp` reads the IP with `clientIp(await headers())`. A send problem never changes `signUp`'s result.
-- [ ] **Step 4: Run these tests and the existing auth tests.** Run `npx pnpm --filter dashboard exec vitest run test/account-email.test.ts test/auth-flow.test.ts test/auth.test.ts` plus the GitHub-login test file. Expected: PASS.
-- [ ] **Step 5: Commit:** `feat(auth): email verification, password reset, and GitHub joins only proven addresses`.
+- [x] **Step 2: Run them and watch them fail.** Run `npx pnpm --filter dashboard exec vitest run test/account-email.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** `lib/password.ts`, then `lib/account-email.ts`, then the `signUp` and `findOrCreateGitHubUser` changes. `signUp` reads the IP with `clientIp(await headers())`. A send problem never changes `signUp`'s result.
+- [x] **Step 4: Run these tests and the existing auth tests.** Run `npx pnpm --filter dashboard exec vitest run test/account-email.test.ts test/auth-flow.test.ts test/auth.test.ts` plus the GitHub-login test file. Expected: PASS.
+- [x] **Step 5: Commit:** `feat(auth): email verification, password reset, and GitHub joins only proven addresses`.
 
 ---
 
@@ -258,7 +258,7 @@ Page behaviour:
 - The login page with `?reset=1` shows "Password changed. Log in with your new password." in a `role="status"` line.
 - Pages follow the existing `(auth)` layout and `AuthForm` look: labels, error text, 44 px targets on phones.
 
-- [ ] **Step 1: Write the failing e2e tests** in `e2e/email.spec.ts`. Read links from the newest file in `e2e/.email-outbox/` (`readdirSync`, sorted, then `JSON.parse`), waiting with `expect.poll` until it appears.
+- [x] **Step 1: Write the failing e2e tests** in `e2e/email.spec.ts`. Read links from the newest file in `e2e/.email-outbox/` (`readdirSync`, sorted, then `JSON.parse`), waiting with `expect.poll` until it appears.
   - **"sign up, confirm the email from the link, and the banner goes":**
     - Sign up with a fresh `email-${Date.now()}@devlens.test`.
     - The `/projects` page shows the text "Confirm your email".
@@ -272,14 +272,14 @@ Page behaviour:
     - Logging in with the new password reaches `/projects`.
   - **"a used reset link says so":** open the same link again, and "This link has expired or was already used" is shown.
   - **"forgot password answers the same for an unknown address":** the answer is identical, and no new outbox file appears.
-- [ ] **Step 2: Wire the e2e environment.**
+- [x] **Step 2: Wire the e2e environment.**
   - In `playwright.config.ts`, the dashboard `webServer.env` gets `EMAIL_OUTBOX_DIR: path.resolve("e2e/.email-outbox")` and `APP_URL: state.dashboard`.
   - `e2e/global-setup.ts` empties that folder.
   - Add `e2e/.email-outbox/` to `.gitignore`.
-- [ ] **Step 3: Run the tests and watch them fail.** Run the scratchpad e2e script with `e2e/email.spec.ts`. Expected: FAIL (no "Forgot password?" or banner).
-- [ ] **Step 4: Implement** the pages, actions, banner and login link.
-- [ ] **Step 5: Run the tests.** Run `e2e/email.spec.ts`, then the auth, settings and responsive specs, since the 320 px check must include the new pages: add `/forgot-password` and `/reset-password?token=x` to the page list in `e2e/responsive.spec.ts`. Expected: PASS.
-- [ ] **Step 6: Commit:** `feat(auth): forgot-password, reset and confirm-email pages; confirm banner`.
+- [x] **Step 3: Run the tests and watch them fail.** Run the scratchpad e2e script with `e2e/email.spec.ts`. Expected: FAIL (no "Forgot password?" or banner).
+- [x] **Step 4: Implement** the pages, actions, banner and login link.
+- [x] **Step 5: Run the tests.** Run `e2e/email.spec.ts`, then the auth, settings and responsive specs, since the 320 px check must include the new pages: add `/forgot-password` and `/reset-password?token=x` to the page list in `e2e/responsive.spec.ts`. Expected: PASS.
+- [x] **Step 6: Commit:** `feat(auth): forgot-password, reset and confirm-email pages; confirm banner`.
 
 ---
 
@@ -299,16 +299,16 @@ Viva questions to answer in the README:
 - What stops someone from signing up with your address first?
 - Why does a reset log out every session?
 
-- [ ] **Step 1: Write the documentation above.**
-- [ ] **Step 2: Run the full verification.**
+- [x] **Step 1: Write the documentation above.**
+- [x] **Step 2: Run the full verification.**
   - `npx pnpm --filter dashboard typecheck`
   - `npx pnpm --filter dashboard lint`
   - `npx pnpm --filter dashboard test`
   - the full e2e suite
 
   Expected: all pass. A "Can't reach database server" failure is the network: rerun that file.
-- [ ] **Step 3: Commit:** `docs(auth): email verification and password reset`.
-- [ ] **Step 4: Report** the files changed, the verification results, and the remaining manual steps:
+- [x] **Step 3: Commit:** `docs(auth): email verification and password reset`.
+- [x] **Step 4: Report** the files changed, the verification results, and the remaining manual steps:
   - add the Resend DNS records for `devlenshq.dev`;
   - create the API key;
   - set `RESEND_API_KEY`, `EMAIL_FROM` and `APP_URL` when deploying;

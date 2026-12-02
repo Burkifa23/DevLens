@@ -69,7 +69,8 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 
 | Model | Purpose |
 |---|---|
-| `User` | Dashboard user; password stored only as a bcrypt hash |
+| `User` | Dashboard user; password stored only as a bcrypt hash; `emailVerifiedAt` set once they prove they own the address |
+| `EmailToken` | One emailed link (confirm email, 24 h; reset password, 1 h): only the SHA-256 of its token, deleted when used |
 | `Project` | One monitored app; owns a public key, a hashed secret key, an optional hashed read token (`readTokenHash`, Task 12), allowed origins and an optional GitHub `repoUrl` |
 | `Span` | One recorded operation; primary key `(projectId, id)` so re-sent batches are ignored; stores server-derived `ingestSource` (`browser-public` or `server-secret`) |
 
@@ -91,7 +92,14 @@ This differs from SDK delivery to `/api/ingest`, which uses JSON in `text/plain`
 - **Bounded SDK overhead.** Errors in capture/export must not change application results; capture/delivery still consume CPU, memory and network. Both exporters cap retained spans (including in flight) at 500/1 MiB, discard newest overflow and oversized spans, send ≤100 spans/48 KiB at once, allow one in-flight request, abort at 2 s and retry at most once after 1 s for transient failure. Other 4xx discard; 429 also pauses delivery 60 s. Node wrappers never await export; pagehide sends one best-effort bounded batch. The plan's SDK delivery policy defines counters, timing and loss tests. Loss on exit/outage is expected; measure on/off demo overhead rather than claim zero overhead.
 - **Safe links.** Only a validated `https://github.com/owner/repo`, full commit SHA and captured safe relative path/positive line form a link; omit invalid/missing evidence. Inspector and context use the same server helper. Browser-public source claims do not generate links. Links remain telemetry claims, not repository verification.
 - **OpenTelemetry ingest is a second trust boundary.** `/api/otlp/v1/traces` accepts OTLP/HTTP as protobuf or JSON, only with the secret key (a public key gets 403, so it can't be used to bypass the browser-only rule), within the same 1 MiB and 600 spans/minute limits as `/api/ingest`. OTel records far more than DevLens needs, so `mapOtlpRequest` copies an allowlist and drops the rest: no SQL text, full URLs, headers or user attributes. Error messages keep their first line only, with quoted values hidden in SQL errors, because real drivers (SQLAlchemy, H2, MySQL) put the submitted values there. Every span then goes through `sanitizeSpan` like any other. Spans that can't be mapped without guessing are counted in OTLP's `partialSuccess`, not stored.
-- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per email (5) and per IP (30) per 15 minutes. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request, so "Log out everywhere" ends them on every device. Not built yet: password reset and email verification, which need an email provider and a domain.
+- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per email (5) and per IP (30) per 15 minutes. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request, so "Log out everywhere" ends them on every device. Password reset and email confirmation go through emailed links sent with Resend from `devlenshq.dev`:
+  - only the SHA-256 of each link's token is stored, and a link works once (1 hour for reset, 24 hours to confirm);
+  - links are built from `APP_URL`, never the request's `Host` header, so they can't be pointed at another site;
+  - Forgot password answers the same for every address;
+  - a reset ends every session;
+  - sends are limited to 3 per address and 20 per IP per 15 minutes.
+
+  Confirmation is soft (a banner, nothing blocked). It matters for GitHub login: joining an account whose email was never confirmed first removes its password and ends its sessions, so nobody can sign up with someone else's address and wait. Resend receives the recipient's address and the message.
 - **Health checks reveal nothing.** `/api/health` returns only `{ ok, db }`, never error text or settings.
 - **Public demo holds no real data.** `/` and `/demo` are the only public pages besides login/signup. `/demo` renders the explorer on `lib/demo-trace.ts`, a sample trace bundled with the app (made-up ids, no personal data, `file:line` pointing at the real demo-app lines). It touches no database (its header only reads the signed JWT session cookie to choose "Log in" or "Your projects") and runs the explorer in `demo` mode, which has no export, so no route serves trace data without auth. `proxy.ts` still matches only `/projects/:path*`; every protected page and route keeps its own session check.
 

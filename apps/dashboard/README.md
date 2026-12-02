@@ -24,7 +24,7 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 5. **Brute-force limit** (`lib/login-guard.ts`): failed logins are counted per email (5) and per IP (30) in a 15-minute window. Past either limit, the login form says "Too many attempts…", and even the right password waits. Only failures count, so a user who types it right is never slowed. The check runs in `verifyCredentials` (called by Auth.js's `authorize`, so a raw POST to `/api/auth/callback/credentials` is limited too) and again in the login action, so the form can say why. It's in memory, one instance only, like the ingest limiter.
 6. **GitHub login** (`lib/github-login.ts`), shown only when `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET` are set.
    - The `signIn` callback asks GitHub for the user's emails and accepts only the **verified primary** one: an unverified address could belong to someone else and would hand them that account.
-   - The `jwt` callback links it to the DevLens account with that email, or creates one without a password (`passwordHash` is null, so password login never works for it).
+   - The `jwt` callback links it to the DevLens account with that email, or creates one without a password (`passwordHash` is null, so password login never works for it). An existing account whose email was never confirmed loses its password and its sessions first (see *Email* below).
    - Errors from the GitHub round trip come back to `/login?error=…` and are shown in words.
 
 ### Key files
@@ -51,6 +51,53 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 - **Why catch P2002 instead of checking "does this email exist?" first?** Check-then-insert has a race: two requests can both see "no user" and both insert. The database's unique index is the only reliable check.
 - **Why is `proxy.ts` not enough to protect pages?** It is an optimistic redirect that only runs for matched paths. A missed path or matcher typo would expose data, so each page and action re-checks with `requireUserId()`.
 - **Where is the session stored?** In a signed JWT cookie (`AUTH_SECRET` signs it). The server can verify it without a database lookup; the trade-off is that a session can't be revoked before it expires.
+
+## Email: verification and password reset
+
+### How it works
+
+1. **Sending** (`lib/email.ts`): one `fetch` to Resend's API when `RESEND_API_KEY` is set. Without it, with `EMAIL_OUTBOX_DIR` (local dev and e2e), each email is written there as JSON instead. With neither, one warning is logged and nothing is sent. `sendEmail` never throws and never logs an address or a link, so email trouble can't break sign-up or login.
+2. **Links** (`appUrl`) are built from `APP_URL`, never from the request's `Host` header. Otherwise anyone could request a reset for your address with `Host: evil.example`, and you'd get a genuine DevLens email whose link leads to their site.
+3. **Tokens** (`lib/email-tokens.ts`): 32 random bytes per link. Only their SHA-256 is stored in `EmailToken`, so a database leak doesn't give working links.
+   - **Expiry:** confirm links last 24 hours, reset links 1 hour.
+   - **Single use:** `consumeToken` deletes the row and only the request that actually deleted it wins, so a double-click can't use a link twice.
+   - **Latest only:** a new link deletes older ones of the same kind.
+4. **Confirm your email** (`lib/account-email.ts`): sign-up sends a link to `/verify-email?token=…`, which sets `User.emailVerifiedAt`. Verification is *soft*: nothing is blocked, and a banner (`VerifyEmailBanner`) on Projects and Account offers **Resend**.
+5. **Forgot password**:
+   - `/forgot-password` answers the same thing for every address (`FORGOT_PASSWORD_ANSWER`), so it never reveals who has an account.
+   - Opening `/reset-password?token=…` only checks the link (`peekToken`); submitting uses it (`resetPassword`). Mail scanners that open links can't burn it, and the hour is checked again on submit.
+   - A reset sets the bcrypt hash and confirms the email (the link reached its owner). It bumps `sessionVersion`, which logs out every session, and deletes other reset links.
+6. **GitHub and unconfirmed accounts** (`findOrCreateGitHubUser`): someone could sign up with your address before you, with their own password. When you then log in with GitHub (which proves the address is yours), that account's password is removed and its sessions end. A confirmed account is joined as it is. A new GitHub account starts confirmed.
+7. **Limits** (`lib/email-guard.ts`): 3 emails per address and 20 per IP every 15 minutes, in memory. Past the limit, Forgot password still gives its usual answer, and Resend says to wait.
+
+**Settings:**
+- `RESEND_API_KEY`
+- `EMAIL_FROM` (default `DevLens <noreply@devlenshq.dev>`)
+- `APP_URL` (e.g. `https://devlenshq.dev`; falls back to `AUTH_URL`, then `http://localhost:3000`)
+- `EMAIL_OUTBOX_DIR` (dev and e2e only; `.email-outbox/` is git-ignored)
+
+Until the `devlenshq.dev` DNS records are verified in Resend, Resend only delivers to the Resend account owner's address.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `lib/email.ts` | `sendEmail`, `appUrl`, the two emails |
+| `lib/email-tokens.ts` | `issueToken`, `peekToken`, `consumeToken`, `hashToken` |
+| `lib/account-email.ts` | `sendVerification`, `confirmEmail`, `requestPasswordReset`, `resetPassword` |
+| `lib/email-guard.ts` | Send limits |
+| `lib/password.ts` | `PasswordSchema`, shared by sign-up and reset |
+| `app/(auth)/forgot-password/`, `reset-password/`, `verify-email/` | The three pages |
+| `components/verify-email-banner.tsx`, `components/resend-verification.tsx` | The banner and its Resend button |
+| `test/email*.test.ts`, `test/account-email.test.ts`, `e2e/email.spec.ts` | Tests; the e2e reads links from `e2e/.email-outbox/` |
+
+### Viva questions
+
+- **Why hash the link tokens?** A link is a key to the account. Stored as SHA-256, a leaked database gives no working links, just like the project secret keys.
+- **Why doesn't opening the reset page use the link?** Mail scanners and link previews open links on their own. If opening used it, the real user would find it dead. Only the form submit uses it.
+- **Why build links from `APP_URL`?** The `Host` header is chosen by whoever sends the request. Built from it, a reset email could carry a genuine-looking link to an attacker's site.
+- **What stops someone from signing up with your address first?** Their account stays unconfirmed. When you log in with GitHub, or reset the password through your inbox, you prove the address is yours: their password stops working and their sessions end.
+- **Why does a reset log out every session?** Someone who knew the old password may be logged in right now. Bumping `sessionVersion` ends their session too.
 
 ## Projects & keys (Task 3)
 

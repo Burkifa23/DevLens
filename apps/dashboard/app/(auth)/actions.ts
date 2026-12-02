@@ -8,7 +8,7 @@ import { signIn } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
-import { requestPasswordReset, resetPassword, sendVerification } from "@/lib/account-email";
+import { confirmEmail, requestPasswordReset, resetPassword, sendVerification } from "@/lib/account-email";
 import { clientIp, loginAllowed } from "@/lib/login-guard";
 import { PasswordSchema } from "@/lib/password";
 import { requireUserId } from "@/lib/session";
@@ -119,4 +119,13 @@ export async function resendVerificationAction(): Promise<{ note: string }> {
   if (result === "limited") return { note: "Wait a few minutes before sending another." };
   if (result === "already-verified") return { note: "Your email is already confirmed." };
   return { note: "Sent. Check your inbox." };
+}
+
+/**
+ * The "Confirm my email" button on /verify-email, bound to the link's token. Confirming is a POST
+ * on purpose: mail scanners open links (GET) on their own, and if opening confirmed, a scanner
+ * would confirm an account someone else had signed up with your address.
+ */
+export async function confirmEmailAction(token: string): Promise<void> {
+  redirect((await confirmEmail(token)) ? "/verify-email?confirmed=1" : "/verify-email");
 }

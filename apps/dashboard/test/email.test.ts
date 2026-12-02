@@ -61,3 +61,23 @@ test("the two emails carry the link; the reset one says it lasts one hour", () =
   expect(verify.subject).toBe("Confirm your email for DevLens");
   expect(verify.html).toContain("https://devlenshq.dev/verify-email?token=abc");
 });
+
+test("a Resend request that stalls is given up after the timeout, so sign-up can't hang", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)))),
+  );
+  const started = Date.now();
+  expect(await sendEmail(mail, { RESEND_API_KEY: "re_test" }, 50)).toBe("failed");
+  expect(Date.now() - started).toBeLessThan(2000);
+});
+
+test("in production, a Resend key without APP_URL sends nothing rather than localhost links", async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await sendEmail(mail, { RESEND_API_KEY: "re_test", NODE_ENV: "production" })).toBe("not-configured");
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(JSON.stringify(error.mock.calls)).not.toContain("you@example.com");
+  error.mockRestore();
+});

@@ -20,14 +20,26 @@ type Env = Record<string, string | undefined>;
 /** One email: the plain-text and HTML versions carry the same words and the same link. */
 export type Email = { to: string; subject: string; text: string; html: string };
 
+/** How long to wait for Resend before giving up: sign-up and Forgot password wait on the send. */
+export const EMAIL_TIMEOUT_MS = 5000;
+
 /** The sender when `EMAIL_FROM` isn't set: the verified Resend domain. */
 const DEFAULT_FROM = "DevLens <noreply@devlenshq.dev>";
 
-/** Sends `email` the configured way (see the module comment) and says which way it went. */
-export async function sendEmail(email: Email, env: Env = process.env): Promise<"sent" | "outbox" | "not-configured" | "failed"> {
+/**
+ * Sends `email` the configured way (see the module comment) and says which way it went. Resend
+ * gets `timeoutMs` to answer. In production, a key without `APP_URL` (or `AUTH_URL`) sends
+ * nothing: the links would point at localhost.
+ */
+export async function sendEmail(email: Email, env: Env = process.env, timeoutMs: number = EMAIL_TIMEOUT_MS): Promise<"sent" | "outbox" | "not-configured" | "failed"> {
   try {
     if (env.RESEND_API_KEY) {
+      if (env.NODE_ENV === "production" && !env.APP_URL && !env.AUTH_URL) {
+        console.error("[email] not sent: set APP_URL, so links point at this DevLens and not at localhost");
+        return "not-configured";
+      }
       const res = await fetch("https://api.resend.com/emails", {
+        signal: AbortSignal.timeout(timeoutMs),
         method: "POST",
         headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
         body: JSON.stringify({ from: env.EMAIL_FROM || DEFAULT_FROM, to: [email.to], subject: email.subject, text: email.text, html: email.html }),

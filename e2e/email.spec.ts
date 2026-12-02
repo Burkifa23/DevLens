@@ -42,7 +42,13 @@ test("sign up, confirm the email from the link, and the banner goes", async ({ p
   await expect(page.getByText("Confirm your email")).toBeVisible();
   const link = await linkFor(email);
   expect(link.startsWith(`${state.dashboard}/verify-email?token=`)).toBe(true); // built from APP_URL
+  // A mail scanner opening the link must not confirm the account: only the button does.
+  expect((await page.request.get(link)).ok()).toBe(true);
+  await page.goto(`${state.dashboard}/projects`);
+  await expect(page.getByText("Confirm your email")).toBeVisible();
   await page.goto(link);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Confirm my email" }).click();
   await expect(page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
   await page.goto(`${state.dashboard}/projects`);
   await expect(page.getByText("Confirm your email")).toHaveCount(0);

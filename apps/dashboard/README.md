@@ -56,13 +56,13 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 
 ### How it works
 
-1. **Sending** (`lib/email.ts`): one `fetch` to Resend's API when `RESEND_API_KEY` is set. Without it, with `EMAIL_OUTBOX_DIR` (local dev and e2e), each email is written there as JSON instead. With neither, one warning is logged and nothing is sent. `sendEmail` never throws and never logs an address or a link, so email trouble can't break sign-up or login.
+1. **Sending** (`lib/email.ts`): one `fetch` to Resend's API when `RESEND_API_KEY` is set, given up after 5 seconds (`EMAIL_TIMEOUT_MS`), because sign-up waits on it. In production, a key without `APP_URL` sends nothing, rather than links to localhost. Without it, with `EMAIL_OUTBOX_DIR` (local dev and e2e), each email is written there as JSON instead. With neither, one warning is logged and nothing is sent. `sendEmail` never throws and never logs an address or a link, so email trouble can't break sign-up or login.
 2. **Links** (`appUrl`) are built from `APP_URL`, never from the request's `Host` header. Otherwise anyone could request a reset for your address with `Host: evil.example`, and you'd get a genuine DevLens email whose link leads to their site.
 3. **Tokens** (`lib/email-tokens.ts`): 32 random bytes per link. Only their SHA-256 is stored in `EmailToken`, so a database leak doesn't give working links.
    - **Expiry:** confirm links last 24 hours, reset links 1 hour.
    - **Single use:** `consumeToken` deletes the row and only the request that actually deleted it wins, so a double-click can't use a link twice.
    - **Latest only:** a new link deletes older ones of the same kind.
-4. **Confirm your email** (`lib/account-email.ts`): sign-up sends a link to `/verify-email?token=…`, which sets `User.emailVerifiedAt`. Verification is *soft*: nothing is blocked, and a banner (`VerifyEmailBanner`) on Projects and Account offers **Resend**.
+4. **Confirm your email** (`lib/account-email.ts`): sign-up sends a link to `/verify-email?token=…`. Opening it only checks the link; the **Confirm my email** button (a POST, `confirmEmailAction`) sets `User.emailVerifiedAt`. Mail scanners open links on their own: if opening confirmed, a scanner at your company could confirm an account a stranger had signed up with your address. Verification is *soft*: nothing is blocked, and a banner (`VerifyEmailBanner`) on Projects and Account offers **Resend**.
 5. **Forgot password**:
    - `/forgot-password` answers the same thing for every address (`FORGOT_PASSWORD_ANSWER`), so it never reveals who has an account.
    - Opening `/reset-password?token=…` only checks the link (`peekToken`); submitting uses it (`resetPassword`). Mail scanners that open links can't burn it, and the hour is checked again on submit.
@@ -94,6 +94,7 @@ Until the `devlenshq.dev` DNS records are verified in Resend, Resend only delive
 ### Viva questions
 
 - **Why hash the link tokens?** A link is a key to the account. Stored as SHA-256, a leaked database gives no working links, just like the project secret keys.
+- **Why does confirming need a button click?** The same scanners would otherwise confirm accounts nobody checked. A confirmed account is joined by GitHub login as it is, so a stranger's password would survive.
 - **Why doesn't opening the reset page use the link?** Mail scanners and link previews open links on their own. If opening used it, the real user would find it dead. Only the form submit uses it.
 - **Why build links from `APP_URL`?** The `Host` header is chosen by whoever sends the request. Built from it, a reset email could carry a genuine-looking link to an attacker's site.
 - **What stops someone from signing up with your address first?** Their account stays unconfirmed. When you log in with GitHub, or reset the password through your inbox, you prove the address is yours: their password stops working and their sessions end.

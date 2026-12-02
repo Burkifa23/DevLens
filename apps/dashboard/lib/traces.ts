@@ -143,7 +143,7 @@ export type FailureGroup = Verdict & { count: number; lastSeen: Date; newestTrac
  * The project's recent failures grouped by what broke (root-cause name and code), newest first:
  * five identical "DemoUser.create P2002" traces are one bug, so they become one row with a
  * count, when it last happened, and a link to the newest. Looks at the latest `scan` failed
- * traces (default 200), which bounds the work.
+ * traces, capped at 100 (`listTraces`' page limit), which bounds the work.
  */
 export async function listFailureGroups(projectId: string, scan = 200): Promise<FailureGroup[]> {
   const failed = await listTraces(projectId, { onlyErrors: true, limit: Math.min(scan, 100) });

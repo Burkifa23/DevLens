@@ -34,6 +34,21 @@ export function shortcutAction(e: {
 }
 
 /**
+ * Whether a single-key shortcut should act, given where keyboard focus is (WCAG 2.2 SC 2.1.4:
+ * single-character shortcuts must be switchable off or limited to when their component has focus).
+ *
+ * - `focus`: `"inside"` the explorer, on the `"page"` itself (nothing focused), or `"elsewhere"`
+ *   (another button, link or control, which keeps its own keys).
+ * - `pageWide`: the explorer is the page's main content (`/demo`, a trace), so keys work with
+ *   nothing focused. On the landing page it isn't, so keys only work inside it.
+ * - `enabled`: the "Single-key shortcuts" switch in the explorer's guide.
+ */
+export function shortcutInScope(o: { focus: "inside" | "page" | "elsewhere"; pageWide: boolean; enabled: boolean }): boolean {
+  if (!o.enabled) return false;
+  return o.focus === "inside" || (o.pageWide && o.focus === "page");
+}
+
+/**
  * Round tick marks for the timeline's time axis: 0 and every multiple of a 1, 2 or 5 × 10ⁿ
  * millisecond step up to `totalMs`, choosing the smallest step that gives at most six ticks.
  * For example 121 ms → 0, 50, 100. A zero-length trace gets just 0.

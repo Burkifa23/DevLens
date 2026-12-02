@@ -79,7 +79,7 @@ Traces are derived, never stored. The trace list (`listTraces`) computes each tr
 ## 6. Security model
 
 - **Two keys per project.** The public key (`pk_…`) is visible and permits browser spans only, with an exact allowed Origin header (missing/`null` rejected). CORS/Origin constrain browsers, not attacker authentication: a non-browser caller can forge Origin and trace IDs. Browser spans are untrusted claims. The secret key (`sk_…`) stays server-side, is shown once and stored as SHA-256. Server provenance means key possession, not verified truth.
-- **Read tokens for agents (Task 12).** A third credential, `rt_…`, lets an AI agent's MCP server *read* one project's traces through `/api/v1/traces` and `/api/v1/traces/:traceId/context`. It can never write and never reaches another project: the project comes from the token lookup, not the URL. Stored as SHA-256, shown once, replaced (old one dead immediately) from the settings page. Accepted only as exactly `Authorization: Bearer rt_<32 hex>`, never in a URL, so it doesn't end up in logs or browser history. Requests are limited to 60/min per project, counted separately from ingest. Another project's real trace id gets the same 404 as a made-up one.
+- **Read tokens for agents (Task 12).** A third credential, `rt_…`, lets an AI agent's MCP server *read* one project's traces through `/api/v1/traces` and `/api/v1/traces/:traceId/context`. It can never write and never reaches another project: the project comes from the token lookup, not the URL. Stored as SHA-256, shown once, replaced (old one dead immediately) or turned off ("Turn off agent access" clears it) from the settings page. Accepted only as exactly `Authorization: Bearer rt_<32 hex>`, never in a URL, so it doesn't end up in logs or browser history. Requests are limited to 60/min per project, counted separately from ingest. Another project's real trace id gets the same 404 as a made-up one.
 
 | Credential | Who holds it | Can do |
 |---|---|---|
@@ -94,7 +94,7 @@ Traces are derived, never stored. The trace list (`listTraces`) computes each tr
 - **Bounded SDK overhead.** Errors in capture/export must not change application results; capture/delivery still consume CPU, memory and network. Both exporters cap retained spans (including in flight) at 500/1 MiB, discard newest overflow and oversized spans, send ≤100 spans/48 KiB at once, allow one in-flight request, abort at 2 s and retry at most once after 1 s for transient failure. Other 4xx discard; 429 also pauses delivery 60 s. Node wrappers never await export; pagehide sends one best-effort bounded batch. The plan's SDK delivery policy defines counters, timing and loss tests. Loss on exit/outage is expected; measure on/off demo overhead rather than claim zero overhead.
 - **Safe links.** Only a validated `https://github.com/owner/repo`, full commit SHA and captured safe relative path/positive line form a link; omit invalid/missing evidence. Inspector and context use the same server helper. Browser-public source claims do not generate links. Links remain telemetry claims, not repository verification.
 - **OpenTelemetry ingest is a second trust boundary.** `/api/otlp/v1/traces` accepts OTLP/HTTP as protobuf or JSON, only with the secret key (a public key gets 403, so it can't be used to bypass the browser-only rule), within the same 1 MiB and 600 spans/minute limits as `/api/ingest`. OTel records far more than DevLens needs, so `mapOtlpRequest` copies an allowlist and drops the rest: no SQL text, full URLs, headers or user attributes. Error messages keep their first line only, with quoted values hidden in SQL errors, because real drivers (SQLAlchemy, H2, MySQL) put the submitted values there. Every span then goes through `sanitizeSpan` like any other. Spans that can't be mapped without guessing are counted in OTLP's `partialSuccess`, not stored.
-- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per email (5) and per IP (30) per 15 minutes. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request, so "Log out everywhere" ends them on every device. Password reset and email confirmation go through emailed links sent with Resend from `devlenshq.dev`:
+- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per 15 minutes per email + IP pair (5), per IP (30) and per email from all IPs (50). The pair limit is what stops one attacker guessing, without letting them lock the real owner out: a limit per email alone would refuse even the owner's correct password after anyone's 5 failures. A password reset clears the email's counts. Sign-ups are limited to 10 per IP. The client IP comes from `CF-Connecting-IP` / `True-Client-IP` (set by Cloudflare in front of Render), with `X-Forwarded-For` only as a fallback, because a client can write its own `X-Forwarded-For` first entry. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request (once per request, cached), so "Log out everywhere" ends them on every device. Password reset and email confirmation go through emailed links sent with Resend from `devlenshq.dev`:
   - only the SHA-256 of each link's token is stored, and a link works once (1 hour for reset, 24 hours to confirm);
   - links are built from `APP_URL`, never the request's `Host` header, so they can't be pointed at another site;
   - Forgot password answers the same for every address;
@@ -102,6 +102,10 @@ Traces are derived, never stored. The trace list (`listTraces`) computes each tr
   - sends are limited to 3 per address and 20 per IP per 15 minutes.
 
   Confirmation is soft (a banner, nothing blocked). It matters for GitHub login: joining an account whose email was never confirmed first removes its password and ends its sessions, so nobody can sign up with someone else's address and wait. Resend receives the recipient's address and the message.
+
+  Known trade-offs, accepted for the MVP:
+  - Sign-up says "Email already registered", so it reveals which addresses have accounts (login and Forgot password don't). Task 2's tests require that message; the 10-per-IP sign-up limit slows probing.
+  - If someone signs up with another person's address and that person then clicks "Confirm" in the email, the account is verified while the squatter still knows its password. The email tells people to ignore it if they didn't sign up. Fixing this fully (e.g. ending sessions on confirm, or asking for the password before GitHub links) would change the flow for every legitimate user, so it is left for after the MVP.
 - **Health checks reveal nothing.** `/api/health` returns only `{ ok, db }`, never error text or settings.
 - **Public demo holds no real data.** `/` and `/demo` are the only public pages besides login/signup. `/demo` renders the explorer on `lib/demo-trace.ts`, a sample trace bundled with the app (made-up ids, no personal data, `file:line` pointing at the real demo-app lines). It touches no database (its header only reads the signed JWT session cookie to choose "Log in" or "Your projects") and runs the explorer in `demo` mode, which has no export, so no route serves trace data without auth. `proxy.ts` still matches only `/projects/:path*`; every protected page and route keeps its own session check.
 
@@ -113,6 +117,11 @@ Traces are derived, never stored. The trace list (`listTraces`) computes each tr
 | PostgreSQL | Neon (databases `devlens` and `demo`) | Pooled URL for the app, direct URL for migrations |
 | Uptime | Monitor on both `/api/health` + public status page | Evidence of production quality; free Render services sleep when idle |
 | CI | GitHub Actions | Typecheck, lint, unit and e2e tests on every push |
+
+**Migrations run during the build.** Render's free plan has no pre-deploy step, so each build runs `prisma migrate deploy` before `next build`, and Render deploys every push to `main`. If a migration succeeds but the build then fails, the old code keeps running against the new schema. Two rules keep that safe:
+
+- **Migrations are additive only:** add tables, columns (nullable or with a default) and indexes. To rename or drop something, first ship code that no longer uses it, then remove it in a later migration ("expand, then contract").
+- **`main` only takes merges whose CI is green.** CI applies every migration to a fresh database and runs the e2e suite against it.
 
 ### Deployment checklist
 
@@ -151,7 +160,15 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
   - Resend's API and its delivery to inboxes are TLS.
 
 **4. Seed the demo**
-- [ ] From the dashboard's shell (or locally, pointed at the production database), run `pnpm --filter dashboard db:seed` with `DEMO_ORIGIN` set. It prints the demo project's keys **once**.
+- [ ] Run the seed **from your own machine**, pointed at the production database: free Render services have no shell. Pass the production values for this one command only, instead of saving them in `apps/dashboard/.env`. In PowerShell:
+
+  ```powershell
+  $env:DATABASE_URL="<Neon pooled URL, database devlens>"; $env:DIRECT_URL="<Neon direct URL, same database, ending ?sslmode=require&connect_timeout=15>"; $env:SEED_PASSWORD="<a password for demo@devlens.test>"; $env:DEMO_ORIGIN="https://demo.devlenshq.dev"
+  pnpm --filter dashboard db:seed
+  Remove-Item Env:DATABASE_URL, Env:DIRECT_URL, Env:SEED_PASSWORD, Env:DEMO_ORIGIN
+  ```
+
+  (In bash: `DATABASE_URL=… DIRECT_URL=… SEED_PASSWORD=… DEMO_ORIGIN=https://demo.devlenshq.dev pnpm --filter dashboard db:seed`.) It prints the demo project's keys **once**. `DEMO_ORIGIN` must be the demo's real origin: the seed stops if it is set but empty, because a project with no allowed origins rejects every browser span.
 - [ ] On **devlens-demo**, set `NEXT_PUBLIC_DEVLENS_KEY` (the `pk_…` key) and `DEVLENS_SECRET_KEY` (the `sk_…` key), then **redeploy**. `NEXT_PUBLIC_*` values are baked in at build time.
 
 **5. GitHub login (optional)**

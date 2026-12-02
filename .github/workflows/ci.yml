@@ -7,6 +7,10 @@ on:
   push:
   pull_request:
 
+# Least privilege: the workflow only reads the code (artifact upload doesn't need the token).
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest

@@ -162,12 +162,15 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
           {chip && (
             <span
               className={cn(
-                "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs leading-none",
+                "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-xs leading-none",
                 // On the slab the code chip is solid red: the one place red sits on the root cause.
                 // White on the light-mode red, near-black on the brighter dark-mode red: ≥4.5:1 in both.
                 rootCause ? "bg-status-error text-white dark:text-background" : failed ? "bg-status-error/15 text-status-error" : "bg-muted text-muted-foreground",
               )}
             >
+              {/* A failed step's chip also carries the alert icon, so failure is never shown by its red
+                  tint alone (README "Design tokens"). The root cause has its filled card and label instead. */}
+              {failed && !rootCause && <AlertCircle aria-hidden className="size-3" />}
               {chip}
             </span>
           )}

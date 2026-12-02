@@ -115,7 +115,7 @@ The dashboard tests and `pnpm e2e` both use `TEST_DATABASE_URL`, which must name
 
 The suites cover:
 - the debugging flow, AI export parity, cross-origin tracing and the ingest rate limit;
-- OpenTelemetry from a real Python app;
+- OpenTelemetry from a real Python app (opt-in: set `DEVLENS_E2E_PYTHON=1`; it needs Python and isn't run in CI);
 - accounts and email;
 - settings, the landing page and responsive layout.
 

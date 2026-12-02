@@ -38,9 +38,12 @@ const STATUS_MESSAGES: Record<number, string> = {
  * Creates a client for one dashboard and one read token.
  * `fetch` is injectable so tests can check exact URLs and headers without a server.
  */
-export function createDevLensClient(opts: { baseUrl: string; token: string; fetch?: typeof fetch }): DevLensClient {
+export function createDevLensClient(opts: { baseUrl: string; token: string; fetch?: typeof fetch; timeoutMs?: number }): DevLensClient {
   const baseUrl = opts.baseUrl.replace(/\/+$/, "");
   const fetchFn = opts.fetch ?? fetch;
+  // A dashboard that accepts the connection but never answers would otherwise hang the agent's
+  // tool call forever; after this long it gets "Couldn't reach DevLens" instead.
+  const timeoutMs = opts.timeoutMs ?? 10_000;
 
   /**
    * GETs `path` from the agent API and returns the body text, or the message to show instead.
@@ -49,7 +52,10 @@ export function createDevLensClient(opts: { baseUrl: string; token: string; fetc
    */
   async function get(path: string, notFound?: string): Promise<Result<{ text: string; headers: Headers }>> {
     try {
-      const res = await fetchFn(`${baseUrl}${path}`, { headers: { authorization: `Bearer ${opts.token}` } });
+      const res = await fetchFn(`${baseUrl}${path}`, {
+        headers: { authorization: `Bearer ${opts.token}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
       if (res.status === 404 && notFound) return { ok: false, message: notFound };
       if (!res.ok) return { ok: false, message: STATUS_MESSAGES[res.status] ?? `DevLens returned HTTP ${res.status}.` };
       return { ok: true, value: { text: await res.text(), headers: res.headers } };

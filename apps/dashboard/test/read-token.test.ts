@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
 import { createProject, hashKey } from "@/lib/projects";
-import { createReadToken, projectForReadToken } from "@/lib/read-token";
+import { createReadToken, projectForReadToken, revokeReadToken } from "@/lib/read-token";
 
 let userA: string;
 let userB: string;
@@ -44,4 +44,13 @@ test("rejects malformed and non-read credentials", async () => {
   ]) {
     expect(await projectForReadToken(header)).toBeNull();
   }
+});
+
+test("revoking turns agent access off: the token stops working, only for the owner", async () => {
+  const token = await createReadToken(userA, projectId);
+  expect(await revokeReadToken(userB, projectId)).toBe(false); // not the owner: nothing changes
+  expect(await projectForReadToken(`Bearer ${token}`)).toEqual({ id: projectId });
+  expect(await revokeReadToken(userA, projectId)).toBe(true);
+  expect(await projectForReadToken(`Bearer ${token}`)).toBeNull();
+  expect((await prisma.project.findUniqueOrThrow({ where: { id: projectId } })).readTokenHash).toBeNull();
 });

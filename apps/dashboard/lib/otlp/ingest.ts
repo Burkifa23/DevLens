@@ -24,15 +24,16 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
  * 3. `x-devlens-key`: missing or unknown, 401. A public key (`pk_…`) is 403: OTLP comes from
  *    servers, so only the secret key is accepted and every span is stored as `server-secret`.
  * 4. decode: a body that isn't an OTLP request, 400
- * 5. map (`mapOtlpRequest`, allowlist only); a batch over a minute's budget (600 spans) is 413, as
- *    it could never succeed; then the rate limit, shared with `/api/ingest`
- *    (600 spans per minute per project): 429 with `Retry-After: 60`, which OTel exporters honour
- * 6. sanitize each span and insert; duplicates are skipped, as on `/api/ingest`.
+ * 5. count the decoded spans: over a minute's budget (600) is 413, as it could never succeed;
+ *    then the rate limit, shared with `/api/ingest` (600 spans per minute per project, counting
+ *    every decoded span, even ones that will fail mapping): 429 with `Retry-After: 60`, which
+ *    OTel exporters honour
+ * 6. map (`mapOtlpRequest`, allowlist only), sanitize each span and insert; duplicates are
+ *    skipped, as on `/api/ingest`.
  *
  * Success is 200 with an OTLP `ExportTraceServiceResponse` in the request's own format: empty
  * when every span was stored, `partialSuccess { rejectedSpans, errorMessage }` when some couldn't
- * be mapped without guessing. There is no per-request span cap besides the 1 MiB body limit, so
- * the OTel default batch of 512 spans fits.
+ * be mapped without guessing. The OTel default batch of 512 spans fits under the 600 cap.
  */
 export async function handleOtlpIngest(req: Request): Promise<Response> {
   const contentType = (req.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
@@ -71,14 +72,19 @@ export async function handleOtlpIngest(req: Request): Promise<Response> {
     throw err;
   }
 
-  const { spans, rejected } = mapOtlpRequest(request);
+  // Count every decoded span before any mapping work, so spans that will fail mapping still
+  // use the budget: otherwise a batch of unmappable spans would cost full mapping work each time
+  // while passing the limiter with a count of 0. Same rule as /api/ingest (attempted spans count).
+  const decoded = request.resourceSpans.reduce((sum, r) => sum + r.spans.length, 0);
   // A batch bigger than a whole minute's budget would get 429 on every retry; say so once instead.
-  if (spans.length > SPANS_PER_MINUTE) {
+  if (decoded > SPANS_PER_MINUTE) {
     return json(413, { error: `Too many spans in one request (max ${SPANS_PER_MINUTE}); lower OTEL_BSP_MAX_EXPORT_BATCH_SIZE` });
   }
-  if (!allowSpans(project.projectId, spans.length)) {
+  if (!allowSpans(project.projectId, decoded)) {
     return json(429, { error: "Rate limit exceeded (600 spans per minute)" }, { "retry-after": "60" });
   }
+
+  const { spans, rejected } = mapOtlpRequest(request);
   if (spans.length > 0) {
     const rows = spans.map((s) => toRow(sanitizeSpan(s), project.projectId, project.source));
     await prisma.span.createMany({ data: rows, skipDuplicates: true });

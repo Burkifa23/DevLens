@@ -75,7 +75,7 @@ function sweepIdle(now: number): void {
   }
 }
 
-/** How many projects the limiter is currently tracking (for tests). */
+/** How many windows the limiter is currently tracking, ingest and agent maps together (for tests). */
 export function trackedProjects(): number {
-  return windows.size;
+  return windows.size + agentWindows.size;
 }

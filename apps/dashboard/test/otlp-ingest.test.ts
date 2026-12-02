@@ -182,6 +182,15 @@ test("a gzip body that expands past 1 MiB is refused with 413 (no zip bomb)", as
   expect((await handleOtlpIngest(req)).status).toBe(413);
 });
 
+test("spans are counted as decoded, before mapping: ones that fail mapping still use the budget", async () => {
+  // 601 spans that would all fail mapping (bad ids) are refused before any mapping work is done.
+  const tooMany = await handleOtlpIngest(postJson(Array.from({ length: 601 }, () => jsonSpan({ spanId: "zz" }))));
+  expect(tooMany.status).toBe(413);
+  // 600 unmappable spans use up the minute's budget, so the next span is rate-limited.
+  expect((await handleOtlpIngest(postJson(Array.from({ length: 600 }, () => jsonSpan({ spanId: "zz" }))))).status).toBe(200);
+  expect((await handleOtlpIngest(postJson([jsonSpan()]))).status).toBe(429);
+});
+
 test("a batch with more spans than a minute's budget gets 413 (never retried forever), not 429", async () => {
   const res = await handleOtlpIngest(postJson(Array.from({ length: 601 }, () => jsonSpan())));
   expect(res.status).toBe(413);

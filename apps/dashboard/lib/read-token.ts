@@ -33,6 +33,18 @@ export async function createReadToken(userId: string, projectId: string): Promis
 }
 
 /**
+ * Turns agent access off for a project the user owns: the stored hash is cleared, so the current
+ * token stops working immediately and no token works until a new one is created. Returns false
+ * when the user doesn't own the project (nothing changes).
+ */
+export async function revokeReadToken(userId: string, projectId: string): Promise<boolean> {
+  const project = await getOwnedProject(userId, projectId);
+  if (!project) return false;
+  await prisma.project.update({ where: { id: project.id }, data: { readTokenHash: null } });
+  return true;
+}
+
+/**
  * Finds the project a request's `Authorization` header unlocks, or null.
  * Only `Bearer rt_…` is accepted: secret and public keys are rejected even though they are
  * real credentials, because they were never meant for reading.

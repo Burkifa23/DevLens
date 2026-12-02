@@ -100,6 +100,21 @@ test("clicking the landing trace hands control to the visitor, and reduced motio
   await reduced.close();
 });
 
+test("the walk-through moves through the Timeline too, without switching to the graph", async ({ page }) => {
+  await page.goto(`${state.dashboard}/demo`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("tab", { name: "Timeline" }).click();
+  await page.getByRole("radio", { name: "Walk through" }).click();
+  await expect(page.getByRole("tab", { name: "Timeline" })).toHaveAttribute("aria-selected", "true"); // stays put
+  const timeline = page.locator("#panel-timeline");
+  await expect(timeline.locator('[aria-current="step"]')).toContainText("Submit registration");
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(timeline.locator('[aria-current="step"]')).toContainText("fetch POST /api/register");
+  await page.getByRole("button", { name: "Replay" }).click();
+  await expect(page.getByRole("tab", { name: "Timeline" })).toHaveAttribute("aria-selected", "true");
+  await expect(timeline.locator('[aria-current="step"]')).toContainText("fetch POST /api/register", { timeout: 5_000 }); // it plays here too
+});
+
 test("the landing hero is the story, not the app: no view or mode switches, no zoom controls", async ({ page }) => {
   await page.goto(state.dashboard);
   await expect(page.getByTestId("walk-through")).toBeVisible(); // Walk through from the first frame

@@ -4,6 +4,7 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { AlertCircle, Braces, Database, Globe, Server } from "lucide-react";
 import { createContext, useContext } from "react";
 import type { SpanKind } from "@devlenshq/shared";
+import type { Propagation } from "@/lib/live";
 import { statusChip } from "@/lib/span-labels";
 import type { SpanNodeData } from "@/lib/trace-graph";
 import { cn } from "cn";
@@ -24,8 +25,8 @@ const ARROW_KEYS = new Set<string>(["ArrowLeft", "ArrowRight", "ArrowUp", "Arrow
  *   from, the custom export.
  * - `toggleCollapse(id)`: double-click collapses or expands the span's children.
  * - `move(fromId, key)`: an arrow key was pressed on a node; the explorer moves focus.
- * - `drawDelays`: during the first draw only, when each node starts appearing, in ms;
- *   null afterwards, so collapsing or expanding later never replays the animation.
+ * - `draw`: during the first draw only, when each card appears and when a failing one turns red
+ *   (`propagation` in lib/live.ts); null afterwards, so collapsing or expanding never replays it.
  * - `walk`: in Walk-through mode, the step number of each span on the failing path and the
  *   current step's span; null in Explore mode.
  * - `picked`: the spans shift-clicked into the custom export (empty: the default export).
@@ -35,10 +36,10 @@ export const SpanNodeActions = createContext<{
   select: (id: string, additive: boolean) => void;
   toggleCollapse: (id: string) => void;
   move: (fromId: string, key: ArrowKey) => void;
-  drawDelays: Map<string, number> | null;
+  draw: Propagation | null;
   walk: { currentId: string | null; stepOf: Map<string, number> } | null;
   picked: Set<string>;
-}>({ failureSpanId: undefined, select: () => {}, toggleCollapse: () => {}, move: () => {}, drawDelays: null, walk: null, picked: new Set() });
+}>({ failureSpanId: undefined, select: () => {}, toggleCollapse: () => {}, move: () => {}, draw: null, walk: null, picked: new Set() });
 
 /**
  * One icon and accent color per span kind. Full class names are written out so Tailwind can
@@ -85,7 +86,7 @@ export function focusSpanNode(id: string): void {
  */
 export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
   const { span, orphan, onFailurePath, hiddenChildren, offsetPct, widthPct } = data;
-  const { failureSpanId, select, toggleCollapse, move, drawDelays, walk, picked } = useContext(SpanNodeActions);
+  const { failureSpanId, select, toggleCollapse, move, draw, walk, picked } = useContext(SpanNodeActions);
   const inExport = picked.has(span.id);
   const kind = KIND_STYLE[span.kind];
   const Icon = kind.icon;
@@ -94,15 +95,21 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
   const rootCause = span.id === failureSpanId;
   const step = walk?.stepOf.get(span.id);
   const current = walk !== null && walk.currentId === span.id;
-  // First draw: fade in at this depth's delay; a failed node's red border arrives after it appears.
-  const delay = drawDelays?.get(span.id);
+  // First draw: the card appears when the request reaches it; when the failure comes back up,
+  // the root cause fills red, and each other step on the failing path flashes red as it passes.
+  const appearAt = draw?.appear.get(span.id);
+  const failAt = draw?.fail.get(span.id);
   const drawStyle =
-    delay === undefined
+    appearAt === undefined || !draw
       ? undefined
       : {
           animation:
-            `devlens-node-in 200ms ease-out ${delay}ms backwards` +
-            (rootCause ? `, devlens-fail-fill 400ms ease-out ${delay + 200}ms backwards` : ""),
+            `devlens-node-in ${draw.fadeMs}ms ease-out ${appearAt}ms backwards` +
+            (failAt === undefined
+              ? ""
+              : rootCause
+                ? `, devlens-fail-fill 300ms ease-out ${failAt}ms backwards`
+                : `, devlens-fail-flash 500ms ease-out ${failAt}ms`),
         };
   const summary = `${kind.label} · ${formatDuration(span.durationMs)}${chip ? ` · ${chip}` : ""}`;
 
@@ -141,7 +148,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
               : "border-border",
           orphan && "border-dashed",
           selected && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-background",
-          rootCause && drawDelays === null && "devlens-root-cause",
+          rootCause && draw === null && "devlens-root-cause",
           walk !== null && step === undefined && "opacity-25",
           current && "ring-2 ring-foreground",
         )}

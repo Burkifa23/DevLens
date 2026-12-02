@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { StoredSpan } from "@devlenshq/shared";
 import { timeTicks } from "@/lib/shortcuts";
 import { failurePath, toWaterfall } from "@/lib/trace-graph";
@@ -22,12 +22,23 @@ export function TraceWaterfall({
   spans,
   selected,
   onSelect,
+  walk = null,
 }: {
   spans: StoredSpan[];
   selected: Set<string>;
   onSelect: (id: string, additive: boolean) => void;
+  /** In Walk-through mode: each step's number and the current step, so the timeline follows along. */
+  walk?: { currentId: string | null; stepOf: Map<string, number> } | null;
 }) {
   const rows = useMemo(() => toWaterfall(spans), [spans]);
+  // Keep the current step's row in view as the walk-through moves (instantly under reduced motion).
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (!walk?.currentId) return;
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-span-id="${CSS.escape(walk.currentId)}"]`);
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row?.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" });
+  }, [walk?.currentId]);
   // The root cause's bar is solid foreground, like its filled node in the graph; other failed
   // spans keep their kind colour and the red icon, so red doesn't flood the timeline.
   const rootCauseId = useMemo(() => failurePath(spans).at(-1)?.id, [spans]);
@@ -59,12 +70,14 @@ export function TraceWaterfall({
         ))}
       </span>
     </div>
-    <ol aria-label="Timeline" className="grid gap-1">
+    <ol ref={listRef} aria-label="Timeline" className="grid gap-1">
       {rows.map(({ span, depth, offsetPct, widthPct }) => {
         const failed = span.status === "error";
         const isSelected = selected.has(span.id);
+        const step = walk?.stepOf.get(span.id);
+        const current = walk !== null && walk.currentId === span.id;
         return (
-          <li key={span.id}>
+          <li key={span.id} data-span-id={span.id} aria-current={current ? "step" : undefined}>
             <button
               type="button"
               aria-pressed={isSelected}
@@ -73,10 +86,24 @@ export function TraceWaterfall({
                 "grid w-full grid-cols-1 items-center gap-1 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted md:grid-cols-[minmax(0,16rem)_1fr] md:gap-3",
                 "focus-visible:ring-3 focus-visible:ring-ring/50",
                 isSelected && "bg-muted ring-1 ring-primary",
+                // As in the graph: steps off the failing path fade back during the walk-through.
+                walk !== null && step === undefined && "opacity-40",
               )}
             >
               {/* Indent by depth, capped so deep traces don't push names off screen. */}
               <span className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: `${Math.min(depth, 8) * 0.75}rem` }}>
+                {step !== undefined && (
+                  // The step number, as on the graph's cards: filled for the current step.
+                  <span
+                    aria-label={`step ${step}`}
+                    className={cn(
+                      "grid size-5 shrink-0 place-items-center rounded-full border text-[0.65rem] font-semibold tabular-nums",
+                      current ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground",
+                    )}
+                  >
+                    {step}
+                  </span>
+                )}
                 {failed && <AlertCircle aria-label="failed" className="size-3.5 shrink-0 text-status-error" />}
                 <span className={cn("truncate", span.id === rootCauseId && "font-semibold")}>{span.name}</span>
                 {span.id === rootCauseId && <span className="sr-only">(root cause)</span>}

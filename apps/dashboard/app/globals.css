@@ -240,6 +240,16 @@
 @keyframes devlens-fade-in {
   from { opacity: 0; }
 }
+/* A line draws itself from its caller towards the next step: lines run right or down a lane, so
+   revealing from the top-left corner draws both directions. */
+@keyframes devlens-edge-draw {
+  from { clip-path: inset(0 100% 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+/* A failing step flashes red as the failure passes back up through it. */
+@keyframes devlens-fail-flash {
+  40% { box-shadow: 0 0 0 4px color-mix(in oklch, var(--status-error) 35%, transparent); }
+}
 /* Failing nodes and edges start neutral and turn red after they appear: the failure lights up last. */
 @keyframes devlens-fail-fill {
   from { border-color: var(--border); background-color: var(--card); color: var(--card-foreground); }

@@ -19,7 +19,7 @@ import {
 } from "@/components/walk-through";
 import { explainSteps } from "@/lib/explain";
 import { SHORTCUTS, shortcutAction } from "@/lib/shortcuts";
-import { drawDelayMs } from "@/lib/live";
+import { propagation } from "@/lib/live";
 import {
   defaultCollapsed, failurePath, neighbour, NODE_WIDTH, spanDepths, toFlow,
 } from "@/lib/trace-graph";
@@ -33,7 +33,8 @@ const nodeTypes = { span: SpanNode, lane: LaneBand };
  * 200 ms of fade-in and 400 ms of red, so 1.5 s covers it. After that, nodes that appear on
  * expand or focus changes show up at once instead of replaying the draw.
  */
-const DRAW_IN_MS = 1500;
+/** A little rest after the first draw before anything else moves (the landing's autoplay). */
+const AFTER_DRAW_MS = 200;
 
 /**
  * How the graph fits its canvas. The lane layout is always three lanes tall but grows wider
@@ -222,11 +223,29 @@ export function TraceExplorer({
   const [looping, setLooping] = useState(false);
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
   const [helpOpen, setHelpOpen] = useState(false);
-  // Task 14 draw-in: on for the first second after the explorer opens, then off for good.
+  // The first draw (`propagation`): the request goes down, the failure comes back up. The landing
+  // page tells it at the "hero" pace (1.6 s); the dashboard at twice that, and only the first time
+  // a trace is opened in this browser session, so opening trace after trace never waits on it.
+  const drawPlan = useMemo(
+    () => propagation(spanDepths(spans), failurePath(spans).map((s) => s.id), story ? "hero" : "dashboard"),
+    [spans, story],
+  );
   const [drawIn, setDrawIn] = useState(true);
   useEffect(() => {
-    const timer = setTimeout(() => setDrawIn(false), DRAW_IN_MS);
+    const key = `devlens:drawn:${spans[0]?.traceId ?? ""}`;
+    let seen = false;
+    if (!story) {
+      try {
+        seen = sessionStorage.getItem(key) === "1";
+        sessionStorage.setItem(key, "1");
+      } catch {
+        // Storage blocked (private mode, settings): just play it.
+      }
+    }
+    const timer = setTimeout(() => setDrawIn(false), seen ? 0 : drawPlan.totalMs + AFTER_DRAW_MS);
     return () => clearTimeout(timer);
+    // Once per explorer: later changes (collapsing, focus) never replay it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const canvasRef = useRef<HTMLElement>(null);
   // The React Flow instance, so arrow-key navigation can pan the graph from outside <ReactFlow>.
@@ -258,15 +277,16 @@ export function TraceExplorer({
   // and the first client render agree), never under reduced motion, and loops until interrupted.
   useEffect(() => {
     if (!autoplay || !replayAutoplays(steps.length, prefersReducedMotion())) return;
+    // Starts once the first draw is over, so the two never compete for the eye.
     const timer = setTimeout(() => {
       if (interacted.current) return;
       setMode("walk");
       setStepIndex(0);
       setLooping(true);
       setPlaying(true);
-    }, 800);
+    }, drawPlan.totalMs + AFTER_DRAW_MS);
     return () => clearTimeout(timer);
-  }, [autoplay, steps.length]);
+  }, [autoplay, steps.length, drawPlan.totalMs]);
 
   /** Stops Replay, including the landing page's loop: any interaction hands control to the visitor. */
   function stopReplay() {
@@ -278,7 +298,7 @@ export function TraceExplorer({
   function showMode(next: "explore" | "walk") {
     setMode(next);
     stopReplay();
-    if (next === "walk") setTab("graph"); // the walk-through highlights nodes in the graph
+    // The walk-through follows along in whichever view is open: graph cards or timeline rows.
   }
 
   /** Jumps to a step by hand, which also stops Replay. */
@@ -292,7 +312,6 @@ export function TraceExplorer({
     if (playing) return stopReplay();
     interacted.current = true;
     setMode("walk");
-    setTab("graph");
     setStepIndex(0);
     setPlaying(replayAutoplays(steps.length, prefersReducedMotion()));
   }
@@ -370,12 +389,8 @@ export function TraceExplorer({
     focusSpanNode(to);
   }
   const onPath = useMemo(() => new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id)), [flow.nodes]);
-  const depths = useMemo(() => spanDepths(spans), [spans]);
-  const drawDelays = useMemo(
-    () => (drawIn ? new Map(spans.map((s) => [s.id, drawDelayMs(depths.get(s.id) ?? 0)])) : null),
-    [drawIn, spans, depths],
-  );
-  const edges: Edge[] = useMemo(() => styleEdges(flow.edges, spanById, onPath, drawDelays), [flow.edges, onPath, drawDelays, spanById]);
+  const draw = drawIn ? drawPlan : null;
+  const edges: Edge[] = useMemo(() => styleEdges(flow.edges, spanById, onPath, draw), [flow.edges, onPath, draw, spanById]);
 
   // A pick without the failing span exports little; the status line says so.
   const missingFailure =
@@ -638,7 +653,7 @@ export function TraceExplorer({
                   Focus failing path
                 </label>
               )}
-              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, drawDelays, walk, picked: pickedSet }}>
+              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, draw, walk, picked: pickedSet }}>
                 <ReactFlow
                   // Remount when focus changes so the view re-fits the new set of nodes.
                   key={String(focusFailure)}
@@ -699,7 +714,13 @@ export function TraceExplorer({
             </section>
           ) : (
             <section id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" className="rounded-lg border p-2">
-              <TraceWaterfall spans={spans} selected={highlighted} onSelect={select} />
+              <TraceWaterfall
+                spans={spans}
+                // In the walk-through, the row for the current step is the highlighted one.
+                selected={walk?.currentId ? new Set([walk.currentId]) : highlighted}
+                onSelect={select}
+                walk={walk}
+              />
             </section>
           )}
         </div>

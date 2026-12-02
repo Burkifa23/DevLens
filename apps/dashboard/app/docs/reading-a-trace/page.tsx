@@ -95,7 +95,8 @@ export default function ReadingATrace() {
       <p>
         <strong>Timeline</strong> shows the same steps as bars against a time axis: when each started and how long it
         took; the root cause is the one red bar. Use it when the question is &ldquo;what was slow&rdquo; rather than
-        &ldquo;what broke&rdquo;. On phones, traces open on the timeline, with the graph one tap away.
+        &ldquo;what broke&rdquo;. The walk-through works here too: each step&apos;s row lights up in turn. On phones,
+        traces open on the timeline, with the graph one tap away.
       </p>
 
       <H2 id="moving-between-failures">Moving between failures</H2>

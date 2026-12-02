@@ -1,5 +1,6 @@
 "use client";
 
+import type { Propagation } from "@/lib/live";
 import { useViewport, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import type { StoredSpan } from "@devlenshq/shared";
 import { edgeLabel } from "@/lib/span-labels";
@@ -66,23 +67,32 @@ export function laneBands(columns: number): LaneFlowNode[] {
  * - a label only on edges that cross lanes. Those are the real hops (browser → server is the
  *   HTTP request, server → database is the query); same-lane edges are in-process calls, and
  *   their label would repeat the next hop's in a gap too narrow to read;
- * - during the first draw (`drawDelays` set) each edge and its label fade in with their child
- *   node and a failing edge turns red after; afterwards the failing path's dashes flow towards
- *   the failure (React Flow's built-in `animated`; the global reduced-motion rule stops it).
+ * - during the first draw (`draw` set, see `propagation`) each line draws itself from its caller
+ *   to the next step just before that step appears, and a failing line turns red as the failure
+ *   comes back up; afterwards the failing path's dashes flow towards the failure (React Flow's
+ *   built-in `animated`; the global reduced-motion rule stops both).
  */
 export function styleEdges(
   edges: Edge[],
   spanById: Map<string, StoredSpan>,
   onPath: Set<string>,
-  drawDelays: Map<string, number> | null,
+  draw: Propagation | null,
 ): Edge[] {
   return edges.map((e) => {
     const source = spanById.get(e.source)!;
     const target = spanById.get(e.target)!;
     const failing = onPath.has(e.source) && onPath.has(e.target);
-    const delay = drawDelays?.get(e.target);
-    const fadeIn = delay === undefined ? undefined : `devlens-fade-in 200ms ease-out ${delay}ms backwards`;
-    const animation = fadeIn && (failing ? `${fadeIn}, devlens-fail-stroke 400ms ease-out ${delay! + 200}ms backwards` : fadeIn);
+    const lineAt = draw?.lineAt.get(e.target);
+    const targetAt = draw?.appear.get(e.target);
+    const failAt = draw?.fail.get(e.target);
+    // The label arrives with the step it leads to.
+    const fadeIn = draw && targetAt !== undefined ? `devlens-fade-in ${draw.fadeMs}ms ease-out ${targetAt}ms backwards` : undefined;
+    const drawLine = draw && lineAt !== undefined ? `devlens-edge-draw ${draw.lineMs}ms ease-out ${lineAt}ms backwards` : undefined;
+    const animation =
+      drawLine &&
+      (failing && failAt !== undefined
+        ? `${drawLine}, devlens-fail-stroke 250ms ease-out ${failAt + draw!.backMs / 2}ms backwards`
+        : drawLine);
     const label = (laneOf(source.kind) !== laneOf(target.kind) && edgeLabel(target)) || undefined;
     return {
       ...e,
@@ -95,7 +105,7 @@ export function styleEdges(
       labelBgStyle: fadeIn ? { animation: fadeIn } : undefined,
       labelBgPadding: [4, 2] as [number, number],
       labelBgBorderRadius: 4,
-      animated: failing && !drawDelays,
+      animated: failing && !draw,
     };
   });
 }

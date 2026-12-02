@@ -436,6 +436,7 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Origins and repository** are editable (`updateProjectSettings`, same rules as creating a project; `components/…/origins-form.tsx`).
 - **Replace secret key** (`rotateSecretKey`) is for a lost or leaked key. It takes two steps without a browser dialog: the first click says the old key stops at once, the second replaces it. The new key is shown once, and only its hash is stored.
 - **The Next.js setup** in the Connect a backend picker is one block per file, each with its own Copy (`NEXT_SETUP_FILES` in `lib/snippets.ts`).
+- **Set up with your agent** in the picker copies the chosen stack's steps as a prompt for an AI coding agent (`agentSetupPromptFor` in `lib/connect-backends.ts`): this dashboard's address, the public key, the exact install, settings and code, and the rules (keys in environment variables, never commit the secret key). The secret key is always a placeholder, even right after creating a project, because whatever goes into a prompt is sent to the AI provider.
 
 ## Agent access (Task 12)
 

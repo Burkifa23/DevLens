@@ -191,3 +191,31 @@ export function foldAt(lines: string[]): number {
   for (let i = 8; i >= 3; i--) if (lines[i]?.trim() === "") return i;
   return 8;
 }
+
+/**
+ * "Set up with your agent": the picker's steps for `backend`, written as a request an AI coding
+ * agent can carry out in the developer's repository. The public key and this dashboard's address
+ * are filled in. The secret key never is, even when the picker knows it: whatever goes into a
+ * prompt is sent to the AI provider, so the agent leaves a placeholder and the developer pastes
+ * the key into their environment file themselves.
+ */
+export function agentSetupPromptFor(backend: BackendId, keys: ConnectKeys): string {
+  const chosen = BACKENDS.find((b) => b.id === backend)!;
+  const steps = connectSteps(backend, { ...keys, secretKey: "<your sk_ secret key>" });
+  const docs = `${keys.origin}/docs/${backend === "nextjs" ? "quickstart" : "other-languages"}`;
+  const block = (code: string) => "```\n" + code + "\n```";
+  const parts = [
+    `Set up DevLens tracing in this project (backend: ${chosen.label}), so a failing request can be followed from the browser through the server to the database. DevLens runs at ${keys.origin}. Follow these steps; the full guide is ${docs}.`,
+    `1. Install:\n${block(steps.install)}`,
+    `2. Add these settings where this project keeps its environment variables (for example .env). Leave <your sk_ secret key> as it is: I'll paste the real key myself.\n${block(steps.env)}`,
+    steps.files
+      ? `3. Add the setup code, one file at a time:\n\n${steps.files.map((f) => `${f.path}: ${f.note}\n${block(f.code)}`).join("\n\n")}`
+      : `3. ${chosen.zeroCode ? "Start the app like this:" : "Add this setup code:"}\n${block(steps.run)}`,
+    ...(steps.note ? [`Note: ${steps.note}`] : []),
+    ...(steps.browser
+      ? [`4. If this project has a web frontend, record the browser too, so the click that started a request joins its trace:\n${block(steps.browser.install)}\n${block(steps.browser.code)}`]
+      : []),
+    "Rules: keep the DevLens keys in environment variables, never in code, and never commit the secret key. Don't change how the application behaves. Tell me which files you changed and how to run the app to see the first trace.",
+  ];
+  return parts.join("\n\n");
+}

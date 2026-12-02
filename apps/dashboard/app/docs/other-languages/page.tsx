@@ -25,6 +25,11 @@ export default async function OtherLanguages() {
         key</strong>; the same picker appears in your project&apos;s settings with its keys filled in. DevLens accepts
         OTLP over HTTP as protobuf or JSON, optionally gzip-compressed.
       </p>
+      <p>
+        Using an AI coding agent? <strong>Set up with your agent</strong> copies the steps for your stack as a prompt
+        to paste into Claude Code, Cursor or any agent, which then makes the changes in your repository. Your secret
+        key is never in the prompt: paste it into your environment file yourself.
+      </p>
       <ConnectBackend keys={{ origin, publicKey: "pk_…" }} initial="python" />
       <p>
         <code>devlens.repo_root</code> lets DevLens turn absolute paths in stack traces into paths inside your

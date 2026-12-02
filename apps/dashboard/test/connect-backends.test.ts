@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { BACKENDS, connectSteps } from "@/lib/connect-backends";
+import { BACKENDS, connectSteps, landingSteps } from "@/lib/connect-backends";
 
 const ORIGIN = "https://devlens.example.com";
 const PK = "pk_0123456789abcdef0123456789abcdef";
@@ -66,4 +66,19 @@ test("OpenTelemetry stacks also get the browser step: the browser SDK with the p
   expect(steps.browser?.code).toContain(`publicKey: "${PK}"`);
   expect(steps.browser?.code).not.toContain(SK); // never the secret key in browser code
   expect(connectSteps("nextjs", { origin: ORIGIN, publicKey: PK }).browser).toBeUndefined(); // already in its setup
+});
+
+test("landing steps: three short steps per stack, pointed at this dashboard, never with a real key", () => {
+  for (const b of BACKENDS) {
+    const steps = landingSteps(b.id, ORIGIN);
+    expect(steps.map((s) => s.label), b.id).toEqual(["Install", "Point it at DevLens", b.id === "nextjs" || !b.zeroCode ? "Add to your app" : "Run"]);
+    expect(steps.every((s) => s.code.trim().length > 0), b.id).toBe(true);
+    const all = steps.map((s) => s.code).join("\n");
+    expect(all, b.id).not.toMatch(/sk_[0-9a-f]{32}/);
+    expect(all, b.id).toContain(ORIGIN);
+  }
+  const next = landingSteps("nextjs", ORIGIN).map((s) => s.code).join("\n");
+  expect(next).toContain("npm install @devlenshq/sdk-browser @devlenshq/sdk-node");
+  expect(next).toContain("withDevLens");
+  expect(landingSteps("python", ORIGIN)[2].code).toContain("opentelemetry-instrument");
 });

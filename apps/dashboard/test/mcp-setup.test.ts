@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { claudeCodeCommand, mcpJsonConfig, MCP_PACKAGE } from "@/lib/mcp-setup";
+import { claudeCodeCommand, mcpJsonConfig, MCP_PACKAGE, agentSetupPrompt } from "@/lib/mcp-setup";
 
 const ORIGIN = "https://devlens.example.com";
 const TOKEN = `rt_${"a".repeat(32)}`;
@@ -20,4 +20,12 @@ test("JSON config is valid and describes the same server for other MCP clients",
 
 test("the server is the published npm package, so no clone is needed", () => {
   expect(MCP_PACKAGE).toBe("@devlenshq/mcp");
+});
+
+test("the landing's agent prompt points at this DevLens's setup guides and never asks for keys in the chat", () => {
+  const prompt = agentSetupPrompt("https://devlenshq.dev");
+  expect(prompt).toContain("https://devlenshq.dev/docs/quickstart");
+  expect(prompt).toContain("https://devlenshq.dev/docs/other-languages");
+  expect(prompt).toMatch(/never commit/i);
+  expect(prompt).not.toMatch(/sk_[0-9a-f]{32}|rt_[0-9a-f]{32}/);
 });

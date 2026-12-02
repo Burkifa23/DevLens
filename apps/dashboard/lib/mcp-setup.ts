@@ -28,3 +28,16 @@ export function mcpJsonConfig(origin: string, token: string): string {
   };
   return JSON.stringify(config, null, 2);
 }
+
+/**
+ * What the landing page's "Ask your agent" copies: a request an AI coding agent can act on in
+ * your repository. It points at this DevLens's setup guides rather than repeating them, and keeps
+ * keys out of the chat and out of git.
+ */
+export function agentSetupPrompt(origin: string): string {
+  return [
+    `Set up DevLens (${origin}) in this project, so a failing request can be traced from the browser through the server to the database.`,
+    `If this is a Next.js app, follow ${origin}/docs/quickstart. For any other backend, follow ${origin}/docs/other-languages (OpenTelemetry).`,
+    `Read the guide first, then make the changes. Put the keys in environment variables: I'll paste them from Keys & settings in the DevLens dashboard. Never commit the secret key.`,
+  ].join("\n\n");
+}

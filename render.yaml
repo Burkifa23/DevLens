@@ -31,6 +31,8 @@ services:
         sync: false
       - key: AUTH_GITHUB_SECRET
         sync: false
+      - key: AUTH_URL # https://devlenshq.dev: Auth.js builds callback URLs from it, and HTTPS makes its cookies Secure
+        sync: false
       - key: APP_URL # the address users open, e.g. https://devlenshq.dev: emailed links are built from it
         sync: false
       - key: RESEND_API_KEY # account emails (confirm email, reset password); without it nothing is sent

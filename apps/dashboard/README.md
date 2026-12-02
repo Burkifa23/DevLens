@@ -77,7 +77,7 @@ Tests: `pnpm --filter dashboard test`. They migrate and wipe the `*_test` databa
 - `APP_URL` (e.g. `https://devlenshq.dev`; falls back to `AUTH_URL`, then `http://localhost:3000`)
 - `EMAIL_OUTBOX_DIR` (dev and e2e only; `.email-outbox/` is git-ignored)
 
-Until the `devlenshq.dev` DNS records are verified in Resend, Resend only delivers to the Resend account owner's address.
+Until the `devlenshq.dev` DNS records are verified in Resend, Resend only delivers to the Resend account owner's address. For the production values (and everything else a deploy needs), see the deployment checklist in `docs/architecture.md`, section 6b.
 
 ### Key files
 

@@ -66,7 +66,7 @@ configure({
   endpoint: process.env.NEXT_PUBLIC_DEVLENS_ENDPOINT!,
   secretKey: process.env.DEVLENS_SECRET_KEY!,
   repoRoot: path.resolve(process.cwd()), // file:line relative to your repository
-  commitSha: process.env.RENDER_GIT_COMMIT, // optional: links to the exact line on GitHub
+  commitSha: process.env.RAILWAY_GIT_COMMIT_SHA, // optional: links to the exact line on GitHub
 });
 
 // Route: one http span per request, continuing the browser's trace.
@@ -125,11 +125,9 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck, lint
 
 ## Deployment
 
-Both apps run as long-lived Node web services on Render (not serverless: the SDK sends spans after the response), with Postgres on Neon, the domain on Cloudflare and email through Resend.
+Both apps run as long-lived Node web services on Railway (not serverless: the SDK sends spans after the response), with Postgres on Neon, the domain on Cloudflare and email through Resend.
 
-[`render.yaml`](render.yaml) is a Render Blueprint describing both services, their build and start commands, the `/api/health` health check and every environment variable. The step-by-step **deployment checklist** (settings, domains and TLS, seeding the demo, GitHub login, email, final checks) is in [`docs/architecture.md`, section 6b](docs/architecture.md).
-
-Free Render services sleep when idle, so the first request after a while is slow.
+The two Railway services are set up in Railway's dashboard. Every setting (build, pre-deploy and start commands, the `/api/health` health check and each environment variable) and the step-by-step **deployment checklist** (domains and TLS, seeding the demo, GitHub login, email, final checks) are in [`docs/architecture.md`, section 6b](docs/architecture.md).
 
 ## Usability study protocol
 

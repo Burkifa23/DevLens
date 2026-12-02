@@ -1,9 +1,9 @@
 /**
  * Where the seeded "Demo" project expects its spans from, and which repository its source links
- * point at (Tasks 7 and 11). Read from the environment so the same seed works locally and on Render:
+ * point at (Tasks 7 and 11). Read from the environment so the same seed works locally and in production:
  *
  * - `DEMO_ORIGIN`: the demo app's origin(s), comma-separated. Default `http://localhost:3001`.
- *   On Render, the deployed demo's URL; otherwise the dashboard rejects every browser span.
+ *   In production, the deployed demo's URL; otherwise the dashboard rejects every browser span.
  * - `DEMO_REPO_URL`: the GitHub repo for source links. Default: the team's repository.
  *
  * Kept apart from seed.ts (which runs on import) so it can be unit-tested. `createProject`

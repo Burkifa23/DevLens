@@ -15,8 +15,8 @@ if (endpoint && secretKey) {
     // `next dev`/`next start` run in apps/demo-app, so ../.. is the repo root. Source paths
     // then look like "apps/demo-app/services/registration.ts", matching the GitHub repo.
     repoRoot: path.resolve(process.cwd(), "../.."),
-    // Render sets this on deploy; locally it is unset, so no GitHub source links are made.
-    commitSha: process.env.RENDER_GIT_COMMIT || undefined,
+    // Railway sets this on deploy; locally it is unset, so no GitHub source links are made.
+    commitSha: process.env.RAILWAY_GIT_COMMIT_SHA || undefined,
   });
 } else {
   console.warn("DevLens: NEXT_PUBLIC_DEVLENS_ENDPOINT or DEVLENS_SECRET_KEY is not set; server spans are off.");

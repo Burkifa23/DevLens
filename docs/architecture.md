@@ -94,7 +94,7 @@ Traces are derived, never stored. The trace list (`listTraces`) computes each tr
 - **Bounded SDK overhead.** Errors in capture/export must not change application results; capture/delivery still consume CPU, memory and network. Both exporters cap retained spans (including in flight) at 500/1 MiB, discard newest overflow and oversized spans, send ≤100 spans/48 KiB at once, allow one in-flight request, abort at 2 s and retry at most once after 1 s for transient failure. Other 4xx discard; 429 also pauses delivery 60 s. Node wrappers never await export; pagehide sends one best-effort bounded batch. The plan's SDK delivery policy defines counters, timing and loss tests. Loss on exit/outage is expected; measure on/off demo overhead rather than claim zero overhead.
 - **Safe links.** Only a validated `https://github.com/owner/repo`, full commit SHA and captured safe relative path/positive line form a link; omit invalid/missing evidence. Inspector and context use the same server helper. Browser-public source claims do not generate links. Links remain telemetry claims, not repository verification.
 - **OpenTelemetry ingest is a second trust boundary.** `/api/otlp/v1/traces` accepts OTLP/HTTP as protobuf or JSON, only with the secret key (a public key gets 403, so it can't be used to bypass the browser-only rule), within the same 1 MiB and 600 spans/minute limits as `/api/ingest`. OTel records far more than DevLens needs, so `mapOtlpRequest` copies an allowlist and drops the rest: no SQL text, full URLs, headers or user attributes. Error messages keep their first line only, with quoted values hidden in SQL errors, because real drivers (SQLAlchemy, H2, MySQL) put the submitted values there. Every span then goes through `sanitizeSpan` like any other. Spans that can't be mapped without guessing are counted in OTLP's `partialSuccess`, not stored.
-- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per 15 minutes per email + IP pair (5), per IP (30) and per email from all IPs (50). The pair limit is what stops one attacker guessing, without letting them lock the real owner out: a limit per email alone would refuse even the owner's correct password after anyone's 5 failures. A password reset clears the email's counts. Sign-ups are limited to 30 per network, counting only attempts that pass the form's checks. The client address comes from `CF-Connecting-IP`, set by Render's edge (Render runs behind Cloudflare; this project's own Cloudflare records are DNS only), with `X-Forwarded-For` only as a fallback, because a client can write its own `X-Forwarded-For` first entry. `True-Client-IP` isn't trusted. An IPv6 address counts as its /64 network, because one connection usually controls a whole /64 and could otherwise switch addresses to dodge the limits. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request (cached within a page render; the proxy adds one more check, so about two small queries per protected page), so "Log out everywhere" ends them on every device. Password reset and email confirmation go through emailed links sent with Resend from `devlenshq.dev`:
+- **Dashboard accounts.** Email + password (bcrypt cost 12, identical answer and timing for unknown emails), or GitHub OAuth through a *verified* primary email only. Failed logins are limited per 15 minutes per email + IP pair (5), per IP (30) and per email from all IPs (50). The pair limit is what stops one attacker guessing, without letting them lock the real owner out: a limit per email alone would refuse even the owner's correct password after anyone's 5 failures. A password reset clears the email's counts. Sign-ups are limited to 30 per network, counting only attempts that pass the form's checks. The client address comes from `X-Real-IP`, set by Railway's edge (it replaces any copy the client sent), with `X-Forwarded-For` only as a fallback for local development, because a client can write its own first entry. `CF-Connecting-IP` and `True-Client-IP` aren't trusted: Railway passes a client's copies through unchanged. An IPv6 address counts as its /64 network, because one connection usually controls a whole /64 and could otherwise switch addresses to dodge the limits. Sessions are signed JWT cookies for 7 days, revocable: each carries the user's `sessionVersion`, checked on every request (cached within a page render; the proxy adds one more check, so about two small queries per protected page), so "Log out everywhere" ends them on every device. Password reset and email confirmation go through emailed links sent with Resend from `devlenshq.dev`:
   - only the SHA-256 of each link's token is stored, and a link works once (1 hour for reset, 24 hours to confirm);
   - links are built from `APP_URL`, never the request's `Host` header, so they can't be pointed at another site;
   - Forgot password answers the same for every address;
@@ -113,12 +113,12 @@ Traces are derived, never stored. The trace list (`listTraces`) computes each tr
 
 | Piece | Where | Note |
 |---|---|---|
-| Dashboard, demo app | Two Render web services (long-running Node) | Not serverless: spans are sent after the response, and a frozen function would drop them |
+| Dashboard, demo app | Two Railway services (long-running Node, Hobby plan) | Not serverless: spans are sent after the response, and a frozen function would drop them |
 | PostgreSQL | Neon (databases `devlens` and `demo`) | Pooled URL for the app, direct URL for migrations |
-| Uptime | Monitor on both `/api/health` + public status page | Evidence of production quality; free Render services sleep when idle |
+| Uptime | Monitor on both `/api/health` + public status page | Evidence of production quality; Railway's health check only runs during a deploy |
 | CI | GitHub Actions | Typecheck, lint, unit and e2e tests on every push |
 
-**Migrations run during the build.** Render's free plan has no pre-deploy step, so each build runs `prisma migrate deploy` before `next build`, and Render deploys every push to `main`. If a migration succeeds but the build then fails, the old code keeps running against the new schema. Two rules keep that safe:
+**Migrations run before each deploy.** Railway runs `prisma migrate deploy` as the pre-deploy command, after the build and before the new version starts, and deploys every push to `main`. A failing migration stops the deploy, so the old version keeps running on the old schema. But if the migration succeeds and the new version then fails its health check, the old code keeps running against the new schema. Two rules keep that safe:
 
 - **Migrations are additive only:** add tables, columns (nullable or with a default) and indexes. To rename or drop something, first ship code that no longer uses it, then remove it in a later migration ("expand, then contract").
 - **`main` only takes merges whose CI is green.** CI applies every migration to a fresh database and runs the e2e suite against it.
@@ -132,27 +132,44 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
 - [ ] Neon has the production databases `devlens` and `demo`. Note the pooled URL (host contains `-pooler`) and the direct URL for each.
 
 **2. Create the services**
-- [ ] In Render: New → Blueprint → this repository. It creates `devlens-dashboard` and `devlens-demo` from `render.yaml`. Each build runs `prisma migrate deploy` first.
-- [ ] Settings on **devlens-dashboard**:
+- [ ] In Railway, on the **Hobby** plan ($5 a month, including $5 of usage): New project → Deploy from GitHub repo → this repository. Add a second service from the same repository, so there are two. Name them `devlens-dashboard` and `devlens-demo`.
+- [ ] In each service's **Settings**. Leave the root directory empty: the pnpm workspace builds from the repository root. Railway's builder (Railpack) runs `pnpm install` itself before the build command.
+
+  | Setting | devlens-dashboard | devlens-demo |
+  |---|---|---|
+  | Branch | `main` | `main` |
+  | Build command | `pnpm --filter dashboard build` | `pnpm --filter demo-app build` |
+  | Pre-deploy command | `pnpm --filter dashboard exec prisma migrate deploy` | `pnpm --filter demo-app exec prisma migrate deploy` |
+  | Start command | `pnpm --filter dashboard start` | `pnpm --filter demo-app exec next start` |
+  | Healthcheck path | `/api/health` | `/api/health` |
+  | Serverless | **off** | **off** |
+
+  `next start` listens on the `PORT` Railway sets. Serverless (app sleeping) stays off so nobody meets a cold start.
+- [ ] Variables on **devlens-dashboard**:
+  - `NODE_OPTIONS`: `--enable-source-maps`.
   - `DATABASE_URL`: the pooled URL, ending `?sslmode=verify-full&channel_binding=require`.
   - `DIRECT_URL`: the direct URL, ending `?sslmode=require&connect_timeout=15`. Neon's free tier can take more than 5 s to wake up.
-  - `AUTH_URL` and `APP_URL`: `https://devlenshq.dev`. Never the `onrender.com` address: emailed links and the GitHub callback are built from these.
+  - `AUTH_SECRET`: a new random value (`openssl rand -base64 32`).
+  - `AUTH_URL` and `APP_URL`: `https://devlenshq.dev`. Never the `up.railway.app` address: emailed links and the GitHub callback are built from these.
   - `RESEND_API_KEY`: a **production** key with Sending access only, restricted to `devlenshq.dev`. Don't reuse the local development key.
-  - `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET`: from a **production** GitHub OAuth app (step 5). Leave them empty to deploy without GitHub login.
+  - `EMAIL_FROM`: `DevLens <noreply@devlenshq.dev>`.
+  - `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET`: from a **production** GitHub OAuth app (step 5). Leave them unset to deploy without GitHub login.
   - `SEED_PASSWORD`: a long random password for `demo@devlens.test`.
   - `DEMO_ORIGIN`: `https://demo.devlenshq.dev`.
-  - `AUTH_SECRET` is generated by Render, and `EMAIL_FROM` is set by the blueprint.
-- [ ] Settings on **devlens-demo**: its own `DATABASE_URL` and `DIRECT_URL` (database `demo`), and `NEXT_PUBLIC_DEVLENS_ENDPOINT=https://devlenshq.dev/api/ingest`. The two keys come in step 4.
+- [ ] Variables on **devlens-demo**: `NODE_OPTIONS=--enable-source-maps`, its own `DATABASE_URL` and `DIRECT_URL` (database `demo`), and `NEXT_PUBLIC_DEVLENS_ENDPOINT=https://devlenshq.dev/api/ingest`. The two keys come in step 4. Railway sets `RAILWAY_GIT_COMMIT_SHA` itself, which turns on GitHub source links.
+- [ ] The first deploy log of each service shows `pnpm install`, then the build, then the migration ("No pending migrations" or the list applied).
 
 **3. Domains and TLS**
-- [ ] In Render, add the custom domain `devlenshq.dev` to the dashboard and `demo.devlenshq.dev` to the demo. Render shows the target for each.
-- [ ] In Cloudflare DNS, add the records Render shows:
-  - `@` → CNAME `devlens-dashboard.onrender.com`. Cloudflare flattens a CNAME at the root; Render may offer an A record instead.
-  - `demo` → CNAME `devlens-demo.onrender.com`.
-  - Optionally `www` → the dashboard, with a redirect rule to `devlenshq.dev`.
-  - Delete any `AAAA` record on `@`: Render doesn't use IPv6.
-- [ ] Every record is **DNS only** (grey cloud). If the proxy is ever turned on, set Cloudflare's SSL/TLS mode to **Full (strict)**, never "Flexible": Flexible sends traffic from Cloudflare to Render unencrypted and causes redirect loops.
-- [ ] Wait until Render marks both domains **Verified** with a certificate issued. Render issues and renews free Let's Encrypt certificates itself.
+- [ ] In each service's Settings → Networking, add the custom domain: `devlenshq.dev` on the dashboard and `demo.devlenshq.dev` on the demo. Railway shows the DNS records for each.
+- [ ] In Cloudflare DNS, add exactly the records Railway shows:
+  - `@` → the CNAME target Railway gives the dashboard (Cloudflare flattens a CNAME at the root);
+  - `demo` → the demo's CNAME target;
+  - any TXT verification record Railway lists;
+  - optionally `www` → the dashboard, with a redirect rule to `devlenshq.dev`.
+
+  Delete any other `A` or `AAAA` record on `@` and `demo`.
+- [ ] Every record is **DNS only** (grey cloud). This matters for security as well as TLS: with Cloudflare's proxy on, Railway would see Cloudflare's addresses, and the login limits would count everyone as a few clients. If the proxy is ever turned on, revisit `clientIp` (`lib/login-guard.ts`) and set Cloudflare's SSL/TLS mode to **Full (strict)**, never "Flexible".
+- [ ] Wait until Railway shows both domains as verified with a certificate issued. Railway issues and renews free Let's Encrypt certificates itself.
 - [ ] Nothing else to do for TLS:
   - `.dev` is on the browsers' HSTS preload list, so browsers only ever use HTTPS for it.
   - Auth.js marks its cookies `Secure` on HTTPS.
@@ -160,7 +177,7 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
   - Resend's API and its delivery to inboxes are TLS.
 
 **4. Seed the demo**
-- [ ] Run the seed **from your own machine**, pointed at the production database: free Render services have no shell. Pass the production values for this one command only, instead of saving them in `apps/dashboard/.env`. In PowerShell:
+- [ ] Run the seed **from your own machine**, pointed at the production database. Pass the production values for this one command only, instead of saving them in `apps/dashboard/.env`. In PowerShell:
 
   ```powershell
   $env:DATABASE_URL="<Neon pooled URL, database devlens>"; $env:DIRECT_URL="<Neon direct URL, same database, ending ?sslmode=require&connect_timeout=15>"; $env:SEED_PASSWORD="<a password for demo@devlens.test>"; $env:DEMO_ORIGIN="https://demo.devlenshq.dev"
@@ -183,20 +200,24 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
 - [ ] After a few weeks of clean sending, consider tightening DMARC to `p=quarantine`.
 
 **7. Check it works**
-- [ ] **The client address can't be faked.** The login, sign-up and email limits trust `CF-Connecting-IP` from Render's edge, so confirm Render replaces whatever a client sends. This fails six logins for a made-up account, each with a *different* fake address in that header:
+- [ ] **The client address can't be faked.** The login, sign-up and email limits trust `X-Real-IP` from Railway's edge, so confirm Railway replaces whatever a client sends. This fails six logins for a made-up account, each with a *different* fake address in every address header:
 
   ```bash
   URL=https://devlenshq.dev; J=$(mktemp)
   for i in 1 2 3 4 5 6; do
     T=$(curl -s -c $J -b $J $URL/api/auth/csrf | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
-    curl -s -o /dev/null -w "$i %{redirect_url}\n" -c $J -b $J -H "CF-Connecting-IP: 198.51.100.$i" \
+    curl -s -o /dev/null -w "$i %{redirect_url}\n" -c $J -b $J \
+      -H "X-Real-IP: 198.51.100.$i" -H "X-Forwarded-For: 198.51.100.$i" -H "CF-Connecting-IP: 198.51.100.$i" \
       --data-urlencode "csrfToken=$T" --data-urlencode "email=ip-check@example.com" \
       --data-urlencode "password=not-the-password" $URL/api/auth/callback/credentials
   done; rm -f $J
   ```
 
-  - **Pass:** line 6 ends in `code=rate_limited`. Render replaced the fake addresses with your real one, so all six counted as one client (5 failures per email and network).
+  - **Pass:** line 6 ends in `code=rate_limited`. Railway replaced the fake addresses with your real one, so all six counted as one client (5 failures per email and network).
   - **Fail:** line 6 still ends in `code=credentials`. Each fake address counted as a new client, so anyone could dodge the limits. Fix `clientIp` (`lib/login-guard.ts`) before going live.
+- [ ] **Different visitors stay different.** Straight after the script, on your phone with Wi-Fi **off** (mobile data, so a different network), log in as `ip-check@example.com` with any password.
+  - **Pass:** "That email and password don't match an account". Your phone counted as a different client.
+  - **Fail:** "Too many attempts for this account". Railway gave both of you the same address (for example its own CDN's), so one person's failures would lock others out. Raise it with Railway before going live.
 
   The account doesn't exist, and the counts clear themselves after 15 minutes.
 - [ ] `https://devlenshq.dev/api/health` and `https://demo.devlenshq.dev/api/health` return `{ "ok": true, "db": "up" }`.
@@ -207,7 +228,7 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
   - in Gmail, "Show original" shows SPF, DKIM and DMARC all PASS.
 - [ ] Log in with GitHub, if configured.
 - [ ] Add both `/api/health` URLs to the uptime monitor.
-- [ ] **No cold starts for graders:** free Render services sleep after about 15 minutes without traffic, and the next visitor waits about a minute. Put at least the dashboard on Render's paid always-on instance (Starter, about $7 a month at the time of writing) for grading week. The demo app can stay free if a slow first load is acceptable. Pinging both all month isn't an option: the free tier's monthly hours are shared across services.
+- [ ] **No cold starts:** both services show Serverless **off** in Settings, so they never sleep. The Hobby plan's $5 of included usage should cover two small, quiet services; check Usage after the first week.
 
 ### Publishing the SDKs and the MCP server
 

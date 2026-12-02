@@ -60,15 +60,21 @@ test("a password reset clears every count for that email, so the owner can alway
   expect(loginAllowed("a@b.co", "10.9.9.9", T)).toBe(true);
 });
 
-test("clientIp prefers the headers the platform sets over the X-Forwarded-For a client can write", () => {
+test("clientIp trusts X-Real-IP, which Railway's edge sets, over headers a client can write", () => {
   const h = (init: Record<string, string>) => new Headers(init);
-  // Cloudflare (in front of Render) overwrites CF-Connecting-IP; the client's own XFF entry is ignored.
-  expect(clientIp(h({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "1.2.3.4, 203.0.113.7" }))).toBe("203.0.113.7");
-  // Without those (local dev, other hosts) it falls back to the first X-Forwarded-For entry, then X-Real-IP.
+  // Railway overwrites X-Real-IP; a client's own XFF entry and CF-Connecting-IP (passed through
+  // unchanged) are ignored.
+  expect(
+    clientIp(h({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "1.2.3.4, 203.0.113.7", "cf-connecting-ip": "5.6.7.8" })),
+  ).toBe("203.0.113.7");
+  // Without it (local development) it falls back to the first X-Forwarded-For entry.
   expect(clientIp(h({ "x-forwarded-for": "198.51.100.1, 10.0.0.1" }))).toBe("198.51.100.1");
-  expect(clientIp(h({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
   expect(clientIp(undefined)).toBe("unknown");
-  expect(clientIp(h({ "cf-connecting-ip": "  " , "x-real-ip": "198.51.100.3" }))).toBe("198.51.100.3");
+  expect(clientIp(h({ "x-real-ip": "  ", "x-forwarded-for": "198.51.100.3" }))).toBe("198.51.100.3");
+});
+
+test("CF-Connecting-IP isn't trusted: Railway passes a client's own copy through unchanged", () => {
+  expect(clientIp(new Headers({ "cf-connecting-ip": "203.0.113.8" }))).toBe("unknown");
 });
 
 test("sign-up: at most SIGNUPS_PER_IP attempts per network per window (each costs a bcrypt hash and can probe emails)", () => {
@@ -79,7 +85,7 @@ test("sign-up: at most SIGNUPS_PER_IP attempts per network per window (each cost
 });
 
 test("IPv6: one connection's whole /64 network counts as one client", () => {
-  const ip = (a: string) => clientIp(new Headers({ "cf-connecting-ip": a }));
+  const ip = (a: string) => clientIp(new Headers({ "x-real-ip": a }));
   // Two addresses a single home or phone connection can switch between freely.
   expect(ip("2001:db8:1:2:aaaa::1")).toBe(ip("2001:db8:1:2:bbbb:cccc:dddd:9"));
   expect(ip("2001:db8:1:2::5")).toBe("2001:db8:1:2::/64");

@@ -135,21 +135,18 @@ export function networkKey(address: string): string {
  * The client's network, for the per-IP limits (`networkKey`). Shared by Auth.js's `authorize`,
  * the login and sign-up actions and the email-sending limits.
  *
- * On Render, its edge (Render runs behind Cloudflare: not this project's own Cloudflare zone,
- * whose records are DNS only) *sets* `CF-Connecting-IP` to the address it saw, replacing
- * anything the client sent. The deployment checklist has a step to confirm that after the first
- * deploy. `X-Forwarded-For` is only appended to, so its first entry is whatever the client wrote
- * and can be faked on every request. So `CF-Connecting-IP` wins, and `X-Forwarded-For` (then
- * `X-Real-IP`) is only the fallback for local development and other hosts. `True-Client-IP` is not
- * used: only Cloudflare Enterprise sets it, so anywhere else a client could write it.
+ * Railway's edge *sets* `X-Real-IP` to the address it saw, replacing anything the client sent
+ * (Railway staff, October 2026: "use the X-Real-IP value we set" for rate limiting). The
+ * deployment checklist has a step to confirm that after the first deploy. `X-Forwarded-For` is
+ * only the fallback for local development, where there is no edge. Not trusted at all:
+ * `CF-Connecting-IP` (Railway passes a client's own copy through unchanged; this project's
+ * Cloudflare records are DNS only, so no real Cloudflare sits in front) and `True-Client-IP`
+ * (only Cloudflare Enterprise sets it, so anywhere else a client could write it).
  *
- * Don't switch to the *last* X-Forwarded-For entry: behind a CDN that is the CDN's own address,
- * shared by every user, so one person's failures would lock everyone out.
+ * Don't switch to the *last* X-Forwarded-For entry: behind a proxy that is the proxy's own
+ * address, shared by every user, so one person's failures would lock everyone out.
  */
 export function clientIp(headers: Headers | undefined): string {
-  const address =
-    firstValue(headers?.get("cf-connecting-ip")) ??
-    firstValue(headers?.get("x-forwarded-for")) ??
-    firstValue(headers?.get("x-real-ip"));
+  const address = firstValue(headers?.get("x-real-ip")) ?? firstValue(headers?.get("x-forwarded-for"));
   return address ? networkKey(address) : "unknown";
 }

@@ -2,7 +2,7 @@
  * End-to-end tests (Task 11): both real apps, built and started, driven by a real browser.
  * Run with `pnpm e2e`, which first runs e2e/prepare.ts (clean test database, login, demo keys).
  *
- * The apps run as production builds (`next build` + `next start`), the way Render runs them,
+ * The apps run as production builds (`next build` + `next start`), the way Railway runs them,
  * on ports 3100 (dashboard) and 3101 (demo), against the dashboard's *_test database.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -31,7 +31,7 @@ export default defineConfig({
       timeout: 300_000,
       reuseExistingServer: false,
       env: {
-        NODE_OPTIONS: "--enable-source-maps", // as on Render (see plan Task 11 Step 4)
+        NODE_OPTIONS: "--enable-source-maps", // as in production (docs/architecture.md, 6b)
         // Account emails go to a folder the tests read, never to Resend; links point at this server.
         EMAIL_OUTBOX_DIR: path.resolve("e2e", ".email-outbox"),
         APP_URL: state.dashboard,
@@ -52,7 +52,7 @@ export default defineConfig({
       // NEXT_PUBLIC_* values are baked into the browser code at build time, so they're set for the build too.
       env: {
         // Without source maps, a production build's stack frames (and so span sources) point at
-        // compiled .next/server chunks instead of the .ts file and line. Render sets this too.
+        // compiled .next/server chunks instead of the .ts file and line. Production sets this too.
         NODE_OPTIONS: "--enable-source-maps",
         NEXT_PUBLIC_DEVLENS_ENDPOINT: `${state.dashboard}/api/ingest`,
         NEXT_PUBLIC_DEVLENS_KEY: state.publicKey,

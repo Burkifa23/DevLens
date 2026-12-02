@@ -6,6 +6,7 @@
  * on ports 3100 (dashboard) and 3101 (demo), against the dashboard's *_test database.
  */
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const STATE = "e2e/.state.json";
@@ -31,6 +32,10 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         NODE_OPTIONS: "--enable-source-maps", // as on Render (see plan Task 11 Step 4)
+        // Account emails go to a folder the tests read, never to Resend; links point at this server.
+        EMAIL_OUTBOX_DIR: path.resolve("e2e", ".email-outbox"),
+        APP_URL: state.dashboard,
+        RESEND_API_KEY: "",
         DIRECT_URL: state.databaseUrl,
         DATABASE_URL: state.databaseUrl.replace("sslmode=require", "sslmode=verify-full"),
       },

@@ -12,11 +12,7 @@ import { PasswordSchema } from "@/lib/password";
  * tested without a browser.
  */
 
-/**
- * What Forgot password always says, for every address: registered, unknown or rate-limited alike,
- * so the page never reveals who has an account.
- */
-export const FORGOT_PASSWORD_ANSWER = "If an account uses that address, we've sent a link. It works for one hour.";
+export { FORGOT_PASSWORD_ANSWER } from "@/lib/account-email-copy";
 
 /**
  * Emails `userId` a link to confirm their address. "limited" when that address or IP has had its

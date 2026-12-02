@@ -7,9 +7,11 @@ import { z } from "zod";
 import { signIn } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { sendVerification } from "@/lib/account-email";
+import { redirect } from "next/navigation";
+import { requestPasswordReset, resetPassword, sendVerification } from "@/lib/account-email";
 import { clientIp, loginAllowed } from "@/lib/login-guard";
 import { PasswordSchema } from "@/lib/password";
+import { requireUserId } from "@/lib/session";
 
 /** What the login/signup forms show after a submit: nothing, or one error message. */
 export type FormState = {
@@ -89,4 +91,32 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
 export async function signUpAndLogIn(prev: FormState, formData: FormData): Promise<FormState> {
   const result = await signUp(formData, clientIp(await headers()));
   return result.error ? { ...result, email: String(formData.get("email") ?? "") } : logIn(prev, formData);
+}
+
+/**
+ * Forgot password form: emails a reset link if the address has an account (lib/account-email.ts).
+ * Always answers the same, so the page never reveals whether an address is registered.
+ */
+export async function forgotPasswordAction(_prev: { sent?: boolean }, formData: FormData): Promise<{ sent?: boolean }> {
+  await requestPasswordReset(String(formData.get("email") ?? ""), clientIp(await headers()));
+  return { sent: true };
+}
+
+/**
+ * Reset password form, bound to the link's token. Success logs out every session and goes to
+ * /login with a notice; an expired or used link says so; a too-short password keeps the link usable.
+ */
+export async function resetPasswordAction(token: string, _prev: { error?: string; expired?: boolean }, formData: FormData): Promise<{ error?: string; expired?: boolean }> {
+  const result = await resetPassword(token, String(formData.get("password") ?? ""));
+  if (result === "done") redirect("/login?reset=1");
+  if (result === "invalid-token") return { error: "This link has expired or was already used. Ask for a new one.", expired: true };
+  return result;
+}
+
+/** The banner's Resend button: emails a new confirm link to the logged-in user, within the send limits. */
+export async function resendVerificationAction(): Promise<{ note: string }> {
+  const result = await sendVerification(await requireUserId(), clientIp(await headers()));
+  if (result === "limited") return { note: "Wait a few minutes before sending another." };
+  if (result === "already-verified") return { note: "Your email is already confirmed." };
+  return { note: "Sent. Check your inbox." };
 }

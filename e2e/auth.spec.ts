@@ -33,7 +33,7 @@ test("Log out everywhere ends the session in every other browser too", async ({ 
   await expect(phone).toHaveURL(/\/projects$/);
 
   await laptop.goto(`${state.dashboard}/account`);
-  await expect(laptop.getByRole("main").getByText(email)).toBeVisible();
+  await expect(laptop.getByRole("main").getByText(email, { exact: true })).toBeVisible();
   await laptop.getByRole("button", { name: "Log out everywhere" }).click();
   await expect(laptop).toHaveURL(/\/login$/);
 

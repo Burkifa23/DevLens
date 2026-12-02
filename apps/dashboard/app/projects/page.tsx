@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SettingsSection } from "@/components/settings-section";
 import { listProjects } from "@/lib/projects";
 import { requireUserId } from "@/lib/session";
+import { VerifyEmailBanner } from "@/components/verify-email-banner";
 import { failedTraceCounts, lastTraceTimes } from "@/lib/traces";
 import { formatDate, formatRelative, formatTime } from "@/lib/format";
 import { CreateProjectForm } from "./create-project-form";
@@ -21,6 +22,7 @@ export default async function ProjectsPage() {
 
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-10">
+      <VerifyEmailBanner userId={userId} />
       <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
 
       <section aria-labelledby="your-projects" className="grid gap-3">

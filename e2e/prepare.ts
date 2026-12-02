@@ -12,7 +12,7 @@
  * point at the development database.
  */
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { testDatabaseUrl } from "../apps/dashboard/test/test-db-url";
@@ -43,6 +43,8 @@ async function main() {
   const { createProject } = await import("../apps/dashboard/lib/projects");
   const bcrypt = createRequire(path.join(dashboardDir, "package.json"))("bcryptjs") as typeof import("bcryptjs");
 
+  // The dashboard writes account emails here instead of sending them (EMAIL_OUTBOX_DIR); start empty.
+  rmSync(path.join(__dirname, ".email-outbox"), { recursive: true, force: true });
   try {
     await prisma.$executeRaw`TRUNCATE TABLE "Span", "Project", "User" CASCADE`;
     const user = await prisma.user.create({

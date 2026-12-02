@@ -31,6 +31,12 @@ services:
         sync: false
       - key: AUTH_GITHUB_SECRET
         sync: false
+      - key: APP_URL # the address users open, e.g. https://devlenshq.dev: emailed links are built from it
+        sync: false
+      - key: RESEND_API_KEY # account emails (confirm email, reset password); without it nothing is sent
+        sync: false
+      - key: EMAIL_FROM
+        value: DevLens <noreply@devlenshq.dev>
       - key: SEED_PASSWORD # password for demo@devlens.test, used only when you run the seed
         sync: false
       - key: DEMO_ORIGIN # the demo service's URL, e.g. https://devlens-demo.onrender.com

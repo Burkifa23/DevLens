@@ -128,6 +128,20 @@ export default function Troubleshooting() {
         makes one attempt as the page closes, and that can be lost. The rest of the trace is still shown.
       </p>
 
+      <H2 id="no-email">The confirm or reset email didn&apos;t arrive</H2>
+      <ul>
+        <li>Check your spam folder. The email comes from <code>noreply@devlenshq.dev</code>.</li>
+        <li>
+          Links expire: reset links after one hour, confirm links after 24 hours. Each works once, and a newer email
+          replaces the older link.
+        </li>
+        <li>
+          Ask again from <Link href="/forgot-password">Forgot password</Link>, or with Resend on the Projects page. At
+          most 3 emails go to one address every 15 minutes.
+        </li>
+        <li>Running your own DevLens? Set <code>RESEND_API_KEY</code>, <code>EMAIL_FROM</code> and <code>APP_URL</code>.</li>
+      </ul>
+
       <H2 id="agent">The AI agent can&apos;t reach DevLens</H2>
       <ul>
         <li><em>Read token rejected</em>: the token was replaced or mistyped. Create a new one in Keys &amp; settings and update the agent&apos;s config.</li>

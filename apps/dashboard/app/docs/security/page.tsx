@@ -54,6 +54,16 @@ export default function Security() {
         </li>
         <li>Passwords are stored only as bcrypt hashes. After 5 wrong passwords, an account waits 15 minutes.</li>
         <li>
+          Forgot your password? <strong>Forgot password</strong> on the login page emails you a link that works once, for
+          one hour. Setting a new password logs out every session. Confirm links work for 24 hours. DevLens stores only a
+          hash of each link, and sends the emails through Resend, which receives your address and the message.
+        </li>
+        <li>
+          Confirm your email from the link we send after sign-up. Until you do, logging in with GitHub on the same address
+          removes the account&apos;s password and ends its sessions, so nobody can sign up with your address before you
+          and keep access.
+        </li>
+        <li>
           A login lasts 7 days, renewed while you use it. <strong>Log out everywhere</strong>, on your Account page, ends
           every session on every device at once: use it after losing a laptop or using a shared computer.
         </li>

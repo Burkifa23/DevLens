@@ -54,10 +54,25 @@ test("pickVerifiedEmail uses only a verified primary email from GitHub", () => {
   expect(pickVerifiedEmail([])).toBeNull();
 });
 
-test("GitHub login links to the existing account with that email, or creates one without a password", async () => {
-  const existing = await user("me@b.co");
-  expect((await findOrCreateGitHubUser("me@b.co")).id).toBe(existing.id);
+test("GitHub login creates a confirmed account without a password", async () => {
   const created = await findOrCreateGitHubUser("new@b.co");
   expect(created).toMatchObject({ email: "new@b.co", sessionVersion: 0 });
-  expect((await prisma.user.findUniqueOrThrow({ where: { id: created.id } })).passwordHash).toBeNull();
+  const row = await prisma.user.findUniqueOrThrow({ where: { id: created.id } });
+  expect(row.passwordHash).toBeNull();
+  expect(row.emailVerifiedAt).not.toBeNull();
+});
+
+test("GitHub login joins a confirmed account as it is", async () => {
+  const existing = await prisma.user.update({ where: { id: (await user("me@b.co")).id }, data: { emailVerifiedAt: new Date() } });
+  expect(await findOrCreateGitHubUser("me@b.co")).toEqual({ id: existing.id, email: "me@b.co", sessionVersion: 0 });
+  expect((await prisma.user.findUniqueOrThrow({ where: { id: existing.id } })).passwordHash).toBe(existing.passwordHash);
+});
+
+test("GitHub login onto an unconfirmed password account removes that password and ends its sessions", async () => {
+  // Someone may have signed up with this address before its owner: their password must not survive.
+  const existing = await user("me@b.co");
+  expect(await findOrCreateGitHubUser("me@b.co")).toEqual({ id: existing.id, email: "me@b.co", sessionVersion: 1 });
+  const row = await prisma.user.findUniqueOrThrow({ where: { id: existing.id } });
+  expect(row.passwordHash).toBeNull();
+  expect(row.emailVerifiedAt).not.toBeNull();
 });

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db";
 import { revokeSessions } from "@/lib/session-version";
 import { requireUserId } from "@/lib/session";
+import { VerifyEmailBanner } from "@/components/verify-email-banner";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -33,6 +34,7 @@ export default async function AccountPage() {
     <>
       <AppHeader />
       <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-4 py-10">
+        <VerifyEmailBanner userId={userId} />
         <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
         <div>
           <SettingsSection title="Logged in as" description="Your DevLens account.">

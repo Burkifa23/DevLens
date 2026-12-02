@@ -14,6 +14,8 @@ const PUBLIC_PAGES = [
   "/demo",
   "/login",
   "/signup",
+  "/forgot-password",
+  "/reset-password?token=x",
   "/docs",
   "/docs/quickstart",
   "/docs/other-languages",

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { getOwnedProject } from "@/lib/projects";
 import { requestOrigin } from "@/lib/request-origin";
 import { requireUserId } from "@/lib/session";
+import { VerifyEmailBanner } from "@/components/verify-email-banner";
 import { LiveRefresh } from "@/components/live-refresh";
 import { FirstTraceChecklist } from "@/components/setup-snippets";
 import { TraceTable } from "@/components/trace-table";
@@ -63,7 +64,7 @@ export default async function TraceListPage({
   if (!project) notFound();
 
   const filters = readFilters(await searchParams);
-  if (filters.grouped) return <GroupedView project={project} filters={filters} />;
+  if (filters.grouped) return <GroupedView project={project} filters={filters} userId={userId} />;
   const traces = await listTraces(project.id, { ...filters, limit: PAGE_SIZE });
   // "What broke" for the failed rows, in one more query (OK rows need nothing).
   const verdicts = Object.fromEntries(await traceVerdicts(project.id, traces.filter((t) => t.hasError).map((t) => t.traceId)));
@@ -74,7 +75,7 @@ export default async function TraceListPage({
 
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-4 py-10">
-      <ListTop project={project} filters={filters} filtered={filtered} />
+      <ListTop project={project} filters={filters} filtered={filtered} userId={userId} />
 
       {traces.length === 0 ? (
         <EmptyState projectId={project.id} publicKey={project.publicKey} dashboardUrl={await requestOrigin()} filtered={filtered} />
@@ -136,9 +137,10 @@ const VIEWS: Array<{ key: "all" | "failed" | "grouped"; label: string; filters: 
 ];
 
 /** Breadcrumb, title, live updates, settings link, the view switch and search: shared by every view. */
-function ListTop({ project, filters, filtered }: { project: { id: string; name: string }; filters: Filters; filtered: boolean }) {
+function ListTop({ project, filters, filtered, userId }: { project: { id: string; name: string }; filters: Filters; filtered: boolean; userId: string }) {
   return (
     <>
+      <VerifyEmailBanner userId={userId} />
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
         <Link href="/projects" className="underline underline-offset-4 hover:text-foreground">
           Projects
@@ -210,11 +212,11 @@ function ListTop({ project, filters, filtered }: { project: { id: string; name: 
 }
 
 /** The "By failure" view: recent failures grouped by root cause and code (`listFailureGroups`). */
-async function GroupedView({ project, filters }: { project: { id: string; name: string }; filters: Filters }) {
+async function GroupedView({ project, filters, userId }: { project: { id: string; name: string }; filters: Filters; userId: string }) {
   const groups = await listFailureGroups(project.id);
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-4 py-10">
-      <ListTop project={project} filters={filters} filtered={false} />
+      <ListTop project={project} filters={filters} filtered={false} userId={userId} />
       <p className="text-sm text-muted-foreground">The latest 100 failed traces, grouped by what broke, most recent first.</p>
       <FailureGroups projectId={project.id} groups={groups} />
     </main>

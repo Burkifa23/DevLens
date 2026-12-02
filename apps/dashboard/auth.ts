@@ -21,7 +21,9 @@ export const githubLoginEnabled = Boolean(process.env.AUTH_GITHUB_ID && process.
  * - **Email + password** (`verifyCredentials`): bcrypt, one answer for any wrong email or
  *   password, and brute-force limits per email and per IP.
  * - **GitHub** (when configured): linked to a DevLens account only through GitHub's *verified*
- *   primary email; a new email gets a new account without a password.
+ *   primary email; a new email gets a new account without a password. Joining an account whose
+ *   email was never confirmed first removes its password and ends its sessions
+ *   (`findOrCreateGitHubUser`), so nobody can sign up with someone else's address and wait.
  * - **Sessions** are signed JWT cookies (no session table) that last 7 days and are refreshed
  *   daily while in use. Each carries the user's `sessionVersion`, checked on every request, so
  *   "Log out everywhere" (which bumps it) ends every session on every device.

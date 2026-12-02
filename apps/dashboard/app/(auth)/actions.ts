@@ -7,7 +7,9 @@ import { z } from "zod";
 import { signIn } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { sendVerification } from "@/lib/account-email";
 import { clientIp, loginAllowed } from "@/lib/login-guard";
+import { PasswordSchema } from "@/lib/password";
 
 /** What the login/signup forms show after a submit: nothing, or one error message. */
 export type FormState = {
@@ -18,11 +20,7 @@ export type FormState = {
 
 const SignUpSchema = z.object({
   email: z.email("Enter a valid email address").transform((e) => e.trim().toLowerCase()),
-  password: z
-    .string()
-    .min(10, "Password must be at least 10 characters")
-    // bcrypt only uses the first 72 bytes; longer passwords would be silently cut.
-    .refine((p) => new TextEncoder().encode(p).length <= 72, "Password must be at most 72 characters"),
+  password: PasswordSchema,
 });
 
 /**
@@ -33,8 +31,11 @@ const SignUpSchema = z.object({
  * Duplicate emails are detected from the database's unique constraint
  * (Prisma error P2002) rather than by checking first, so two simultaneous
  * sign-ups with one email cannot both succeed.
+ *
+ * Then emails a link to confirm the address (`ip` counts toward the send limit). Email trouble
+ * never fails sign-up: the user can resend from the banner.
  */
-export async function signUp(formData: FormData): Promise<FormState> {
+export async function signUp(formData: FormData, ip = "unknown"): Promise<FormState> {
   const parsed = SignUpSchema.safeParse({
     email: String(formData.get("email") ?? "").trim(),
     password: String(formData.get("password") ?? ""),
@@ -43,7 +44,8 @@ export async function signUp(formData: FormData): Promise<FormState> {
 
   const { email, password } = parsed.data;
   try {
-    await prisma.user.create({ data: { email, passwordHash: await bcrypt.hash(password, 12) } });
+    const user = await prisma.user.create({ data: { email, passwordHash: await bcrypt.hash(password, 12) } });
+    await sendVerification(user.id, ip).catch(() => undefined);
     return {};
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -85,6 +87,6 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
 
 /** Signup form action: creates the account, then logs straight in. */
 export async function signUpAndLogIn(prev: FormState, formData: FormData): Promise<FormState> {
-  const result = await signUp(formData);
+  const result = await signUp(formData, clientIp(await headers()));
   return result.error ? { ...result, email: String(formData.get("email") ?? "") } : logIn(prev, formData);
 }

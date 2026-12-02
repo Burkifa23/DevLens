@@ -28,10 +28,20 @@ export async function fetchGitHubEmails(accessToken: string): Promise<GitHubEmai
 }
 
 /**
- * The DevLens account for a verified GitHub email: the existing account with that email (so a
- * password user can also log in with GitHub), or a new one without a password.
+ * The DevLens account for a verified GitHub email: a new, confirmed account without a password;
+ * or the existing account with that email. A confirmed one is joined as it is (so a password user
+ * can also log in with GitHub). An unconfirmed one loses its password and its sessions first.
  */
 export async function findOrCreateGitHubUser(email: string): Promise<VerifiedUser> {
-  const user = await prisma.user.upsert({ where: { email }, update: {}, create: { email } });
-  return { id: user.id, email: user.email, sessionVersion: user.sessionVersion };
+  const user = await prisma.user.upsert({ where: { email }, update: {}, create: { email, emailVerifiedAt: new Date() } });
+  if (user.emailVerifiedAt) return { id: user.id, email: user.email, sessionVersion: user.sessionVersion };
+  // An account nobody has proved this address for: its password may belong to someone who signed
+  // up with the address first. GitHub has just proved the address is this user's, so that password
+  // goes, and every session it opened ends. A real owner who hadn't confirmed yet can set it again
+  // through Forgot password.
+  const proven = await prisma.user.update({
+    where: { id: user.id },
+    data: { emailVerifiedAt: new Date(), passwordHash: null, sessionVersion: { increment: 1 } },
+  });
+  return { id: proven.id, email: proven.email, sessionVersion: proven.sessionVersion };
 }

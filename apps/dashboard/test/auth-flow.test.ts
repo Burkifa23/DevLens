@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { verifyCredentials } from "@/lib/credentials";
 import { prisma } from "@/lib/db";
 import { findOrCreateGitHubUser, pickVerifiedEmail } from "@/lib/github-login";
-import { LOGIN_FAILURES_PER_EMAIL, resetLoginGuard } from "@/lib/login-guard";
+import { LOGIN_FAILURES_PER_EMAIL_AND_IP, resetLoginGuard } from "@/lib/login-guard";
 import { revokeSessions, sessionIsCurrent } from "@/lib/session-version";
 
 beforeEach(resetLoginGuard);
@@ -23,10 +23,12 @@ test("verifyCredentials returns the user and its session version for the right p
   expect(await verifyCredentials({ email: "nobody@b.co", password: "whatever12" }, "10.0.0.1")).toBeNull();
 });
 
-test("after 5 wrong passwords the account is rate-limited, even with the right one", async () => {
+test("after 5 wrong passwords from one IP, that IP is rate-limited even with the right one, but the owner's IP is not", async () => {
   await user();
-  for (let i = 0; i < LOGIN_FAILURES_PER_EMAIL; i++) await verifyCredentials({ email: "a@b.co", password: "nope nope nope" }, "10.0.0.1");
-  expect(await verifyCredentials({ email: "a@b.co", password: "correct horse 1" }, "10.0.0.2")).toBe("rate-limited");
+  for (let i = 0; i < LOGIN_FAILURES_PER_EMAIL_AND_IP; i++) await verifyCredentials({ email: "a@b.co", password: "nope nope nope" }, "10.0.0.1");
+  expect(await verifyCredentials({ email: "a@b.co", password: "correct horse 1" }, "10.0.0.1")).toBe("rate-limited");
+  // Someone else's failed guesses must not lock the real owner out of their account.
+  expect(await verifyCredentials({ email: "a@b.co", password: "correct horse 1" }, "10.0.0.2")).toMatchObject({ email: "a@b.co" });
 });
 
 test("a GitHub-only account (no password) can never log in with a password", async () => {

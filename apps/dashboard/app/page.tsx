@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { auth } from "@/auth";
+import { AskAgent } from "@/components/ask-agent";
+import { CopyButton } from "@/components/copy-button";
+import { StackConnect } from "@/components/stack-connect";
 import { StackLogo, type StackSlug } from "@/components/stack-logos";
 import { TraceExplorer } from "@/components/trace-explorer";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { demoTrace } from "@/lib/demo-trace";
+import { agentSetupPrompt, claudeCodeCommand } from "@/lib/mcp-setup";
+import { requestOrigin } from "@/lib/request-origin";
 
 /** The three "how it works" steps under the hero. */
 const HOW_IT_WORKS = [
@@ -27,10 +32,14 @@ const HOW_IT_WORKS = [
  * trace (the same one as /demo), fully interactive, with its walk-through replaying on a loop
  * until the visitor clicks anything or presses Stop (never under reduced motion). Signed-out visitors get two paths side by side:
  * "Try the demo" (no account) and "Use it on your project" (sign up). Signed-in users get a
- * link to their projects and a log-out button instead.
+ * link to their projects instead. "Ask your agent" copies a setup request for an AI agent.
+ *
+ * Below: how it works, the real setup for each stack (Connect your stack), and the MCP server
+ * that lets an agent fetch failures itself (Hand it to your agent).
  */
 export default async function Home() {
   const session = await auth();
+  const origin = await requestOrigin(); // for the copyable setup text only, never for links in emails
 
   return (
     <>
@@ -60,14 +69,13 @@ export default async function Home() {
                   </Link>
                 </>
               )}
+              <AskAgent prompt={agentSetupPrompt(origin)} />
             </div>
           </div>
           {/* The real explorer on the sample trace: click, inspect, switch views. Its walk-through
               plays on a loop until the visitor interacts or presses Stop. */}
           <TraceExplorer spans={demoTrace} sourceLinks={{}} contextUrl="" demo autoplay />
         </section>
-
-        <WorksWith />
 
         <section aria-labelledby="how-it-works" className="grid gap-6">
           <h2 id="how-it-works" className="text-2xl font-bold tracking-tight">
@@ -89,13 +97,17 @@ export default async function Home() {
             ))}
           </ol>
         </section>
+
+        <ConnectYourStack origin={origin} />
+
+        <HandToAgent origin={origin} />
       </main>
     </>
   );
 }
 
-/** What DevLens works with, by layer. The names are text (the logos are decorative), so it reads the same to everyone. */
-const STACKS: Array<{ layer: string; items: Array<{ slug: StackSlug; name: string }>; note: string }> = [
+/** Frontends and databases, listed under the stack picker (which covers the backends). Names are text; logos are decorative. */
+const ALSO_WORKS_WITH: Array<{ layer: string; items: Array<{ slug: StackSlug; name: string }>; note: string }> = [
   {
     layer: "Frontend",
     items: [
@@ -107,21 +119,6 @@ const STACKS: Array<{ layer: string; items: Array<{ slug: StackSlug; name: strin
     note: "or any web app: the browser SDK is plain JavaScript.",
   },
   {
-    layer: "Backend",
-    items: [
-      { slug: "nextdotjs", name: "Next.js" },
-      { slug: "nodedotjs", name: "Node.js" },
-      { slug: "python", name: "Python" },
-      { slug: "openjdk", name: "Java" },
-      { slug: "kotlin", name: "Kotlin" },
-      { slug: "dotnet", name: ".NET" },
-      { slug: "go", name: "Go" },
-      { slug: "php", name: "PHP" },
-      { slug: "ruby", name: "Ruby" },
-    ],
-    note: "Next.js through the DevLens SDK. Everything else through OpenTelemetry, the open standard for tracing that every major language supports, mostly with no code changes.",
-  },
-  {
     layer: "Database",
     items: [
       { slug: "postgresql", name: "PostgreSQL" },
@@ -130,34 +127,39 @@ const STACKS: Array<{ layer: string; items: Array<{ slug: StackSlug; name: strin
       { slug: "mongodb", name: "MongoDB" },
       { slug: "prisma", name: "Prisma" },
     ],
-    note: "Prisma through the DevLens SDK; these and other databases through OpenTelemetry's instrumentation for your language.",
+    note: "Prisma through the DevLens SDK; the others through OpenTelemetry's instrumentation for your language.",
   },
 ];
 
 /**
- * "Works with your stack": the frontends, backend languages and databases DevLens supports, with
- * their logos, so a visitor can see at a glance whether it fits. Rows of names, not cards.
+ * "Connect your stack in minutes": the real setup for each backend, right on the page (in the
+ * spirit of an API's "integrate this morning" block), then the frontends and databases it covers.
  */
-function WorksWith() {
+function ConnectYourStack({ origin }: { origin: string }) {
   return (
-    <section aria-labelledby="works-with" className="grid gap-6">
+    <section aria-labelledby="connect" className="grid gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h2 id="works-with" className="text-2xl font-bold tracking-tight">
-          Works with your stack
+        <h2 id="connect" className="text-2xl font-bold tracking-tight">
+          Connect your stack in minutes
         </h2>
         <Link href="/docs/other-languages" className="text-sm font-medium underline underline-offset-4">
-          Connect a backend
+          Full setup guide
         </Link>
       </div>
-      <dl className="grid gap-6 border-t pt-6 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-8">
-        {STACKS.map((row) => (
+      <p className="max-w-2xl text-muted-foreground">
+        Next.js through the DevLens SDKs. Every other backend through OpenTelemetry, the open standard for tracing,
+        mostly with no code changes. After sign-up, your project&apos;s keys are filled in for you.
+      </p>
+      <StackConnect origin={origin} />
+      <dl className="grid gap-4 pt-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-8">
+        {ALSO_WORKS_WITH.map((row) => (
           <div key={row.layer} className="contents">
-            <dt className="font-heading font-semibold">{row.layer}</dt>
-            <dd className="grid gap-2">
-              <ul className="flex flex-wrap gap-x-5 gap-y-3">
+            <dt className="text-sm font-semibold">{row.layer}</dt>
+            <dd className="grid gap-1.5">
+              <ul className="flex flex-wrap gap-x-5 gap-y-2">
                 {row.items.map((item) => (
                   <li key={item.name} className="flex items-center gap-2 text-sm font-medium">
-                    <StackLogo slug={item.slug} className="size-5 shrink-0" />
+                    <StackLogo slug={item.slug} className="size-4 shrink-0" />
                     {item.name}
                   </li>
                 ))}
@@ -167,6 +169,56 @@ function WorksWith() {
           </div>
         ))}
       </dl>
+    </section>
+  );
+}
+
+/**
+ * "Hand it to your agent": the DevLens MCP server, with the one command that adds it to Claude
+ * Code, and an example session on the demo trace using its real tools. The terminal is the one
+ * dark surface on the page, in both themes, because that is what a terminal looks like.
+ */
+function HandToAgent({ origin }: { origin: string }) {
+  const command = claudeCodeCommand(origin, "<your rt_ read token>");
+  return (
+    <section aria-labelledby="agent" className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:items-start">
+      <div className="grid min-w-0 gap-4">
+        <h2 id="agent" className="text-2xl font-bold tracking-tight">
+          Hand it to your agent
+        </h2>
+        <p className="text-muted-foreground">
+          Your AI coding agent can list the failing traces, read the failing path and open it in your browser, through
+          the DevLens MCP server. It only reads: it can never change your project.
+        </p>
+        <div className="grid min-w-0 gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Claude Code</span>
+            <CopyButton value={command} label="Copy the Claude Code command" short="Copy" />
+          </div>
+          <pre className="min-w-0 rounded-md bg-muted p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{command}</pre>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Cursor, VS Code, Claude Desktop and other MCP clients take{" "}
+          <Link href="/docs/ai-agents" className="font-medium text-foreground underline underline-offset-4">
+            one config entry
+          </Link>
+          . The read token comes from your project&apos;s Keys &amp; settings.
+        </p>
+      </div>
+      <figure className="grid min-w-0 gap-2">
+        <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 text-neutral-100 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)]">
+          <div className="border-b border-neutral-800 px-4 py-2.5 font-mono text-xs text-neutral-400">claude</div>
+          <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+            <span className="text-neutral-400">&gt; </span>Why does sign-up fail for some users?{"\n\n"}
+            <span className="text-neutral-400">devlens · </span>list_failed_traces{"\n"}
+            <span className="text-neutral-400">  Submit registration · DemoUser.create P2002 · 2 min ago</span>{"\n\n"}
+            <span className="text-neutral-400">devlens · </span>get_trace_context{"\n"}
+            <span className="text-neutral-400">  Root cause: DemoUser.create failed with P2002 (unique{"\n"}  constraint on email) at services/registration.ts:14</span>{"\n\n"}
+            The email is already registered. registration.ts:14 creates{"\n"}the user without checking first: I&apos;ll catch P2002 there{"\n"}and return 409 with a clear message.
+          </pre>
+        </div>
+        <figcaption className="text-sm text-muted-foreground">An example session on the demo trace.</figcaption>
+      </figure>
     </section>
   );
 }

@@ -369,7 +369,9 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
   - **Stopping.** The loop stops for good at the first interaction (a step, a card, the mode switch, a shortcut) or the **Stop** button, which WCAG 2.2.2 requires for moving content.
   - **No mismatch on load.** It starts 0.8 s after load, so the server-rendered page and the first client render agree.
   - **Reduced motion.** It never starts; the visitor gets the interactive graph in Explore mode instead.
-  - **Works with your stack.** Below the explorer, this section lists the supported stacks with their logos.
+  - **Ask your agent.** A quiet third button in the hero copies a setup request for an AI coding agent (`agentSetupPrompt` in `lib/mcp-setup.ts`). It points at this DevLens's Quickstart and Connect a backend guides instead of repeating them, and says to keep keys in environment variables and never commit the secret key.
+  - **Connect your stack in minutes** (`components/stack-connect.tsx`), after "How it works": 8 backend tiles (a real radio group), then one panel with that stack's three steps (Install · Point it at DevLens · Run, or Add to your app), each with its own Copy. The text comes from `landingSteps`, built from the same `connectSteps` as the dashboard's picker, with placeholders where the project's keys go. Frontends and databases are listed under it.
+  - **Hand it to your agent.** The `claude mcp add …` command for the published `@devlenshq/mcp` server, a link to the config for other MCP clients, and a terminal card with an example session on the demo trace using the server's real tools. The terminal is the page's one dark surface, in both themes.
   - **Current section.** Both headers mark the section you're in (`NavLink`, `isCurrent` in `lib/nav.ts`).
 - The sample copies exactly what the SDKs record for that failure (names, kinds, `method`/`path`/`httpStatus`, `model`/`operation`, the `"P2002: …"` message) and its two `file:line` values point at the real lines in `apps/demo-app`. Only the ids and timestamps are invented.
 
@@ -378,7 +380,9 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | Path | Role |
 |---|---|
 | `app/demo/page.tsx` | The public demo page |
-| `app/page.tsx` | The landing page: hero, two paths, the live explorer, "Works with your stack", "How it works" |
+| `app/page.tsx` | The landing page: hero, two paths and Ask your agent, the live explorer, "How it works", "Connect your stack in minutes", "Hand it to your agent" |
+| `components/stack-connect.tsx`, `components/ask-agent.tsx` | The stack picker with per-step Copy; the hero's Ask your agent button |
+| `lib/connect-backends.ts` (`landingSteps`), `lib/mcp-setup.ts` (`agentSetupPrompt`) | The landing's setup text, tested in `test/connect-backends.test.ts` and `test/mcp-setup.test.ts` |
 | `components/nav-link.tsx`, `lib/nav.ts` | Header links that mark the current section |
 | `components/lane-band.tsx` | Also `laneBands` and `styleEdges`, used by the explorer |
 | `lib/demo-trace.ts` | The bundled sample trace |
@@ -390,6 +394,7 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 - **Why can `/demo` be public safely?** It never touches the database (the header only reads the signed session cookie to show "Log in" or "Your projects"). Its spans are a constant bundled with the app, with made-up ids and no personal data, and demo mode has no export, so no endpoint is called. Real traces stay behind `requireUserId` and `getOwnedProject` as before.
 - **Why bundle a sample instead of showing a real trace?** Real traces belong to a signed-in owner. A bundled sample also works when the database is down or asleep (free Neon/Render tiers sleep), so the demo never fails in front of an audience.
 - **Why does the landing explorer stop looping when you touch it?** Moving content that starts on its own must be stoppable (WCAG 2.2.2), and a visitor who clicks a card wants to read it, not have the story move on. So any interaction, or Stop, ends the loop for good; Replay plays it once more. Under reduced motion it never starts.
+- **Why show the setup code on the landing page?** For a developer tool, "will this work with my stack, and how much work is it?" decides the visit. The real steps, copyable, answer it in seconds, and they come from the same function as the dashboard, so they can't drift apart.
 - **How do we know the sample is honest?** A unit test checks it against the same `SpanSchema` ingest uses, and that its failing path and walk-through match the real failure. Its source lines were checked against the demo app's code.
 
 ## Documentation (/docs)

@@ -152,3 +152,29 @@ OpenTelemetry::SDK.configure { |c| c.use_all }`,
       };
   }
 }
+
+/** One step of the landing page's setup preview: a short name and the text to copy. */
+export type LandingStep = { label: "Install" | "Point it at DevLens" | "Run" | "Add to your app"; code: string };
+
+/**
+ * The landing page's "Connect your stack" preview: the same steps as the dashboard's picker,
+ * in three parts, with placeholders where the project's keys go (they exist only after sign-up).
+ * For Next.js, the third part is the two files that matter most (the server SDK and a route);
+ * the full list is in the dashboard and the docs.
+ */
+export function landingSteps(backend: BackendId, origin: string): LandingStep[] {
+  const steps = otelSteps(backend, { origin, publicKey: "<your pk_ public key>" });
+  const chosen = BACKENDS.find((b) => b.id === backend)!;
+  const third =
+    backend === "nextjs"
+      ? (steps.files ?? [])
+          .filter((f) => f.path === "lib/devlens.ts" || f.path.startsWith("app/api/"))
+          .map((f) => `// ${f.path}\n${f.code}`)
+          .join("\n\n")
+      : steps.run;
+  return [
+    { label: "Install", code: steps.install },
+    { label: "Point it at DevLens", code: steps.env },
+    { label: backend === "nextjs" || !chosen.zeroCode ? "Add to your app" : "Run", code: third },
+  ];
+}

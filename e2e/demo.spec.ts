@@ -109,18 +109,33 @@ test("the docs are public and read front to back", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Troubleshooting");
 });
 
-test("the landing page says which stacks DevLens works with, and the docs picker gives each one's setup", async ({ page }) => {
+test("the landing page shows each stack's setup right there, and links to the full guide", async ({ page }) => {
   await page.goto(state.dashboard);
-  const stacks = page.getByRole("region", { name: "Works with your stack" });
-  for (const name of ["React", "Python", "Java", ".NET", "Go", "PHP", "Ruby", "PostgreSQL"]) {
+  await page.waitForLoadState("networkidle"); // the picker is interactive once React has hydrated
+  const stacks = page.getByRole("region", { name: "Connect your stack in minutes" });
+  for (const name of ["Python", "Java / Kotlin", ".NET", "Go", "PHP", "Ruby", "React", "PostgreSQL"]) {
     await expect(stacks.getByText(name, { exact: true })).toBeVisible();
   }
-  await stacks.getByRole("link", { name: "Connect a backend" }).click();
-  await page.waitForLoadState("networkidle"); // the picker is interactive once React has hydrated
-  await page.getByText("Java / Kotlin", { exact: true }).click(); // the visible label, as a user would
-  await expect(page.getByRole("radio", { name: "Java / Kotlin" })).toBeChecked();
-  await expect(page.getByText("java -javaagent:opentelemetry-javaagent.jar -jar my-api.jar")).toBeVisible();
-  await expect(page.getByText(/OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=".*\/api\/otlp\/v1\/traces"/)).toBeVisible();
+  await expect(stacks.getByRole("radio", { name: "Next.js" })).toBeChecked();
+  await expect(stacks.getByText("npm install @devlenshq/sdk-browser @devlenshq/sdk-node")).toBeVisible();
+  await stacks.getByText("Java / Kotlin", { exact: true }).click(); // the visible label, as a user would
+  await expect(stacks.getByRole("radio", { name: "Java / Kotlin" })).toBeChecked();
+  await expect(stacks.getByText("java -javaagent:opentelemetry-javaagent.jar -jar my-api.jar")).toBeVisible();
+  await expect(stacks.getByText(/OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=".*\/api\/otlp\/v1\/traces"/)).toBeVisible();
+  await stacks.getByRole("link", { name: "Full setup guide" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Connect a backend");
+});
+
+test("the landing page hands DevLens to your agent: a setup prompt to copy, and the MCP command", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(state.dashboard);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /Ask your agent/ }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${state.dashboard}/docs/quickstart`);
+  const agent = page.getByRole("region", { name: "Hand it to your agent" });
+  await expect(agent.getByText(/claude mcp add devlens .* -- npx -y @devlenshq\/mcp/)).toBeVisible();
+  await expect(agent.getByText("list_failed_traces")).toBeVisible();
+  await expect(agent.getByRole("link", { name: /one config entry/ })).toHaveAttribute("href", "/docs/ai-agents");
 });
 
 test("on a phone, a trace opens on the Timeline (a vertical list), with the graph one tap away", async ({ page }) => {

@@ -44,3 +44,12 @@ test("agent requests have their own budget", () => {
   allowSpans("shared2", SPANS_PER_MINUTE, T0);
   expect(allowAgentRequest("shared2", T0)).toEqual({ ok: true });
 });
+
+test("idle agent-request windows are forgotten too", () => {
+  const start = T0 + 100 * 60_000; // later than every window above, so earlier tests' entries are swept
+  allowAgentRequest("idle-agent", start);
+  allowSpans("idle-spans", 1, start);
+  expect(trackedProjects()).toBeGreaterThanOrEqual(2);
+  allowSpans("busy-later", 1, start + 5 * 60_000);
+  expect(trackedProjects()).toBe(1); // both maps swept: only the new ingest window is left
+});

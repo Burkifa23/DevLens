@@ -260,3 +260,15 @@ test("every batch sent matches the ingest contract (Task 4's IngestBatchSchema)"
   expect(ingestCalls.length).toBeGreaterThan(0);
   for (const c of ingestCalls) expect(IngestBatchSchema.safeParse(JSON.parse(String(c.init!.body))).success).toBe(true);
 });
+
+// The fetch span's name includes the URL path, so a long path could exceed the 200-character
+// name limit and make ingest reject the whole batch, other traces' spans included.
+test("a fetch to a very long URL still produces a batch the ingest schema accepts", async () => {
+  await track("Open report", (f) => f("/reports/" + "a".repeat(300)));
+  await track("Second action", (f) => f("/ok"));
+  await vi.advanceTimersByTimeAsync(2000);
+  const sent = ingestCalls.map((c) => JSON.parse(String(c.init!.body)) as IngestBatch);
+  expect(sent.length).toBeGreaterThan(0);
+  for (const body of sent) expect(IngestBatchSchema.safeParse(body).success).toBe(true);
+  expect(sent.flatMap((b) => b.spans)).toHaveLength(4); // both actions' root and fetch spans, nothing dropped
+});

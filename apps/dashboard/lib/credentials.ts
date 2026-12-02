@@ -36,6 +36,6 @@ export async function verifyCredentials(raw: unknown, ip: string): Promise<Verif
     recordLoginFailure(email, ip);
     return null;
   }
-  recordLoginSuccess(email);
+  recordLoginSuccess(email, ip);
   return { id: user.id, email: user.email, sessionVersion: user.sessionVersion };
 }

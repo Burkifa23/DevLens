@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createProject, ProjectInputError, rotateSecretKey, updateProjectSettings } from "@/lib/projects";
-import { createReadToken } from "@/lib/read-token";
+import { createReadToken, revokeReadToken } from "@/lib/read-token";
 import { requireUserId } from "@/lib/session";
 
 /** What the create-project form shows: an error, or the new keys (the secret one only this once). */
@@ -53,6 +53,17 @@ export async function createReadTokenAction(projectId: string): Promise<{ token?
   if (!token) return { error: "Project not found." };
   revalidatePath(`/projects/${projectId}/settings`);
   return { token };
+}
+
+/**
+ * "Turn off agent access" on the settings page: re-checks the session, then clears the read
+ * token of a project the user owns, so the current token stops working at once.
+ */
+export async function revokeReadTokenAction(projectId: string): Promise<{ error?: string }> {
+  const userId = await requireUserId();
+  if (!(await revokeReadToken(userId, projectId))) return { error: "Project not found." };
+  revalidatePath(`/projects/${projectId}/settings`);
+  return {};
 }
 
 /** What the settings form shows after Save: an error with what was typed, or "saved". */

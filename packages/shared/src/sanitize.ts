@@ -8,6 +8,10 @@ import type { Span } from "./span.ts";
 const ALLOWED_ATTRIBUTES = new Set(["method", "path", "httpStatus", "model", "operation", "commitSha"]);
 
 const MAX_STRING = 500;
+// SpanSchema allows names of 1–200 characters. Ingest validates a whole batch at once, so one
+// name outside that range would get every span in the batch rejected, not just its own.
+const MAX_NAME = 200;
+const EMPTY_NAME = "(unnamed span)";
 
 // Best-effort free-text redaction. It cannot catch every piece of personal
 // data, so SDK callers must still use static span names and safe messages.
@@ -56,7 +60,8 @@ function isSafeSourceFile(file: string): boolean {
  * `ingestSource`. Returns a new object; the input is not modified.
  *
  * - attributes: allowlist only; `path` loses query/fragment/origin; strings redacted
- * - name, errorMessage: emails, bearer tokens and `secret=value` pairs redacted; max 500 chars
+ * - name: redacted, cut to 200 chars (the schema's limit), "(unnamed span)" when empty
+ * - errorMessage: emails, bearer tokens and `secret=value` pairs redacted; max 500 chars
  * - source: dropped unless it is a safe repo-relative path with a positive line
  */
 export function sanitizeSpan<T extends Span>(span: T): T {
@@ -72,7 +77,7 @@ export function sanitizeSpan<T extends Span>(span: T): T {
 
   return {
     ...rest,
-    name: redact(span.name),
+    name: redact(span.name).slice(0, MAX_NAME) || EMPTY_NAME,
     attributes,
     ...(errorMessage !== undefined && { errorMessage: redact(errorMessage) }),
     ...(safeSource && { source: { file: safeSource.file, line: safeSource.line } }),

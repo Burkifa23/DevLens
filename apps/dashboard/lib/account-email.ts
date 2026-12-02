@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { appUrl, resetEmail, sendEmail, verificationEmail } from "@/lib/email";
 import { emailAllowed } from "@/lib/email-guard";
 import { consumeToken, issueToken } from "@/lib/email-tokens";
+import { clearLoginFailuresFor } from "@/lib/login-guard";
 import { PasswordSchema } from "@/lib/password";
 
 /**
@@ -63,12 +64,16 @@ export async function resetPassword(token: string, password: string): Promise<"d
   const found = await consumeToken(token, "reset_password");
   if (!found) return "invalid-token";
   const passwordHash = await bcrypt.hash(parsed.data, 12);
-  await prisma.$transaction([
+  const [user] = await prisma.$transaction([
     prisma.user.update({
       where: { id: found.userId },
       data: { passwordHash, emailVerifiedAt: new Date(), sessionVersion: { increment: 1 } },
+      select: { email: true },
     }),
     prisma.emailToken.deleteMany({ where: { userId: found.userId, purpose: "reset_password" } }),
   ]);
+  // Whoever controls the inbox can always get back in, even if someone kept failing logins for
+  // this email to lock it (lib/login-guard.ts).
+  clearLoginFailuresFor(user.email);
   return "done";
 }

@@ -18,7 +18,7 @@ import {
   nextReplayStep, prefersReducedMotion, REPLAY_HOLD_MS, REPLAY_STEP_MS, replayAutoplays, WalkThrough,
 } from "@/components/walk-through";
 import { explainSteps } from "@/lib/explain";
-import { SHORTCUTS, shortcutAction } from "@/lib/shortcuts";
+import { SHORTCUTS, shortcutAction, shortcutInScope } from "@/lib/shortcuts";
 import { propagation } from "@/lib/live";
 import {
   defaultCollapsed, failurePath, neighbour, NODE_WIDTH, spanDepths, toFlow,
@@ -28,13 +28,20 @@ import { cn } from "cn";
 // Defined once, outside the component: React Flow warns if nodeTypes is a new object each render.
 const nodeTypes = { span: SpanNode, lane: LaneBand };
 
-/**
- * How long the first-draw animation styles stay on (Task 14): the longest draw is an 800 ms delay,
- * 200 ms of fade-in and 400 ms of red, so 1.5 s covers it. After that, nodes that appear on
- * expand or focus changes show up at once instead of replaying the draw.
- */
 /** A little rest after the first draw before anything else moves (the landing's autoplay). */
 const AFTER_DRAW_MS = 200;
+
+/** Where the guide's "Single-key shortcuts" switch is remembered, per browser ("off" = off). */
+const SHORTCUTS_STORAGE_KEY = "devlens:shortcuts";
+
+/** The saved shortcuts switch: on unless this browser turned it off (or on the server, or with storage blocked). */
+function readShortcutsPref(): boolean {
+  try {
+    return typeof window === "undefined" || localStorage.getItem(SHORTCUTS_STORAGE_KEY) !== "off";
+  } catch {
+    return true; // storage blocked (private mode, settings): shortcuts stay on, nothing is remembered
+  }
+}
 
 /**
  * How the graph fits its canvas. The lane layout is always three lanes tall but grows wider
@@ -467,21 +474,41 @@ export function TraceExplorer({
       goToStep(stepIndex + (action === "next" ? 1 : -1));
     };
   });
+  // WCAG 2.1.4: the single-key shortcuts can be switched off in the guide (remembered in this
+  // browser), and only act where they belong (shortcutInScope). The saved choice is read in the
+  // initializer: the switch only renders once the guide is opened (it starts closed), so the
+  // server's render and the first client render can't disagree about it.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [shortcutsOn, setShortcutsOn] = useState(readShortcutsPref);
+  const shortcutsOnRef = useRef(shortcutsOn); // read by the keydown listener, which is added once
+  function toggleShortcuts(on: boolean) {
+    shortcutsOnRef.current = on;
+    setShortcutsOn(on);
+    try {
+      localStorage.setItem(SHORTCUTS_STORAGE_KEY, on ? "on" : "off");
+    } catch {
+      // not remembered; still applies until the page is left
+    }
+  }
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
       const editable = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
       const action = shortcutAction({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, editable });
       if (!action) return;
+      const focus =
+        target && rootRef.current?.contains(target) ? "inside" : !target || target === document.body || target === document.documentElement ? "page" : "elsewhere";
+      // The landing page's explorer (autoplay) is one section of a longer page: keys only inside it.
+      if (!shortcutInScope({ focus, pageWide: !autoplay, enabled: shortcutsOnRef.current })) return;
       e.preventDefault();
       onShortcut.current(action);
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [autoplay]);
 
   return (
-    <div className="grid gap-4">
+    <div ref={rootRef} className="grid gap-4">
       {/* Row 1: the job to be done. Copy is the one filled button on the page; Download is quieter. */}
       {demo && autoplay ? null : demo ? (
         // On /demo, a reminder of what an account adds. The landing page has its own calls to action.
@@ -595,7 +622,7 @@ export function TraceExplorer({
       </div>
       )}
 
-      {helpOpen && <GraphGuide demo={demo} />}
+      {helpOpen && <GraphGuide demo={demo} shortcutsOn={shortcutsOn} onShortcutsChange={toggleShortcuts} />}
 
       {/* Phones, landing page: the current step and Replay/Stop right above the graph, seen together. */}
       {story && walk && (
@@ -764,7 +791,15 @@ export function TraceExplorer({
  * "How to read this": what each mark in the graph means, and the keyboard shortcuts. Opened from
  * the toolbar or with "?". Plain text and the same chips the graph uses, so it reads as a legend.
  */
-function GraphGuide({ demo }: { demo: boolean }) {
+function GraphGuide({
+  demo,
+  shortcutsOn,
+  onShortcutsChange,
+}: {
+  demo: boolean;
+  shortcutsOn: boolean;
+  onShortcutsChange: (on: boolean) => void;
+}) {
   // [the sample as drawn (hidden from screen readers), its name in words, what it means]
   const marks: Array<[React.ReactNode, string, string]> = [
     [<span key="l" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Server</span>, "Lane label", "Lanes (Browser, Server, Database): where each step ran."],
@@ -792,6 +827,10 @@ function GraphGuide({ demo }: { demo: boolean }) {
       </dl>
       <div className="grid content-start gap-2">
         <h2 className="font-semibold">Keyboard</h2>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={shortcutsOn} onChange={(e) => onShortcutsChange(e.target.checked)} className="size-4 accent-foreground" />
+          Single-key shortcuts
+        </label>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
           {shortcuts.map((s) => (
             <div key={s.key} className="contents">

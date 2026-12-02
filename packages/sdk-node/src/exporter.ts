@@ -132,6 +132,7 @@ export function createExporter(opts: ExporterOptions): Exporter {
           controller.abort();
           reject(new Error("DevLens export timed out"));
         }, REQUEST_TIMEOUT_MS);
+        (timeout as { unref?: () => void }).unref?.(); // a slow ingest must not keep a script or CLI running
       });
       const res = await Promise.race([request, timedOut]);
       if (res.status === 429) pausedUntil = Date.now() + RATE_LIMIT_PAUSE_MS;
@@ -158,7 +159,9 @@ export function createExporter(opts: ExporterOptions): Exporter {
       const body = `{"key":${JSON.stringify(opts.key)},"spans":[${batch.map((e) => e.json).join(",")}]}`;
       let outcome = await attempt(body);
       if (outcome === "retry") {
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+        // unref'd: if only this wait is left, the process may exit and the batch is lost, which the
+        // delivery policy allows (process exit can lose spans); it must never hold the process open.
+        await new Promise((resolve) => (setTimeout(resolve, RETRY_DELAY_MS) as { unref?: () => void }).unref?.());
         outcome = await attempt(body);
       }
       if (outcome !== "sent") dropped += batch.length;

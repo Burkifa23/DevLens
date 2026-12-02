@@ -36,6 +36,10 @@ export default defineConfig({
         EMAIL_OUTBOX_DIR: path.resolve("e2e", ".email-outbox"),
         APP_URL: state.dashboard,
         RESEND_API_KEY: "",
+        // The e2e suite expects GitHub login to be hidden, even if your own apps/dashboard/.env
+        // configures an OAuth app (Next.js would load it, and only the environment overrides it).
+        AUTH_GITHUB_ID: "",
+        AUTH_GITHUB_SECRET: "",
         DIRECT_URL: state.databaseUrl,
         DATABASE_URL: state.databaseUrl.replace("sslmode=require", "sslmode=verify-full"),
       },

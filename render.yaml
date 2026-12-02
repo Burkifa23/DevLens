@@ -4,10 +4,14 @@
 #
 # Order on first deploy:
 #   1. Create both services from this blueprint (the demo has no keys yet; it still runs).
-#   2. Open the dashboard's shell (or run locally against the production DB) and run
-#      `pnpm --filter dashboard db:seed` with DEMO_ORIGIN set: it prints the demo's keys once.
+#   2. From your own machine (free services have no shell), run `pnpm --filter dashboard db:seed`
+#      with the production DATABASE_URL, DIRECT_URL, SEED_PASSWORD and DEMO_ORIGIN passed for that
+#      one command (docs/architecture.md, "Seed the demo"). It prints the demo's keys once.
 #   3. Set NEXT_PUBLIC_DEVLENS_KEY and DEVLENS_SECRET_KEY on the demo service and redeploy it:
 #      NEXT_PUBLIC_* values are baked in at build time, so a redeploy is required.
+#
+# Every push to main migrates production during the build (the free plan has no pre-deploy step),
+# so migrations must be additive only and main only takes green CI (docs/architecture.md, 6b).
 services:
   - type: web
     name: devlens-dashboard

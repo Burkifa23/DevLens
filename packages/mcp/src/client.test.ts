@@ -89,4 +89,12 @@ describe("DevLens client", () => {
     const result = await createDevLensClient({ baseUrl: "http://x/", token: TOKEN, fetch: fn }).listFailedTraces(5);
     expect(result).toEqual({ ok: false, message: "Couldn't reach DevLens at http://x." });
   });
+
+  test("a dashboard that accepts the connection but never answers times out instead of hanging the agent", async () => {
+    // Never resolves on its own; rejects only when the client's timeout aborts it.
+    const fn = ((_: RequestInfo | URL, init?: RequestInit) =>
+      new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)))) as typeof fetch;
+    const result = await createDevLensClient({ baseUrl: "http://x", token: TOKEN, fetch: fn, timeoutMs: 50 }).listFailedTraces(5);
+    expect(result).toEqual({ ok: false, message: "Couldn't reach DevLens at http://x." });
+  });
 });

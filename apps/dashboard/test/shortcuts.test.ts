@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { shortcutAction, timeTicks } from "@/lib/shortcuts";
+import { shortcutAction, shortcutInScope, timeTicks } from "@/lib/shortcuts";
 
 const key = (k: string, extra: Partial<Parameters<typeof shortcutAction>[0]> = {}) =>
   shortcutAction({ key: k, metaKey: false, ctrlKey: false, altKey: false, editable: false, ...extra });
@@ -32,4 +32,17 @@ test("timeTicks picks round steps that cover the whole trace", () => {
     expect(ticks.length).toBeLessThanOrEqual(6);
     expect(ticks.at(-1)!).toBeLessThanOrEqual(total);
   }
+});
+
+test("single-key shortcuts only act where they belong, and can be turned off (WCAG 2.1.4)", () => {
+  // On an explorer page (pageWide): with nothing else focused, or focus inside the explorer.
+  expect(shortcutInScope({ focus: "inside", pageWide: true, enabled: true })).toBe(true);
+  expect(shortcutInScope({ focus: "page", pageWide: true, enabled: true })).toBe(true);
+  // A button or link elsewhere on the page keeps its keys.
+  expect(shortcutInScope({ focus: "elsewhere", pageWide: true, enabled: true })).toBe(false);
+  // The landing page's explorer (not pageWide) only listens while it has focus.
+  expect(shortcutInScope({ focus: "page", pageWide: false, enabled: true })).toBe(false);
+  expect(shortcutInScope({ focus: "inside", pageWide: false, enabled: true })).toBe(true);
+  // Turned off in the guide: never.
+  expect(shortcutInScope({ focus: "inside", pageWide: true, enabled: false })).toBe(false);
 });

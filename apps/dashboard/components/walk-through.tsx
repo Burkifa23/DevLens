@@ -74,7 +74,9 @@ export function WalkThrough({
   const link = sourceLinks[step.spanId];
   return (
     <aside data-testid="walk-through" aria-label="Walk-through" className="grid content-start gap-4 rounded-lg border p-4 text-sm">
-      <div aria-live="polite" className="grid gap-2">
+      {/* Announced when stepped by hand, but not while it plays by itself: the landing page loops
+          forever, and a screen reader would otherwise be interrupted every few seconds. */}
+      <div aria-live={replay?.playing ? "off" : "polite"} className="grid gap-2">
         <h2 className="flex flex-wrap items-center gap-2 break-words text-lg font-semibold">
           {step.title}
           {step.rootCause && (
@@ -88,8 +90,9 @@ export function WalkThrough({
         {step.rootCause && step.source && (
           <p className="font-mono text-xs">
             {link ? (
-              <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
+              <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
                 <PathText path={`${step.source.file}:${step.source.line}`} /> <ExternalLink aria-hidden className="size-3 shrink-0" />
+                <span className="sr-only">(opens GitHub in a new tab)</span>
               </a>
             ) : (
               <PathText path={`${step.source.file}:${step.source.line}`} />

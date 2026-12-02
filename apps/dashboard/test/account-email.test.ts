@@ -12,6 +12,7 @@ import { signUp } from "@/app/(auth)/actions";
 import { confirmEmail, requestPasswordReset, resetPassword, sendVerification } from "@/lib/account-email";
 import { prisma } from "@/lib/db";
 import { resetEmailGuard } from "@/lib/email-guard";
+import { LOGIN_FAILURES_PER_EMAIL_AND_IP, loginAllowed, recordLoginFailure, resetLoginGuard } from "@/lib/login-guard";
 import { form } from "./setup";
 
 const IP = "10.0.0.1";
@@ -87,6 +88,15 @@ test("resetPassword sets the password, confirms the email, ends every session, a
   expect(u.emailVerifiedAt).not.toBeNull();
   expect(u.sessionVersion).toBe(1);
   expect(await resetPassword(token, "another-password")).toBe("invalid-token");
+});
+
+test("a password reset unlocks an email that someone kept failing logins for", async () => {
+  resetLoginGuard();
+  for (let ip = 0; ip < 10; ip++) for (let i = 0; i < LOGIN_FAILURES_PER_EMAIL_AND_IP; i++) recordLoginFailure("a@b.co", `10.9.${ip}.1`);
+  expect(loginAllowed("a@b.co", IP)).toBe(false);
+  await requestPasswordReset("a@b.co", IP);
+  expect(await resetPassword(lastLink().token, "a-new-password")).toBe("done");
+  expect(loginAllowed("a@b.co", IP)).toBe(true);
 });
 
 test("a reset link opened in time but submitted after an hour is refused", async () => {

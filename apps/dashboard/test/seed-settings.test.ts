@@ -20,3 +20,8 @@ test("several origins can be allowed, comma-separated", () => {
     "http://localhost:3001",
   ]);
 });
+
+test("a DEMO_ORIGIN that is set but empty stops the seed instead of allowing no origins", () => {
+  // Zero allowed origins would make the dashboard reject every browser span from the demo.
+  for (const empty of ["", "  ", " , "]) expect(() => demoSeedSettings({ DEMO_ORIGIN: empty })).toThrow(/DEMO_ORIGIN is empty/);
+});

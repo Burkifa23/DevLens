@@ -6,7 +6,7 @@ import { CopyButton, KeyField } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { SettingsSection } from "@/components/settings-section";
 import { claudeCodeCommand, mcpJsonConfig } from "@/lib/mcp-setup";
-import { createReadTokenAction } from "../../actions";
+import { createReadTokenAction, revokeReadTokenAction } from "../../actions";
 
 /**
  * "Agent access (MCP)" section of the settings page (Task 12). Creates or replaces the project's
@@ -20,13 +20,33 @@ import { createReadTokenAction } from "../../actions";
 export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: string; hasToken: boolean; origin: string }) {
   const [token, setToken] = useState<string>();
   const [error, setError] = useState<string>();
+  // Which button started the request, so only that one says what it is doing.
+  const [busy, setBusy] = useState<"create" | "revoke">();
   const [pending, startTransition] = useTransition();
+  // After "Turn off", the page reloads with hasToken false; until then, trust what the action said.
+  const [revoked, setRevoked] = useState(false);
+  const active = !revoked && (hasToken || !!token);
 
   function create() {
+    setBusy("create");
     startTransition(async () => {
       const result = await createReadTokenAction(projectId);
       setToken(result.token);
       setError(result.error);
+      if (result.token) setRevoked(false);
+    });
+  }
+
+  /** Clears the token's hash: the current token stops working at once (a leak, or no agent needed). */
+  function revoke() {
+    setBusy("revoke");
+    startTransition(async () => {
+      const result = await revokeReadTokenAction(projectId);
+      setError(result.error);
+      if (!result.error) {
+        setToken(undefined);
+        setRevoked(true);
+      }
     });
   }
 
@@ -80,9 +100,11 @@ export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: stri
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {hasToken
-              ? "A read token exists. Replacing it stops the old one working immediately."
-              : "No read token yet."}
+            {active
+              ? "A read token exists. Replacing it, or turning agent access off, stops the old one working immediately."
+              : revoked
+                ? "Agent access is off: no read token works for this project."
+                : "No read token yet."}
           </p>
         )}
         {error && (
@@ -90,10 +112,15 @@ export function ReadTokenCard({ projectId, hasToken, origin }: { projectId: stri
             {error}
           </p>
         )}
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={create} disabled={pending}>
-            {pending ? "Creating…" : hasToken || token ? "Replace read token" : "Create read token"}
+            {pending && busy === "create" ? "Creating…" : active ? "Replace read token" : "Create read token"}
           </Button>
+          {active && (
+            <Button type="button" variant="ghost" onClick={revoke} disabled={pending}>
+              {pending && busy === "revoke" ? "Turning off…" : "Turn off agent access"}
+            </Button>
+          )}
         </div>
     </SettingsSection>
   );

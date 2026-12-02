@@ -10,7 +10,7 @@ import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { confirmEmail, requestPasswordReset, resetPassword, sendVerification } from "@/lib/account-email";
 import { afterResponse } from "@/lib/after-response";
-import { clientIp, loginAllowed } from "@/lib/login-guard";
+import { clientIp, loginAllowed, signUpAllowed } from "@/lib/login-guard";
 import { PasswordSchema } from "@/lib/password";
 import { requireUserId } from "@/lib/session";
 
@@ -91,7 +91,12 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
 
 /** Signup form action: creates the account, then logs straight in. */
 export async function signUpAndLogIn(prev: FormState, formData: FormData): Promise<FormState> {
-  const result = await signUp(formData, clientIp(await headers()));
+  const ip = clientIp(await headers());
+  // Limited here, in the form action, rather than in `signUp`, which tests call directly.
+  if (!signUpAllowed(ip)) {
+    return { error: "Too many sign-ups from this network. Wait 15 minutes, then try again.", email: String(formData.get("email") ?? "") };
+  }
+  const result = await signUp(formData, ip);
   return result.error ? { ...result, email: String(formData.get("email") ?? "") } : logIn(prev, formData);
 }
 

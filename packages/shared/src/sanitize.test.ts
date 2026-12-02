@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { sanitizeSpan } from "./sanitize.ts";
-import type { StoredSpan } from "./span.ts";
+import { SpanSchema, type StoredSpan } from "./span.ts";
 import { validSpan } from "./test-fixtures.ts";
 
 test("drops sensitive attribute keys", () => {
@@ -56,4 +56,18 @@ test("preserves server-derived provenance and does not mutate input", () => {
   const clean = sanitizeSpan(stored);
   expect(clean.ingestSource).toBe("server-secret");
   expect(stored.errorMessage).toBe("a@b.co");
+});
+
+// A name the schema rejects would make ingest refuse the whole batch (up to 100 spans of other
+// traces too), so the sanitizer, which both SDKs run before sending, must always leave a valid name.
+test("names are cut to the schema's 200 characters, so one long fetch URL can't sink a batch", () => {
+  const clean = sanitizeSpan({ ...validSpan, name: "fetch GET /" + "x".repeat(250) });
+  expect(clean.name).toHaveLength(200);
+  expect(SpanSchema.safeParse(clean).success).toBe(true);
+});
+
+test("an empty name gets a placeholder instead of failing the schema", () => {
+  const clean = sanitizeSpan({ ...validSpan, name: "" });
+  expect(clean.name).toBe("(unnamed span)");
+  expect(SpanSchema.safeParse(clean).success).toBe(true);
 });

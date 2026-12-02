@@ -278,7 +278,7 @@ function ClosingBand({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-/** Where to go next, and whose project this is. */
+/** Where to go next. */
 const FOOTER_LINKS = [
   { href: "/docs", label: "Docs" },
   { href: "/demo", label: "Demo" },
@@ -286,12 +286,12 @@ const FOOTER_LINKS = [
   { href: "https://www.npmjs.com/org/devlenshq", label: "npm" },
 ];
 
-/** A minimal footer: the links, and that DevLens is an MIT-licensed CS341 group project. */
+/** A minimal footer: the links, and the licence. */
 function SiteFooter() {
   return (
     <footer className="border-t">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-8 text-sm text-muted-foreground">
-        <p>DevLens · a CS341 Web Technologies group project · MIT licensed</p>
+        <p>DevLens · MIT licensed</p>
         <nav aria-label="Footer">
           <ul className="flex flex-wrap gap-x-5 gap-y-1">
             {FOOTER_LINKS.map((l) => (

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { sanitizeSpan } from "./sanitize.ts";
+import { cutText, sanitizeSpan } from "./sanitize.ts";
 import { SpanSchema, type StoredSpan } from "./span.ts";
 import { validSpan } from "./test-fixtures.ts";
 
@@ -70,4 +70,18 @@ test("an empty name gets a placeholder instead of failing the schema", () => {
   const clean = sanitizeSpan({ ...validSpan, name: "" });
   expect(clean.name).toBe("(unnamed span)");
   expect(SpanSchema.safeParse(clean).success).toBe(true);
+});
+
+test("a long name is cut at 200 without leaving half an emoji, and still fits the schema", () => {
+  const name = "a".repeat(199) + "😀tail"; // the emoji straddles the 200th unit
+  const out = sanitizeSpan({ ...validSpan, name }).name;
+  expect(out).toBe("a".repeat(199));
+  expect(out).not.toMatch(/[\uD800-\uDBFF]$/);
+  expect(SpanSchema.safeParse({ ...validSpan, name: out }).success).toBe(true);
+});
+
+test("cutText keeps whole characters and never exceeds the limit", () => {
+  expect(cutText("ab😀", 3)).toBe("ab");
+  expect(cutText("ab😀", 4)).toBe("ab😀");
+  expect(cutText("short", 200)).toBe("short");
 });

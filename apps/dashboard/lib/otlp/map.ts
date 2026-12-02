@@ -1,4 +1,4 @@
-import { SpanSchema, type Span } from "@devlenshq/shared";
+import { cutText, SpanSchema, type Span } from "@devlenshq/shared";
 import { sourceFromStacktrace } from "@/lib/otlp/stack";
 import type { OtlpAttributes, OtlpSpan, OtlpTracesRequest, OtlpValue } from "@/lib/otlp/types";
 
@@ -172,7 +172,7 @@ function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string
     id: span.spanId,
     traceId: span.traceId,
     ...(parent && { parentSpanId: parent }),
-    name: name.slice(0, 200),
+    name: cutText(name, 200),
     kind,
     startTime: isoOfNanos(start),
     durationMs: Number((end - start) / NS_PER_MS),

@@ -92,8 +92,13 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
 /** Signup form action: creates the account, then logs straight in. */
 export async function signUpAndLogIn(prev: FormState, formData: FormData): Promise<FormState> {
   const ip = clientIp(await headers());
-  // Limited here, in the form action, rather than in `signUp`, which tests call directly.
-  if (!signUpAllowed(ip)) {
+  // Limited here, in the form action, rather than in `signUp`, which tests call directly. Only
+  // attempts that pass the form's checks count: they are the ones that cost a bcrypt hash.
+  const valid = SignUpSchema.safeParse({
+    email: String(formData.get("email") ?? "").trim(),
+    password: String(formData.get("password") ?? ""),
+  }).success;
+  if (valid && !signUpAllowed(ip)) {
     return { error: "Too many sign-ups from this network. Wait 15 minutes, then try again.", email: String(formData.get("email") ?? "") };
   }
   const result = await signUp(formData, ip);

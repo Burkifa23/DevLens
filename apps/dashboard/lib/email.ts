@@ -23,6 +23,22 @@ export type Email = { to: string; subject: string; text: string; html: string };
 /** How long to wait for Resend before giving up: sign-up and Forgot password wait on the send. */
 export const EMAIL_TIMEOUT_MS = 5000;
 
+/**
+ * Resend's own reason for refusing an email (e.g. ` (validation_error: Invalid \`from\` field…)`),
+ * so the log says what to fix, not only the status. Email addresses are hidden, because logs
+ * never hold personal data, and the message is cut to 200 characters. Empty if the body isn't
+ * Resend's JSON error.
+ */
+async function resendReason(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { name?: unknown; message?: unknown };
+    const text = [body.name, body.message].filter((v): v is string => typeof v === "string").join(": ");
+    return text ? ` (${text.replace(/[^\s"'<>()]+@[^\s"'<>()]+/g, "[email]").slice(0, 200)})` : "";
+  } catch {
+    return "";
+  }
+}
+
 /** The sender when `EMAIL_FROM` isn't set: the verified Resend domain. */
 const DEFAULT_FROM = "DevLens <noreply@devlenshq.dev>";
 
@@ -45,7 +61,7 @@ export async function sendEmail(email: Email, env: Env = process.env, timeoutMs:
         body: JSON.stringify({ from: env.EMAIL_FROM || DEFAULT_FROM, to: [email.to], subject: email.subject, text: email.text, html: email.html }),
       });
       if (res.ok) return "sent";
-      console.error(`[email] Resend refused the email: HTTP ${res.status}`);
+      console.error(`[email] Resend refused the email: HTTP ${res.status}${await resendReason(res)}`);
       return "failed";
     }
     if (env.EMAIL_OUTBOX_DIR) {

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The DevLens mark (components/wordmark.tsx) on a dark tile, so it reads on light and dark tab bars. -->
+  <rect width="64" height="64" rx="14" fill="#0a0a0a"/>
+  <g transform="translate(7 7) scale(2.1)" fill="none" stroke-linecap="round">
+    <circle cx="10.5" cy="10.5" r="8" stroke="#fafafa" stroke-width="2"/>
+    <path d="M16.3 16.3 21 21" stroke="#fafafa" stroke-width="2.4"/>
+    <path d="M5.5 7.5h3.5" stroke="#43b2e1" stroke-width="2.2"/>
+    <path d="M9 10.5h3.5" stroke="#ab91f2" stroke-width="2.2"/>
+    <path d="M12.5 13.5h1" stroke="#e8a95c" stroke-width="2.2"/>
+    <circle cx="15.2" cy="13.5" r="1.4" fill="#fafafa"/>
+  </g>
+</svg>

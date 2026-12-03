@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+
 /**
  * The documentation's pages, in reading order. One list drives the sidebar, the
  * previous/next links at the bottom of each page and the tests, so adding a page is one line.
@@ -19,4 +21,19 @@ export function docNeighbours(href: string): { prev: DocPage | null; next: DocPa
   const i = DOCS.findIndex((d) => d.href === href);
   if (i === -1) return { prev: null, next: null };
   return { prev: DOCS[i - 1] ?? null, next: DOCS[i + 1] ?? null };
+}
+
+/**
+ * A docs page's metadata from its entry above: the title, the summary as the search-result
+ * description, and the page's own canonical URL. Throws for a page missing from `DOCS`, so a new
+ * page can't ship without a summary.
+ */
+export function docMetadata(href: string): Metadata {
+  const doc = DOCS.find((d) => d.href === href);
+  if (!doc) throw new Error(`${href} is not in DOCS (lib/docs-nav.ts)`);
+  return {
+    title: href === "/docs" ? "Docs" : `${doc.title} · Docs`,
+    description: doc.summary,
+    alternates: { canonical: href },
+  };
 }

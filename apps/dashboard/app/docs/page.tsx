@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage, H2 } from "@/components/doc-page";
-import { DOCS } from "@/lib/docs-nav";
+import { DOCS, docMetadata } from "@/lib/docs-nav";
 
-export const metadata: Metadata = { title: "Docs", description: "How DevLens traces a failure from the click to the database." };
+export const metadata: Metadata = docMetadata("/docs");
 
 /** /docs: what DevLens is, the three pieces, and where to go next. */
 export default function DocsOverview() {

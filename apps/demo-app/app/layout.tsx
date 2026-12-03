@@ -5,6 +5,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "DevLens demo app",
   description: "A small registration app with intentional bugs, instrumented with DevLens.",
+  // It fails on purpose, so keep it out of search results; people reach it from devlenshq.dev.
+  robots: { index: false, follow: false },
 };
 
 /** Root layout: starts the DevLens browser SDK on every page. */

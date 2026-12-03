@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { docMetadata } from "@/lib/docs-nav";
 import Link from "next/link";
 import { DocPage, H2 } from "@/components/doc-page";
 import { SHORTCUTS } from "@/lib/shortcuts";
 
-export const metadata: Metadata = { title: "Reading a trace · Docs" };
+export const metadata: Metadata = docMetadata("/docs/reading-a-trace");
 
 /** /docs/reading-a-trace: the trace list, the verdict, the graph's marks, the walk-through, the timeline. */
 export default function ReadingATrace() {

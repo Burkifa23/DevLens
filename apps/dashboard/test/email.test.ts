@@ -81,3 +81,23 @@ test("in production, a Resend key without APP_URL sends nothing rather than loca
   expect(JSON.stringify(error.mock.calls)).not.toContain("you@example.com");
   error.mockRestore();
 });
+
+test("a refused email logs Resend's reason, without any email address in it", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      new Response(JSON.stringify({ statusCode: 400, name: "validation_error", message: "Invalid `from` field: \"noreply@devlenshq.dev\" for you@example.com" }), {
+        status: 400,
+      }),
+    ),
+  );
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await sendEmail(mail, { RESEND_API_KEY: "re_test" })).toBe("failed");
+  const logged = JSON.stringify(error.mock.calls);
+  expect(logged).toContain("HTTP 400");
+  expect(logged).toContain("validation_error");
+  expect(logged).toContain("Invalid `from` field");
+  expect(logged).not.toContain("you@example.com");
+  expect(logged).not.toContain("noreply@devlenshq.dev");
+  error.mockRestore();
+});

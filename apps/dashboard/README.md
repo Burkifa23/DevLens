@@ -452,6 +452,7 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | Path | Role |
 |---|---|
 | `app/opengraph-image.tsx` | The link-preview image |
+| `app/icon.svg`, `app/favicon.ico`, `app/apple-icon.png` | The favicon: the `LensMark` (`components/wordmark.tsx`) on a dark tile, so it reads on light and dark tab bars. `favicon.ico` (16/32/48 px) is for browsers without SVG icons; the Apple icon is full-bleed because iOS rounds the corners itself |
 | `app/robots.ts`, `app/sitemap.ts` | `/robots.txt` and `/sitemap.xml` |
 | `lib/docs-nav.ts` | `docMetadata` for each docs page |
 | `test/seo.test.ts` | robots, sitemap and docs metadata |

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { docMetadata } from "@/lib/docs-nav";
 import Link from "next/link";
 import { DocPage, H2 } from "@/components/doc-page";
 import { CodeBlock } from "@/components/setup-snippets";
 import { claudeCodeCommand, mcpJsonConfig } from "@/lib/mcp-setup";
 import { requestOrigin } from "@/lib/request-origin";
 
-export const metadata: Metadata = { title: "Handing off to AI · Docs" };
+export const metadata: Metadata = docMetadata("/docs/ai-agents");
 
 /** A trimmed example of the exported JSON, matching `InvestigationContext` in lib/context.ts. */
 const CONTEXT_EXAMPLE = `{

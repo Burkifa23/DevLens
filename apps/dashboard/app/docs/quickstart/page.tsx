@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { docMetadata } from "@/lib/docs-nav";
 import Link from "next/link";
 import { DocPage, H2 } from "@/components/doc-page";
 import { ConnectBackend } from "@/components/connect-backend";
 import { CodeBlock } from "@/components/setup-snippets";
 import { requestOrigin } from "@/lib/request-origin";
 
-export const metadata: Metadata = { title: "Quickstart · Docs" };
+export const metadata: Metadata = docMetadata("/docs/quickstart");
 
 /** `configure` with the deployed commit, which source links need. */
 const COMMIT_SNIPPET = `configure({

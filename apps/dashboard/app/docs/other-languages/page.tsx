@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { docMetadata } from "@/lib/docs-nav";
 import Link from "next/link";
 import { DocPage, H2 } from "@/components/doc-page";
 import { ConnectBackend } from "@/components/connect-backend";
 import { requestOrigin } from "@/lib/request-origin";
 
-export const metadata: Metadata = { title: "Connect a backend · Docs" };
+export const metadata: Metadata = docMetadata("/docs/other-languages");
 
 /**
  * /docs/other-languages: sending traces from any backend through OpenTelemetry (OTLP), how the

@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
 import { Wordmark } from "@/components/wordmark";
+
+// Log in, sign up and the email-link pages: reachable, but nothing to show in search results.
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 
 /** Centered single-card layout for /login and /signup. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {

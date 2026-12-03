@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { AskAgent } from "@/components/ask-agent";
@@ -10,6 +11,19 @@ import { buttonVariants } from "@/components/ui/button";
 import { demoTrace } from "@/lib/demo-trace";
 import { agentSetupPrompt, claudeCodeCommand } from "@/lib/mcp-setup";
 import { requestOrigin } from "@/lib/request-origin";
+
+/** The landing page's search and link-preview text; the layout supplies the image. */
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "DevLens",
+    locale: "en_GB",
+    url: "/",
+    title: "DevLens: follow a failure from the click to the database",
+    description: "Trace each request from the browser through your server to the database query that broke, and hand the evidence to your AI coding agent.",
+  },
+};
 
 /** The three "how it works" steps under the hero. */
 const HOW_IT_WORKS = [

@@ -438,6 +438,29 @@ The database stores a trace as a flat list of spans. Task 9 turns that list into
 | `app/docs/**/page.tsx` | The six pages |
 | `test/docs-nav.test.ts`, `e2e/demo.spec.ts` | Navigation order; the docs read front to back signed out |
 
+## Search and link previews
+
+### How it works
+
+1. **Link previews first.** DevLens is mostly found through shared links, so every page carries Open Graph and X/Twitter tags. `app/opengraph-image.tsx` draws the 1200×630 preview at build time (the failing path from the click to `DemoUser.create P2002`, in the lanes' colours), and Next.js attaches it to every page. Each page's preview title follows its own `<title>`.
+2. **One address.** `metadataBase` in `app/layout.tsx` is `APP_URL` (`https://devlenshq.dev` in production), so canonical and image URLs are absolute there, and the `www` address redirects to it. Canonicals are set per public page (landing, `/demo`, each docs page), never in a layout: a layout's canonical would be inherited by every page below it.
+3. **What search engines see.** `app/robots.ts` allows the public pages and blocks `/api/`, `/projects` and `/account`. `app/sitemap.ts` lists the landing page, `/demo` and every page in `DOCS`. The login, sign-up and email-link pages are crawlable but marked `noindex` (`(auth)/layout.tsx`). The demo app is `noindex` too: it fails on purpose.
+4. **Docs descriptions come from the docs list.** `docMetadata(href)` turns each `DOCS` entry's summary into the page's search description, and throws for a page missing from the list.
+
+### Key files
+
+| Path | Role |
+|---|---|
+| `app/opengraph-image.tsx` | The link-preview image |
+| `app/robots.ts`, `app/sitemap.ts` | `/robots.txt` and `/sitemap.xml` |
+| `lib/docs-nav.ts` | `docMetadata` for each docs page |
+| `test/seo.test.ts` | robots, sitemap and docs metadata |
+
+### Viva questions
+
+- **Why not put the canonical URL in the root layout?** Metadata is inherited: every page would declare the home page as its canonical, telling search engines to drop them all.
+- **Why is the login page `noindex` but not blocked in robots.txt?** A crawler that's blocked never sees the `noindex`, and can still list the bare URL from links elsewhere. Letting it read the page is what keeps it out of results.
+
 ## Responsive layout
 
 `e2e/responsive.spec.ts` opens every page (signed out and signed in, including a trace with deliberately long names, its timeline and its guide) at 320, 390, 768, 1024 and 1440 px and fails if any page scrolls sideways, naming the elements that stick out. It caught four real bugs when it was added: the public header at 320 px, the docs sidebar row widening the page, code-block labels, and a long file name in the failure verdict. The general fix is `grid-cols-1` (a `minmax(0, 1fr)` track) on page grids, so one long word or code line can't widen the whole column; long names wrap with `overflow-wrap: anywhere`.

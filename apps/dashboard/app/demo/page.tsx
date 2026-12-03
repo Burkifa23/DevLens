@@ -4,7 +4,11 @@ import { FailureVerdict } from "@/components/failure-verdict";
 import { TraceExplorer } from "@/components/trace-explorer";
 import { demoTrace } from "@/lib/demo-trace";
 
-export const metadata: Metadata = { title: "Demo" };
+export const metadata: Metadata = {
+  title: "Demo",
+  description: "Explore a real failed request in DevLens: from the click, through the server, to the database error. No sign-up.",
+  alternates: { canonical: "/demo" },
+};
 
 /**
  * /demo — the trace explorer on a bundled sample failure, open to everyone.

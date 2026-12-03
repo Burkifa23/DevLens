@@ -133,6 +133,8 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
 
 **2. Create the services**
 - [ ] In Railway, on the **Hobby** plan ($5 a month, including $5 of usage): New project → Deploy from GitHub repo → this repository. Add a second service from the same repository, so there are two. Name them `devlens-dashboard` and `devlens-demo`.
+- [ ] Railway's GitHub app can read the repository: each service's Settings → Source shows the branch list. "Could not load branches" means the repository's **owner** must grant the Railway app access to it (GitHub → Settings → Applications → Railway → Repository access). Until then, pushes to `main` don't deploy. Never click **Eject**: it copies the repository, and Railway would deploy from the copy.
+- [ ] Railway builds as soon as a repository is connected, before any settings exist. That first build fails with "No start command detected". Expected: fill in the settings and variables below, then deploy.
 - [ ] In each service's **Settings**. Leave the root directory empty: the pnpm workspace builds from the repository root. Railway's builder (Railpack) runs `pnpm install` itself before the build command.
 
   | Setting | devlens-dashboard | devlens-demo |
@@ -145,19 +147,22 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
   | Serverless | **off** | **off** |
 
   `next start` listens on the `PORT` Railway sets. Serverless (app sleeping) stays off so nobody meets a cold start.
+
+  Settings and variable changes are **staged**: apply them with **Deploy** on the "staged changes" bar. **Redeploy** on an old deployment rebuilds it with that deployment's *old* settings, so a failed first build fails again the same way.
 - [ ] Variables on **devlens-dashboard**:
   - `NODE_OPTIONS`: `--enable-source-maps`.
   - `DATABASE_URL`: the pooled URL, ending `?sslmode=verify-full&channel_binding=require`.
   - `DIRECT_URL`: the direct URL, ending `?sslmode=require&connect_timeout=15`. Neon's free tier can take more than 5 s to wake up.
-  - `AUTH_SECRET`: a new random value (`openssl rand -base64 32`).
+  - `AUTH_SECRET`: a new random value (`openssl rand -base64 32`, run in your own terminal).
   - `AUTH_URL` and `APP_URL`: `https://devlenshq.dev`. Never the `up.railway.app` address: emailed links and the GitHub callback are built from these.
   - `RESEND_API_KEY`: a **production** key with Sending access only, restricted to `devlenshq.dev`. Don't reuse the local development key.
-  - `EMAIL_FROM`: `DevLens <noreply@devlenshq.dev>`.
+  - `EMAIL_FROM`: leave it unset; the default is `DevLens <noreply@devlenshq.dev>`. If you do set it, type it without quotes: Resend refuses a malformed sender with HTTP 400.
   - `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET`: from a **production** GitHub OAuth app (step 5). Leave them unset to deploy without GitHub login.
-  - `SEED_PASSWORD`: a long random password for `demo@devlens.test`.
-  - `DEMO_ORIGIN`: `https://demo.devlenshq.dev`.
+
+  `SEED_PASSWORD` and `DEMO_ORIGIN` are **not** set here: only the seed reads them, and it runs from your own machine (step 4).
 - [ ] Variables on **devlens-demo**: `NODE_OPTIONS=--enable-source-maps`, its own `DATABASE_URL` and `DIRECT_URL` (database `demo`), and `NEXT_PUBLIC_DEVLENS_ENDPOINT=https://devlenshq.dev/api/ingest`. The two keys come in step 4. Railway sets `RAILWAY_GIT_COMMIT_SHA` itself, which turns on GitHub source links.
 - [ ] The first deploy log of each service shows `pnpm install`, then the build, then the migration ("No pending migrations" or the list applied).
+- [ ] Each service gets a public address: Settings → Networking → **Generate Domain**. `https://<service>.up.railway.app/api/health` returns `{ "ok": true, "db": "up" }`.
 
 **3. Domains and TLS**
 - [ ] In each service's Settings → Networking, add the custom domain: `devlenshq.dev` on the dashboard and `demo.devlenshq.dev` on the demo. Railway shows the DNS records for each.
@@ -167,8 +172,8 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
   - any TXT verification record Railway lists;
   - optionally `www` → the dashboard, with a redirect rule to `devlenshq.dev`.
 
-  Delete any other `A` or `AAAA` record on `@` and `demo`.
-- [ ] Every record is **DNS only** (grey cloud). This matters for security as well as TLS: with Cloudflare's proxy on, Railway would see Cloudflare's addresses, and the login limits would count everyone as a few clients. If the proxy is ever turned on, revisit `clientIp` (`lib/login-guard.ts`) and set Cloudflare's SSL/TLS mode to **Full (strict)**, never "Flexible".
+  Delete any other `A` or `AAAA` record on `@` and `demo`. Cloudflare may add new records **proxied** (orange cloud): switch each to DNS only.
+- [ ] Every record is **DNS only** (grey cloud). Check: `curl -sI https://devlenshq.dev/api/health` shows `server: railway-…`, not `server: cloudflare`. This matters for security as well as TLS: with Cloudflare's proxy on, Railway would see Cloudflare's addresses, and the login limits would count everyone as a few clients. If the proxy is ever turned on, revisit `clientIp` (`lib/login-guard.ts`) and set Cloudflare's SSL/TLS mode to **Full (strict)**, never "Flexible".
 - [ ] Wait until Railway shows both domains as verified with a certificate issued. Railway issues and renews free Let's Encrypt certificates itself.
 - [ ] Nothing else to do for TLS:
   - `.dev` is on the browsers' HSTS preload list, so browsers only ever use HTTPS for it.
@@ -185,7 +190,7 @@ Production lives at `https://devlenshq.dev` (dashboard) and `https://demo.devlen
   Remove-Item Env:DATABASE_URL, Env:DIRECT_URL, Env:SEED_PASSWORD, Env:DEMO_ORIGIN
   ```
 
-  (In bash: `DATABASE_URL=… DIRECT_URL=… SEED_PASSWORD=… DEMO_ORIGIN=https://demo.devlenshq.dev pnpm --filter dashboard db:seed`.) It prints the demo project's keys **once**. `DEMO_ORIGIN` must be the demo's real origin: the seed stops if it is set but empty, because a project with no allowed origins rejects every browser span.
+  (In bash: `DATABASE_URL=… DIRECT_URL=… SEED_PASSWORD=… DEMO_ORIGIN=https://demo.devlenshq.dev pnpm --filter dashboard db:seed`. Single-quote the URLs: they contain `&` and `?`.) A warning about `sslmode=require` changing meaning in a future Postgres driver is harmless today. It prints the demo project's keys **once**. `DEMO_ORIGIN` must be the demo's real origin: the seed stops if it is set but empty, because a project with no allowed origins rejects every browser span.
 - [ ] On **devlens-demo**, set `NEXT_PUBLIC_DEVLENS_KEY` (the `pk_…` key) and `DEVLENS_SECRET_KEY` (the `sk_…` key), then **redeploy**. `NEXT_PUBLIC_*` values are baked in at build time.
 
 **5. GitHub login (optional)**

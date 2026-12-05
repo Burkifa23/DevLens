@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript (strict), Next.js App Router, React, Tailwind CSS, PostgreSQL 16, Prisma, Auth.js v5 (Credentials + bcryptjs), zod, `@xyflow/react` + `@dagrejs/dagre`, Vitest, Playwright, pnpm workspaces, Docker Compose (local Postgres), GitHub Actions.
 
-**Authority:** `AGENTS.md` → `docs/architecture.md` → this plan. `chat.md` is historical only. Resolve conflicts before implementation; update affected interfaces, fixtures and tests together.
+**Authority:** `AGENTS.md` → `docs/architecture.md` → this plan. `chat.md` was historical only (removed 2026-12-05; it remains in git history). Resolve conflicts before implementation; update affected interfaces, fixtures and tests together.
 
 ## Global Constraints
 

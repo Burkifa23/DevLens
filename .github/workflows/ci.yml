@@ -64,6 +64,8 @@ jobs:
 
       - run: pnpm typecheck
       - run: pnpm lint
+      # Code stays in Prettier's format (100-character lines), so quiz snippets and reviews read cleanly.
+      - run: pnpm format:check
       - run: pnpm test
 
       # End to end: production builds of both apps on ports 3100/3101 against devlens_test,

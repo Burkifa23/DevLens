@@ -10,8 +10,8 @@ const TRACE_ID = /^[0-9a-f]{32}$/;
 
 /**
  * `GET /api/projects/:projectId/traces/:traceId/context?spans=id1,id2&format=markdown`: the AI
- * investigation context for one trace, for a signed-in dashboard user. "Download JSON" gets the JSON;
- * "Copy … for AI" adds `format=markdown` and gets a prompt that wraps that same JSON.
+ * investigation context for one trace, for a signed-in dashboard user. "Download JSON" gets the
+ * JSON; "Copy … for AI" adds `format=markdown` and gets a prompt that wraps that same JSON.
  * (Agents use the token-authenticated twin, `/api/v1/traces/:traceId/context`, Task 12.)
  *
  * Checks run in this order, so nothing about a trace leaks before the caller is allowed to see it:
@@ -27,7 +27,10 @@ const TRACE_ID = /^[0-9a-f]{32}$/;
  * The repo URL comes from the project record, never from the caller, and so does provenance.
  * No CORS headers are sent, so other websites can't read the export with the user's cookies.
  */
-export async function GET(req: Request, { params }: { params: Promise<{ projectId: string; traceId: string }> }) {
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ projectId: string; traceId: string }> },
+) {
   const userId = (await auth())?.user?.id;
   if (!userId) return noStoreJson({ error: "Not signed in" }, 401);
 

@@ -11,5 +11,8 @@ export type RegistrationInput = { email: string; name: string };
  * line 14: the dashboard's test fixture (Task 9) expects `registration.ts:14`.
  */
 export async function registerUser(input: RegistrationInput): Promise<{ id: string }> {
-  return await prisma.demoUser.create({ data: { email: input.email, name: input.name }, select: { id: true } });
+  return await prisma.demoUser.create({
+    data: { email: input.email, name: input.name },
+    select: { id: true },
+  });
 }

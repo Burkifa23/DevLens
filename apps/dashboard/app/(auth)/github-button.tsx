@@ -19,15 +19,20 @@ export function GitHubButton() {
         <StackLogo slug="github" className="size-4" /> Continue with GitHub
       </Button>
       <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
-        <span className="h-px flex-1 bg-border" /> or with email <span className="h-px flex-1 bg-border" />
+        <span className="h-px flex-1 bg-border" /> or with email{" "}
+        <span className="h-px flex-1 bg-border" />
       </div>
     </form>
   );
 }
 
-/** What an error from the GitHub round trip means, in words (Auth.js sends `?error=` back to /login). */
+/**
+ * What an error from the GitHub round trip means, in words (Auth.js sends `?error=` back to
+ * /login).
+ */
 export const LOGIN_ERRORS: Record<string, string> = {
-  AccessDenied: "GitHub login needs a verified primary email on your GitHub account. Verify it on GitHub, then try again.",
+  AccessDenied:
+    "GitHub login needs a verified primary email on your GitHub account. Verify it on GitHub, then try again.",
   OAuthCallbackError: "GitHub login was cancelled or didn't complete. Try again.",
   Configuration: "Login is misconfigured on this server. Try email and password instead.",
 };

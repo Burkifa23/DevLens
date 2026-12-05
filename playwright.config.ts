@@ -10,7 +10,8 @@ import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const STATE = "e2e/.state.json";
-if (!existsSync(STATE)) throw new Error(`${STATE} is missing: run the e2e tests with \`pnpm e2e\`, which prepares it.`);
+if (!existsSync(STATE))
+  throw new Error(`${STATE} is missing: run the e2e tests with \`pnpm e2e\`, which prepares it.`);
 const state = JSON.parse(readFileSync(STATE, "utf8"));
 
 // The pnpm that launched us (also works when pnpm isn't on PATH, e.g. run through npx).
@@ -65,7 +66,10 @@ export default defineConfig({
       command: "node e2e/fixtures/server.mts",
       url: state.fixtureApp,
       reuseExistingServer: false,
-      env: { DEVLENS_ENDPOINT: `${state.dashboard}/api/ingest`, DEVLENS_PUBLIC_KEY: state.publicKey },
+      env: {
+        DEVLENS_ENDPOINT: `${state.dashboard}/api/ingest`,
+        DEVLENS_PUBLIC_KEY: state.publicKey,
+      },
     },
     // Opt-in (needs Python 3.12+): a Flask backend instrumented with OpenTelemetry, sending to the
     // dashboard's OTLP endpoint, behind a page running the browser SDK (e2e/otlp.spec.ts).
@@ -76,7 +80,11 @@ export default defineConfig({
             url: "http://localhost:3104/health",
             timeout: 300_000, // the first run creates a venv and installs requirements.txt
             reuseExistingServer: false,
-            env: { DEVLENS_DASHBOARD: state.dashboard, DEVLENS_PUBLIC_KEY: state.publicKey, DEVLENS_SECRET_KEY: state.secretKey },
+            env: {
+              DEVLENS_DASHBOARD: state.dashboard,
+              DEVLENS_PUBLIC_KEY: state.publicKey,
+              DEVLENS_SECRET_KEY: state.secretKey,
+            },
           },
         ]
       : []),

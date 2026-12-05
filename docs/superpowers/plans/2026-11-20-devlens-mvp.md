@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript (strict), Next.js App Router, React, Tailwind CSS, PostgreSQL 16, Prisma, Auth.js v5 (Credentials + bcryptjs), zod, `@xyflow/react` + `@dagrejs/dagre`, Vitest, Playwright, pnpm workspaces, Docker Compose (local Postgres), GitHub Actions.
 
-**Authority:** `AGENTS.md` → `docs/architecture.md` → this plan. `chat.md` is historical only. Resolve conflicts before implementation; update affected interfaces, fixtures and tests together.
+**Authority:** `AGENTS.md` → `docs/architecture.md` → this plan. `chat.md` was historical only (removed 2026-12-05; it remains in git history). Resolve conflicts before implementation; update affected interfaces, fixtures and tests together.
 
 ## Global Constraints
 
@@ -24,7 +24,7 @@
 - The browser may only ever hold the **public** key; the public key may only submit spans with `kind: "browser"` with an allowed Origin header. This is browser policy, not client authentication: non-browser clients can forge Origin and fabricate browser spans/trace IDs. Server SDK uses the **secret** key. Secret keys are stored hashed (SHA-256) and shown once.
 - **Documentation is part of done** (the viva is 50% of the grade — every member must be able to explain every file):
   - Every exported function, type and React component gets a TSDoc comment: what it does, why it exists, and any non-obvious rule it enforces (e.g. "public key may only submit browser spans — see Security model").
-  - Inline comments explain *why*, never restate *what*. Every security check and every `ponytail:` shortcut is commented.
+  - Inline comments explain *why*, never restate *what*. Every security check and every deliberate shortcut (marked `Deliberate shortcut:`, formerly `ponytail:`) is commented.
   - Each task updates the README named in the Documentation map below with three sections for its part: **How it works** (short prose, the flow in order), **Key files** (path → one-line role), **Viva questions** (3–5 questions with short answers a member must be able to give).
   - If a task changes the end-to-end flow, data model, or security model, it updates `docs/architecture.md` in the same commit.
   - A task's reviewer rejects it if any of the above is missing.

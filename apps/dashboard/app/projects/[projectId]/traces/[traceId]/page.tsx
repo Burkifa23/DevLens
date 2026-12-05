@@ -23,7 +23,11 @@ export const metadata: Metadata = { title: "Trace" };
  * `server-secret` spans, because anyone with the public key can claim any file and line.
  * "Newer failure" / "Older failure" link to the neighbouring failed traces (`adjacentFailures`).
  */
-export default async function TracePage({ params }: { params: Promise<{ projectId: string; traceId: string }> }) {
+export default async function TracePage({
+  params,
+}: {
+  params: Promise<{ projectId: string; traceId: string }>;
+}) {
   const userId = await requireUserId();
   const { projectId, traceId } = await params;
   const project = await getOwnedProject(userId, projectId);
@@ -42,7 +46,8 @@ export default async function TracePage({ params }: { params: Promise<{ projectI
 
   const start = (s: StoredSpan) => Date.parse(s.startTime);
   const root = traceRoot(spans);
-  const durationMs = Math.max(...spans.map((s) => start(s) + s.durationMs)) - Math.min(...spans.map(start));
+  const durationMs =
+    Math.max(...spans.map((s) => start(s) + s.durationMs)) - Math.min(...spans.map(start));
   const failed = spans.some((s) => s.status === "error");
   // Step through failures one after another without going back to the list.
   const { newer, older } = await adjacentFailures(project.id, traceId);
@@ -51,33 +56,41 @@ export default async function TracePage({ params }: { params: Promise<{ projectI
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
-        <Link href="/projects" className="hover:text-foreground">
-          Projects
-        </Link>{" "}
-        /{" "}
-        <Link href={`/projects/${project.id}`} className="hover:text-foreground">
-          {project.name}
-        </Link>{" "}
-        / <span className="text-foreground">Trace</span>
-      </nav>
-      {(newer || older) && (
-        <nav aria-label="Other failures" className="flex items-center gap-4 text-sm">
-          {newer && (
-            <Link href={traceHref(newer)} className="inline-flex items-center gap-1 no-underline hover:underline">
-              <ChevronLeft aria-hidden className="size-4" /> Newer failure
-            </Link>
-          )}
-          {older && (
-            <Link href={traceHref(older)} className="inline-flex items-center gap-1 no-underline hover:underline">
-              Older failure <ChevronRight aria-hidden className="size-4" />
-            </Link>
-          )}
+        <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+          <Link href="/projects" className="hover:text-foreground">
+            Projects
+          </Link>{" "}
+          /{" "}
+          <Link href={`/projects/${project.id}`} className="hover:text-foreground">
+            {project.name}
+          </Link>{" "}
+          / <span className="text-foreground">Trace</span>
         </nav>
-      )}
+        {(newer || older) && (
+          <nav aria-label="Other failures" className="flex items-center gap-4 text-sm">
+            {newer && (
+              <Link
+                href={traceHref(newer)}
+                className="inline-flex items-center gap-1 no-underline hover:underline"
+              >
+                <ChevronLeft aria-hidden className="size-4" /> Newer failure
+              </Link>
+            )}
+            {older && (
+              <Link
+                href={traceHref(older)}
+                className="inline-flex items-center gap-1 no-underline hover:underline"
+              >
+                Older failure <ChevronRight aria-hidden className="size-4" />
+              </Link>
+            )}
+          </nav>
+        )}
       </div>
       <header className="grid gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{root.name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+          {root.name}
+        </h1>
         <FailureVerdict spans={spans} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>

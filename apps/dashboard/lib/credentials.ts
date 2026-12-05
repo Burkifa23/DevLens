@@ -24,7 +24,10 @@ export type VerifiedUser = { id: string; email: string; sessionVersion: number }
  * emails exist), or "rate-limited" when that email or IP has failed too often (lib/login-guard.ts).
  * A rate-limited attempt doesn't even run bcrypt.
  */
-export async function verifyCredentials(raw: unknown, ip: string): Promise<VerifiedUser | null | "rate-limited"> {
+export async function verifyCredentials(
+  raw: unknown,
+  ip: string,
+): Promise<VerifiedUser | null | "rate-limited"> {
   const parsed = CredentialsSchema.safeParse(raw);
   if (!parsed.success) return null;
   const { email, password } = parsed.data;

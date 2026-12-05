@@ -1,0 +1,17 @@
+# Prettier formats code only; prose (Markdown) and generated or vendored files are left alone.
+*.md
+*.yml
+*.yaml
+*.json
+*.css
+pnpm-lock.yaml
+node_modules
+.next
+dist
+test-results
+playwright-report
+**/generated/**
+e2e/fixtures/python-otel/.venv
+e2e/fixtures/python-otel/static
+.codex
+.superpowers

@@ -17,7 +17,10 @@ export type SpanStatus = z.infer<typeof SpanStatusSchema>;
 
 // W3C Trace Context forbids all-zero ids, so we reject them here too.
 const hexId = (length: number) =>
-  z.string().regex(new RegExp(`^[0-9a-f]{${length}}$`)).refine((v) => /[1-9a-f]/.test(v), "all-zero id");
+  z
+    .string()
+    .regex(new RegExp(`^[0-9a-f]{${length}}$`))
+    .refine((v) => /[1-9a-f]/.test(v), "all-zero id");
 
 /** 16 lowercase hex chars (8 random bytes), as in a `traceparent` parent-id. */
 export const SpanIdSchema = hexId(16);
@@ -47,7 +50,10 @@ export const SpanSchema = z.strictObject({
   status: SpanStatusSchema,
   errorMessage: z.string().max(8000).optional(),
   source: z
-    .strictObject({ file: z.string().min(1).max(500), line: z.number().int().positive().max(2_147_483_647) })
+    .strictObject({
+      file: z.string().min(1).max(500),
+      line: z.number().int().positive().max(2_147_483_647),
+    })
     .optional(),
   attributes: z
     .record(z.string().min(1).max(64), AttributeValueSchema)

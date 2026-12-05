@@ -9,10 +9,20 @@ import path from "node:path";
 import bcrypt from "bcryptjs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { signUp } from "@/app/(auth)/actions";
-import { confirmEmail, requestPasswordReset, resetPassword, sendVerification } from "@/lib/account-email";
+import {
+  confirmEmail,
+  requestPasswordReset,
+  resetPassword,
+  sendVerification,
+} from "@/lib/account-email";
 import { prisma } from "@/lib/db";
 import { resetEmailGuard } from "@/lib/email-guard";
-import { LOGIN_FAILURES_PER_EMAIL_AND_IP, loginAllowed, recordLoginFailure, resetLoginGuard } from "@/lib/login-guard";
+import {
+  LOGIN_FAILURES_PER_EMAIL_AND_IP,
+  loginAllowed,
+  recordLoginFailure,
+  resetLoginGuard,
+} from "@/lib/login-guard";
 import { form } from "./setup";
 
 const IP = "10.0.0.1";
@@ -25,7 +35,11 @@ beforeEach(async () => {
   vi.stubEnv("RESEND_API_KEY", "");
   vi.stubEnv("EMAIL_OUTBOX_DIR", outbox);
   vi.stubEnv("APP_URL", "https://devlenshq.dev");
-  userId = (await prisma.user.create({ data: { email: "a@b.co", passwordHash: await bcrypt.hash("old-password-1", 4) } })).id;
+  userId = (
+    await prisma.user.create({
+      data: { email: "a@b.co", passwordHash: await bcrypt.hash("old-password-1", 4) },
+    })
+  ).id;
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -40,7 +54,9 @@ function emails(): Array<{ to: string; text: string }> {
 }
 /** The link in the newest email, and its token. */
 function lastLink(): { url: string; token: string } {
-  const url = emails().at(-1)!.text.match(/https:\/\/devlenshq\.dev\/\S+token=\S+/)![0];
+  const url = emails()
+    .at(-1)!
+    .text.match(/https:\/\/devlenshq\.dev\/\S+token=\S+/)![0];
   return { url, token: new URL(url).searchParams.get("token")! };
 }
 
@@ -50,7 +66,9 @@ test("sendVerification emails an APP_URL link that confirms the email once", asy
   const { url, token } = lastLink();
   expect(url.startsWith("https://devlenshq.dev/verify-email?token=")).toBe(true);
   expect(await confirmEmail(token)).toBe(true);
-  expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).emailVerifiedAt).not.toBeNull();
+  expect(
+    (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).emailVerifiedAt,
+  ).not.toBeNull();
   expect(await confirmEmail(token)).toBe(false);
 });
 
@@ -64,7 +82,9 @@ test("a confirm link confirms its own user, whoever opens it", async () => {
   const other = await prisma.user.create({ data: { email: "c@d.co", passwordHash: "x" } });
   await sendVerification(userId, IP);
   expect(await confirmEmail(lastLink().token)).toBe(true);
-  expect((await prisma.user.findUniqueOrThrow({ where: { id: other.id } })).emailVerifiedAt).toBeNull();
+  expect(
+    (await prisma.user.findUniqueOrThrow({ where: { id: other.id } })).emailVerifiedAt,
+  ).toBeNull();
 });
 
 test("forgot password: finds the account whatever the case and spaces; unknown and over-limit send nothing", async () => {
@@ -81,8 +101,11 @@ test("forgot password: finds the account whatever the case and spaces; unknown a
 test("resetPassword sets the password, confirms the email, ends every session, and works once", async () => {
   await requestPasswordReset("a@b.co", IP);
   const { token } = lastLink();
-  expect(await resetPassword(token, "short")).toEqual({ error: "Password must be at least 10 characters" });
-  expect(await resetPassword(token, "a-new-password")).toBe("done"); // the short try didn't use it up
+  expect(await resetPassword(token, "short")).toEqual({
+    error: "Password must be at least 10 characters",
+  });
+  // The short try didn't use it up.
+  expect(await resetPassword(token, "a-new-password")).toBe("done");
   const u = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   expect(await bcrypt.compare("a-new-password", u.passwordHash!)).toBe(true);
   expect(u.emailVerifiedAt).not.toBeNull();
@@ -92,7 +115,9 @@ test("resetPassword sets the password, confirms the email, ends every session, a
 
 test("a password reset unlocks an email that someone kept failing logins for", async () => {
   resetLoginGuard();
-  for (let ip = 0; ip < 10; ip++) for (let i = 0; i < LOGIN_FAILURES_PER_EMAIL_AND_IP; i++) recordLoginFailure("a@b.co", `10.9.${ip}.1`);
+  for (let ip = 0; ip < 10; ip++)
+    for (let i = 0; i < LOGIN_FAILURES_PER_EMAIL_AND_IP; i++)
+      recordLoginFailure("a@b.co", `10.9.${ip}.1`);
   expect(loginAllowed("a@b.co", IP)).toBe(false);
   await requestPasswordReset("a@b.co", IP);
   expect(await resetPassword(lastLink().token, "a-new-password")).toBe("done");

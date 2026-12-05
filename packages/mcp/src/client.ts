@@ -10,7 +10,13 @@
 export type Result<T> = { ok: true; value: T } | { ok: false; message: string };
 
 /** One row of `GET /api/v1/traces` (Task 8's `TraceSummary`, as JSON). */
-export type TraceRow = { traceId: string; rootName: string; startTime: string; durationMs: number; spanCount: number };
+export type TraceRow = {
+  traceId: string;
+  rootName: string;
+  startTime: string;
+  durationMs: number;
+  spanCount: number;
+};
 
 /** What the MCP tools need from DevLens. */
 export type DevLensClient = {
@@ -18,7 +24,10 @@ export type DevLensClient = {
   baseUrl: string;
   listFailedTraces(limit: number): Promise<Result<{ projectId: string; traces: TraceRow[] }>>;
   /** The context text unchanged, plus the trace's dashboard URL when DevLens gave a valid path. */
-  getTraceContext(traceId: string, format: "markdown" | "json"): Promise<Result<{ text: string; url?: string }>>;
+  getTraceContext(
+    traceId: string,
+    format: "markdown" | "json",
+  ): Promise<Result<{ text: string; url?: string }>>;
 };
 
 /**
@@ -38,7 +47,12 @@ const STATUS_MESSAGES: Record<number, string> = {
  * Creates a client for one dashboard and one read token.
  * `fetch` is injectable so tests can check exact URLs and headers without a server.
  */
-export function createDevLensClient(opts: { baseUrl: string; token: string; fetch?: typeof fetch; timeoutMs?: number }): DevLensClient {
+export function createDevLensClient(opts: {
+  baseUrl: string;
+  token: string;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+}): DevLensClient {
   const baseUrl = opts.baseUrl.replace(/\/+$/, "");
   const fetchFn = opts.fetch ?? fetch;
   // A dashboard that accepts the connection but never answers would otherwise hang the agent's
@@ -50,14 +64,21 @@ export function createDevLensClient(opts: { baseUrl: string; token: string; fetc
    * `notFound` overrides the 404 message: on the trace list a 404 can only mean DEVLENS_URL
    * points somewhere that isn't a DevLens dashboard.
    */
-  async function get(path: string, notFound?: string): Promise<Result<{ text: string; headers: Headers }>> {
+  async function get(
+    path: string,
+    notFound?: string,
+  ): Promise<Result<{ text: string; headers: Headers }>> {
     try {
       const res = await fetchFn(`${baseUrl}${path}`, {
         headers: { authorization: `Bearer ${opts.token}` },
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (res.status === 404 && notFound) return { ok: false, message: notFound };
-      if (!res.ok) return { ok: false, message: STATUS_MESSAGES[res.status] ?? `DevLens returned HTTP ${res.status}.` };
+      if (!res.ok)
+        return {
+          ok: false,
+          message: STATUS_MESSAGES[res.status] ?? `DevLens returned HTTP ${res.status}.`,
+        };
       return { ok: true, value: { text: await res.text(), headers: res.headers } };
     } catch {
       return { ok: false, message: `Couldn't reach DevLens at ${baseUrl}.` };
@@ -67,12 +88,16 @@ export function createDevLensClient(opts: { baseUrl: string; token: string; fetc
   return {
     baseUrl,
     async listFailedTraces(limit) {
-      const result = await get(`/api/v1/traces?errors=1&limit=${limit}`, `No DevLens agent API at ${baseUrl}. Check DEVLENS_URL.`);
+      const result = await get(
+        `/api/v1/traces?errors=1&limit=${limit}`,
+        `No DevLens agent API at ${baseUrl}. Check DEVLENS_URL.`,
+      );
       if (!result.ok) return result;
       // A 200 that isn't our JSON (an HTML page, a proxy) means DEVLENS_URL is wrong.
       try {
         const body = JSON.parse(result.value.text);
-        if (typeof body?.projectId === "string" && Array.isArray(body.traces)) return { ok: true, value: body };
+        if (typeof body?.projectId === "string" && Array.isArray(body.traces))
+          return { ok: true, value: body };
       } catch {
         // fall through to the same message
       }
@@ -82,7 +107,13 @@ export function createDevLensClient(opts: { baseUrl: string; token: string; fetc
       const result = await get(`/api/v1/traces/${traceId}/context?format=${format}`);
       if (!result.ok) return result;
       const path = result.value.headers.get("x-devlens-trace-path");
-      return { ok: true, value: { text: result.value.text, url: path && TRACE_PATH.test(path) ? `${baseUrl}${path}` : undefined } };
+      return {
+        ok: true,
+        value: {
+          text: result.value.text,
+          url: path && TRACE_PATH.test(path) ? `${baseUrl}${path}` : undefined,
+        },
+      };
     },
   };
 }

@@ -23,12 +23,23 @@ export function AskAgent({ prompt }: { prompt: string }) {
   return (
     <p className="hidden flex-wrap items-center gap-x-1 text-sm text-muted-foreground sm:flex">
       Using an AI coding agent?
-      <Button type="button" variant="link" size="sm" onClick={copy} className="h-auto px-1 py-1 font-medium text-foreground" aria-label="Ask your agent: copy a setup prompt for your AI coding agent">
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        onClick={copy}
+        className="h-auto px-1 py-1 font-medium text-foreground"
+        aria-label="Ask your agent: copy a setup prompt for your AI coding agent"
+      >
         {state === "copied" ? <Check aria-hidden /> : <Bot aria-hidden />}
         Ask your agent
       </Button>
       <span aria-live="polite">
-        {state === "copied" ? "Prompt copied: paste it into your agent." : state === "failed" ? "Couldn't copy: your browser blocked the clipboard." : "Copies a setup prompt."}
+        {state === "copied"
+          ? "Prompt copied: paste it into your agent."
+          : state === "failed"
+            ? "Couldn't copy: your browser blocked the clipboard."
+            : "Copies a setup prompt."}
       </span>
     </p>
   );

@@ -7,9 +7,15 @@ import { edgeLabel } from "@/lib/span-labels";
 import { COLUMN_GAP, LANE_HEIGHT, LANES, laneOf, NODE_WIDTH, type Lane } from "@/lib/trace-graph";
 
 /** Display names for the three lanes, top to bottom. */
-export const LANE_LABEL: Record<Lane, string> = { browser: "Browser", server: "Server", database: "Database" };
+export const LANE_LABEL: Record<Lane, string> = {
+  browser: "Browser",
+  server: "Server",
+  database: "Database",
+};
 
-/** The React Flow node type for a lane background (registered as `nodeTypes={{ lane: LaneBand }}`). */
+/**
+ * The React Flow node type for a lane background (registered as `nodeTypes={{ lane: LaneBand }}`).
+ */
 export type LaneFlowNode = Node<{ lane: Lane }, "lane">;
 
 /**
@@ -86,8 +92,14 @@ export function styleEdges(
     const targetAt = draw?.appear.get(e.target);
     const failAt = draw?.fail.get(e.target);
     // The label arrives with the step it leads to.
-    const fadeIn = draw && targetAt !== undefined ? `devlens-fade-in ${draw.fadeMs}ms ease-out ${targetAt}ms backwards` : undefined;
-    const drawLine = draw && lineAt !== undefined ? `devlens-edge-draw ${draw.lineMs}ms ease-out ${lineAt}ms backwards` : undefined;
+    const fadeIn =
+      draw && targetAt !== undefined
+        ? `devlens-fade-in ${draw.fadeMs}ms ease-out ${targetAt}ms backwards`
+        : undefined;
+    const drawLine =
+      draw && lineAt !== undefined
+        ? `devlens-edge-draw ${draw.lineMs}ms ease-out ${lineAt}ms backwards`
+        : undefined;
     const animation =
       drawLine &&
       (failing && failAt !== undefined
@@ -97,11 +109,18 @@ export function styleEdges(
     return {
       ...e,
       type: "smoothstep",
-      style: { ...(failing && { stroke: "var(--status-error)", strokeWidth: 2 }), ...(animation && { animation }) },
+      style: {
+        ...(failing && { stroke: "var(--status-error)", strokeWidth: 2 }),
+        ...(animation && { animation }),
+      },
       label,
       // Screen readers announce edges; without this they read out raw span ids.
       ariaLabel: `${source.name} to ${target.name}${label ? `: ${label}` : ""}${failing ? ", on the failing path" : ""}`,
-      labelStyle: { fontFamily: "var(--font-mono, ui-monospace, monospace)", fontSize: 12, ...(fadeIn && { animation: fadeIn }) },
+      labelStyle: {
+        fontFamily: "var(--font-mono, ui-monospace, monospace)",
+        fontSize: 12,
+        ...(fadeIn && { animation: fadeIn }),
+      },
       labelBgStyle: fadeIn ? { animation: fadeIn } : undefined,
       labelBgPadding: [4, 2] as [number, number],
       labelBgBorderRadius: 4,

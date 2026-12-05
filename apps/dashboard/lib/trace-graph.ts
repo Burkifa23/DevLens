@@ -107,6 +107,7 @@ export function spanDepths(spans: StoredSpan[]): Map<string, number> {
     }
     if (current && depths.has(current.id)) base = depths.get(current.id)!;
     // Otherwise the walk hit a root or a loop: the last span on the chain becomes the root.
+    // Number the chain from its top down: the top span gets base + 1, the next base + 2, and so on.
     for (let i = chain.length - 1; i >= 0; i--) depths.set(chain[i].id, base + (chain.length - i));
   }
   return depths;
@@ -133,8 +134,12 @@ function buildTree(spans: StoredSpan[]): TraceTree {
   return { depths, roots, children };
 }
 
-/** Pre-order (parent before children, children by start time) walk; stops descending at `stopAt`. */
+/**
+ * Pre-order (parent before children, children by start time) walk; stops descending at `stopAt`.
+ */
 function walk(tree: TraceTree, visit: (span: StoredSpan) => void, stopAt?: Set<string>): void {
+  // An explicit stack instead of recursion: a very deep trace can't overflow the call stack.
+  // Pushed in reverse, so pop() takes the earliest root (and below, the earliest child) first.
   const stack = [...tree.roots].reverse();
   const seen = new Set<string>(); // defensive: duplicate ids must not be visited twice
   while (stack.length > 0) {
@@ -188,11 +193,15 @@ export function failurePath(spans: StoredSpan[]): StoredSpan[] {
   for (const span of spans) {
     if (span.status !== "error") continue;
     const deeper = target === undefined || depths.get(span.id)! > depths.get(target.id)!;
-    const tieButEarlier = target !== undefined && depths.get(span.id) === depths.get(target.id) && startOf(span) < startOf(target);
+    const tieButEarlier =
+      target !== undefined &&
+      depths.get(span.id) === depths.get(target.id) &&
+      startOf(span) < startOf(target);
     if (deeper || tieButEarlier) target = span;
   }
   if (!target) return [];
 
+  // Walk up from the failure through each parent to the root, then reverse into reading order.
   const byId = new Map(spans.map((s) => [s.id, s]));
   const path: StoredSpan[] = [];
   const visited = new Set<string>();
@@ -221,7 +230,8 @@ export function defaultCollapsed(spans: StoredSpan[]): Set<string> {
   // Deepest first: by the time we reach a span, all of its children have reported in.
   for (const span of deepestFirst(spans, tree.depths)) {
     if (span.status === "error") errorInSubtree.add(span.id);
-    if (errorInSubtree.has(span.id) && tree.depths.get(span.id)! > 0) errorInSubtree.add(span.parentSpanId!);
+    if (errorInSubtree.has(span.id) && tree.depths.get(span.id)! > 0)
+      errorInSubtree.add(span.parentSpanId!);
   }
   for (const span of spans) {
     if (tree.children.has(span.id) && !errorInSubtree.has(span.id)) collapsed.add(span.id);
@@ -234,7 +244,9 @@ export function defaultCollapsed(spans: StoredSpan[]): Set<string> {
  * span, and width (at least 0.5, so 0 ms spans stay visible). Shared by the graph's timing bars
  * and the Timeline rows so the two views always agree.
  */
-function timing(spans: StoredSpan[]): (span: StoredSpan) => { offsetPct: number; widthPct: number } {
+function timing(
+  spans: StoredSpan[],
+): (span: StoredSpan) => { offsetPct: number; widthPct: number } {
   const traceStart = Math.min(...spans.map(startOf));
   const traceEnd = Math.max(...spans.map((s) => startOf(s) + s.durationMs));
   const total = traceEnd - traceStart || 1; // a 0 ms trace would otherwise divide by zero
@@ -277,7 +289,8 @@ export function toFlow(
   for (const span of deepestFirst(spans, tree.depths)) {
     const size = (subtreeSize.get(span.id) ?? 0) + 1;
     subtreeSize.set(span.id, size);
-    if (tree.depths.get(span.id)! > 0) subtreeSize.set(span.parentSpanId!, (subtreeSize.get(span.parentSpanId!) ?? 0) + size);
+    if (tree.depths.get(span.id)! > 0)
+      subtreeSize.set(span.parentSpanId!, (subtreeSize.get(span.parentSpanId!) ?? 0) + size);
   }
 
   let visible: StoredSpan[] = [];
@@ -288,7 +301,11 @@ export function toFlow(
   const edges: Edge[] = [];
   for (const span of visible) {
     if (tree.depths.get(span.id)! > 0 && visibleIds.has(span.parentSpanId!)) {
-      edges.push({ id: `${span.parentSpanId}-${span.id}`, source: span.parentSpanId!, target: span.id });
+      edges.push({
+        id: `${span.parentSpanId}-${span.id}`,
+        source: span.parentSpanId!,
+        target: span.id,
+      });
     }
   }
 
@@ -298,8 +315,12 @@ export function toFlow(
   const columnOf = new Map<string, number>();
   for (const span of visible) {
     const lane = laneOf(span.kind);
-    const parent = tree.depths.get(span.id)! > 0 && visibleIds.has(span.parentSpanId!) ? byId.get(span.parentSpanId!)! : undefined;
-    const wanted = parent === undefined ? 0 : columnOf.get(parent.id)! + (laneOf(parent.kind) === lane ? 1 : 0);
+    const parent =
+      tree.depths.get(span.id)! > 0 && visibleIds.has(span.parentSpanId!)
+        ? byId.get(span.parentSpanId!)!
+        : undefined;
+    const wanted =
+      parent === undefined ? 0 : columnOf.get(parent.id)! + (laneOf(parent.kind) === lane ? 1 : 0);
     const column = Math.max(wanted, nextFree.get(lane) ?? 0);
     columnOf.set(span.id, column);
     nextFree.set(lane, column + 1);
@@ -368,7 +389,10 @@ export function neighbour(
     if (inLane.length === 0) continue;
     const distance = (n: Node<SpanNodeData>) => Math.abs(n.data.column - column);
     return inLane.reduce((best, n) =>
-      distance(n) < distance(best) || (distance(n) === distance(best) && n.data.column < best.data.column) ? n : best,
+      distance(n) < distance(best) ||
+      (distance(n) === distance(best) && n.data.column < best.data.column)
+        ? n
+        : best,
     ).id;
   }
   return null;

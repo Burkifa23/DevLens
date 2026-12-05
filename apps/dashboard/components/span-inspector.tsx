@@ -8,8 +8,8 @@ import { formatTime } from "@/lib/format";
 import { formatDuration, KIND_STYLE } from "@/components/span-node";
 
 /**
- * Side panel showing the inspected span (the root cause until another is clicked): name, kind, status, duration, error, source,
- * provenance and attributes.
+ * Side panel showing the inspected span (the root cause until another is clicked): name, kind,
+ * status, duration, error, source, provenance and attributes.
  *
  * Everything shown is telemetry sent by SDKs, so it is rendered as plain text (React escapes
  * it) and is never treated as markup or instructions. The source is a link only when the
@@ -34,16 +34,27 @@ export function SpanInspector({
 }) {
   if (spans.length === 0) {
     return (
-      <aside data-testid="inspector" aria-label="Span details" className="rounded-lg border p-4 text-sm text-muted-foreground">
+      <aside
+        data-testid="inspector"
+        aria-label="Span details"
+        className="rounded-lg border p-4 text-sm text-muted-foreground"
+      >
         Click a span to see its details.
         {/* Shift-click needs a keyboard, so this part is left out on touch screens. */}
-        <span className="pointer-coarse:hidden"> Shift-click (or Shift+Enter) picks spans for a custom export.</span>
+        <span className="pointer-coarse:hidden">
+          {" "}
+          Shift-click (or Shift+Enter) picks spans for a custom export.
+        </span>
       </aside>
     );
   }
 
   return (
-    <aside data-testid="inspector" aria-label="Span details" className="grid content-start gap-4 rounded-lg border p-4 text-sm">
+    <aside
+      data-testid="inspector"
+      aria-label="Span details"
+      className="grid content-start gap-4 rounded-lg border p-4 text-sm"
+    >
       {spans.length > 1 && <p className="font-medium">{spans.length} spans selected</p>}
       {spans.map((span) => (
         <SpanDetails
@@ -92,14 +103,17 @@ function SpanDetails({
         <dd className="flex items-center gap-1.5">
           {failed ? (
             <>
-              <AlertCircle aria-hidden className="size-4 text-status-error" /> <span className="text-status-error">Error</span>
+              <AlertCircle aria-hidden className="size-4 text-status-error" />{" "}
+              <span className="text-status-error">Error</span>
             </>
           ) : (
             <>
               <CheckCircle2 aria-hidden className="size-4 text-muted-foreground" /> OK
             </>
           )}
-          {typeof httpStatus === "number" && <span className="text-muted-foreground">· HTTP {httpStatus}</span>}
+          {typeof httpStatus === "number" && (
+            <span className="text-muted-foreground">· HTTP {httpStatus}</span>
+          )}
         </dd>
 
         <dt className="text-muted-foreground">Duration</dt>
@@ -115,7 +129,12 @@ function SpanDetails({
           {source === undefined ? (
             <span className="font-sans text-sm text-muted-foreground">Not captured</span>
           ) : sourceLink ? (
-            <a href={sourceLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
+            <a
+              href={sourceLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 underline underline-offset-4"
+            >
               <PathText path={source} /> <ExternalLink aria-hidden className="size-3 shrink-0" />
               <span className="sr-only">(opens GitHub in a new tab)</span>
             </a>
@@ -138,12 +157,15 @@ function SpanDetails({
       {span.errorMessage !== undefined && (
         <div className="grid gap-1">
           <span className="text-muted-foreground">Error</span>
-          <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-words">{span.errorMessage}</pre>
+          <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-words">
+            {span.errorMessage}
+          </pre>
         </div>
       )}
       {failed && span.errorMessage === undefined && (
         <p className="text-xs text-muted-foreground">
-          No exception was captured for this span. It is flagged because the request or a child operation failed.
+          No exception was captured for this span. It is flagged because the request or a child
+          operation failed.
         </p>
       )}
 
@@ -162,7 +184,13 @@ function SpanDetails({
       )}
 
       {canCollapse && (
-        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={onToggleCollapse}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          onClick={onToggleCollapse}
+        >
           {isCollapsed ? "Expand children" : "Collapse children"}
         </Button>
       )}

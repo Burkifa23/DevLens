@@ -1,14 +1,35 @@
 import { describe, expect, test } from "vitest";
 import {
-  COLUMN_GAP, LANE_HEIGHT, NODE_HEIGHT, NODE_WIDTH, defaultCollapsed, failurePath, neighbour, toFlow, toWaterfall, traceRoot,
+  COLUMN_GAP,
+  LANE_HEIGHT,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  defaultCollapsed,
+  failurePath,
+  neighbour,
+  toFlow,
+  toWaterfall,
+  traceRoot,
 } from "../lib/trace-graph";
-import { cyclicTrace, networkFailTrace, okTrace, registrationTrace, serverOnlyTrace, syntheticTrace } from "./fixtures/traces";
+import {
+  cyclicTrace,
+  networkFailTrace,
+  okTrace,
+  registrationTrace,
+  serverOnlyTrace,
+  syntheticTrace,
+} from "./fixtures/traces";
 
 // The plan's Task 9 tests, unchanged.
 describe("trace graph (plan tests)", () => {
   test("failure path for duplicate registration", () => {
-    expect(failurePath(registrationTrace).map((s) => s.name)).toEqual(
-      ["Submit registration", "fetch POST /api/register", "POST /api/register", "RegistrationService.registerUser", "DemoUser.create"]);
+    expect(failurePath(registrationTrace).map((s) => s.name)).toEqual([
+      "Submit registration",
+      "fetch POST /api/register",
+      "POST /api/register",
+      "RegistrationService.registerUser",
+      "DemoUser.create",
+    ]);
   });
 
   test("network failure: path ends at the browser fetch span", () => {
@@ -45,8 +66,20 @@ describe("trace graph (edge cases)", () => {
 
   test("ties between equally deep errors go to the earliest start", () => {
     const [root] = okTrace;
-    const late = { ...root, id: "00000000000000a1", parentSpanId: root.id, name: "late", status: "error" as const, startTime: "2026-11-23T10:00:00.050Z" };
-    const early = { ...late, id: "00000000000000a2", name: "early", startTime: "2026-11-23T10:00:00.010Z" };
+    const late = {
+      ...root,
+      id: "00000000000000a1",
+      parentSpanId: root.id,
+      name: "late",
+      status: "error" as const,
+      startTime: "2026-11-23T10:00:00.050Z",
+    };
+    const early = {
+      ...late,
+      id: "00000000000000a2",
+      name: "early",
+      startTime: "2026-11-23T10:00:00.010Z",
+    };
     expect(failurePath([root, late, early]).at(-1)!.name).toBe("early");
   });
 
@@ -71,8 +104,15 @@ describe("trace graph (edge cases)", () => {
   });
 
   test("a collapsed span hides its descendants and counts them", () => {
-    const { nodes, edges } = toFlow(registrationTrace, { collapsed: new Set([registrationTrace[2].id]), focusFailure: false });
-    expect(nodes.map((n) => n.data.span.name)).toEqual(["Submit registration", "fetch POST /api/register", "POST /api/register"]);
+    const { nodes, edges } = toFlow(registrationTrace, {
+      collapsed: new Set([registrationTrace[2].id]),
+      focusFailure: false,
+    });
+    expect(nodes.map((n) => n.data.span.name)).toEqual([
+      "Submit registration",
+      "fetch POST /api/register",
+      "POST /api/register",
+    ]);
     expect(nodes[2].data.hiddenChildren).toBe(2);
     expect(edges).toHaveLength(2);
   });
@@ -85,25 +125,42 @@ describe("trace graph (edge cases)", () => {
   });
 
   test("focusFailure on a trace with no error shows everything", () => {
-    expect(toFlow(okTrace, { collapsed: new Set(), focusFailure: true }).nodes).toHaveLength(okTrace.length);
+    expect(toFlow(okTrace, { collapsed: new Set(), focusFailure: true }).nodes).toHaveLength(
+      okTrace.length,
+    );
   });
 
   test("edges link each visible span to its parent, at the lane node size", () => {
-    const { nodes, edges } = toFlow(registrationTrace, { collapsed: new Set(), focusFailure: false });
+    const { nodes, edges } = toFlow(registrationTrace, {
+      collapsed: new Set(),
+      focusFailure: false,
+    });
     expect(edges.map((e) => [e.source, e.target])).toEqual(
-      registrationTrace.slice(1).map((s) => [s.parentSpanId, s.id]));
-    expect(nodes.every((n) => n.type === "span" && n.width === NODE_WIDTH && n.height === NODE_HEIGHT)).toBe(true);
+      registrationTrace.slice(1).map((s) => [s.parentSpanId, s.id]),
+    );
+    expect(
+      nodes.every((n) => n.type === "span" && n.width === NODE_WIDTH && n.height === NODE_HEIGHT),
+    ).toBe(true);
   });
 
   test("lanes follow span kind; a step into another lane sits under its parent, so the path is compact", () => {
     const { nodes } = toFlow(registrationTrace, { collapsed: new Set(), focusFailure: false });
     // click → fetch (browser), the request drops under the fetch, the query under the function.
     expect(nodes.map((n) => [n.data.lane, n.data.column])).toEqual([
-      ["browser", 0], ["browser", 1], ["server", 1], ["server", 2], ["database", 2],
+      ["browser", 0],
+      ["browser", 1],
+      ["server", 1],
+      ["server", 2],
+      ["database", 2],
     ]);
-    expect(nodes.map((n) => n.data.order)).toEqual([0, 1, 2, 3, 4]); // reading order, for the arrow keys
-    expect(nodes[4].position).toEqual({ x: 2 * (NODE_WIDTH + COLUMN_GAP), y: 2 * LANE_HEIGHT + (LANE_HEIGHT - NODE_HEIGHT) / 2 });
-    expect(new Set(nodes.map((n) => `${n.position.x},${n.position.y}`)).size).toBe(nodes.length); // no overlap
+    // Reading order, for the arrow keys.
+    expect(nodes.map((n) => n.data.order)).toEqual([0, 1, 2, 3, 4]);
+    expect(nodes[4].position).toEqual({
+      x: 2 * (NODE_WIDTH + COLUMN_GAP),
+      y: 2 * LANE_HEIGHT + (LANE_HEIGHT - NODE_HEIGHT) / 2,
+    });
+    // No overlap.
+    expect(new Set(nodes.map((n) => `${n.position.x},${n.position.y}`)).size).toBe(nodes.length);
   });
 
   test("an edge into another lane runs straight down from the parent; one in the same lane runs right", () => {
@@ -120,11 +177,15 @@ describe("trace graph (edge cases)", () => {
   test("server-only trace draws in Server/Database lanes only", () => {
     const { nodes } = toFlow(serverOnlyTrace, { collapsed: new Set(), focusFailure: false });
     expect(nodes.every((n) => n.data.lane !== "browser")).toBe(true);
-    expect(new Set(nodes.map((n) => `${n.position.x},${n.position.y}`)).size).toBe(nodes.length); // no overlap
+    // No overlap.
+    expect(new Set(nodes.map((n) => `${n.position.x},${n.position.y}`)).size).toBe(nodes.length);
   });
 
   test("collapsed descendants take no columns", () => {
-    const { nodes } = toFlow(registrationTrace, { collapsed: new Set([registrationTrace[2].id]), focusFailure: false });
+    const { nodes } = toFlow(registrationTrace, {
+      collapsed: new Set([registrationTrace[2].id]),
+      focusFailure: false,
+    });
     expect(nodes.map((n) => n.data.column)).toEqual([0, 1, 1]);
   });
 
@@ -155,7 +216,11 @@ describe("trace graph (edge cases)", () => {
   });
 
   test("a zero-length trace still gives visible bars", () => {
-    const flat = registrationTrace.map((s) => ({ ...s, startTime: registrationTrace[0].startTime, durationMs: 0 }));
+    const flat = registrationTrace.map((s) => ({
+      ...s,
+      startTime: registrationTrace[0].startTime,
+      durationMs: 0,
+    }));
     expect(toWaterfall(flat).every((r) => r.offsetPct === 0 && r.widthPct === 0.5)).toBe(true);
   });
 });
@@ -165,7 +230,12 @@ describe("traceRoot", () => {
     // Browser roots and their first fetch usually start in the same millisecond.
     const [root, fetch] = registrationTrace;
     const tied = [
-      { ...fetch!, id: "0000000000000001", parentSpanId: "ffffffffffffffff", startTime: root!.startTime },
+      {
+        ...fetch!,
+        id: "0000000000000001",
+        parentSpanId: "ffffffffffffffff",
+        startTime: root!.startTime,
+      },
       { ...root!, id: "ffffffffffffffff" },
     ];
     expect(traceRoot(tied).name).toBe("Submit registration");

@@ -9,7 +9,9 @@ import { statusChip } from "@/lib/span-labels";
 import type { SpanNodeData } from "@/lib/trace-graph";
 import { cn } from "cn";
 
-/** The React Flow node type this component renders (registered as `nodeTypes={{ span: SpanNode }}`). */
+/**
+ * The React Flow node type this component renders (registered as `nodeTypes={{ span: SpanNode }}`).
+ */
 export type SpanFlowNode = Node<SpanNodeData, "span">;
 
 /** The keys that move focus between nodes (see `neighbour` in lib/trace-graph.ts). */
@@ -39,17 +41,52 @@ export const SpanNodeActions = createContext<{
   draw: Propagation | null;
   walk: { currentId: string | null; stepOf: Map<string, number> } | null;
   picked: Set<string>;
-}>({ failureSpanId: undefined, select: () => {}, toggleCollapse: () => {}, move: () => {}, draw: null, walk: null, picked: new Set() });
+}>({
+  failureSpanId: undefined,
+  select: () => {},
+  toggleCollapse: () => {},
+  move: () => {},
+  draw: null,
+  walk: null,
+  picked: new Set(),
+});
 
 /**
  * One icon and accent color per span kind. Full class names are written out so Tailwind can
  * find them. The icon carries the meaning too, so color is never the only signal.
  */
-export const KIND_STYLE: Record<SpanKind, { icon: typeof Globe; label: string; text: string; tile: string; bar: string }> = {
-  browser: { icon: Globe, label: "Browser", text: "text-kind-browser", tile: "bg-kind-browser/12 text-kind-browser", bar: "bg-kind-browser" },
-  http: { icon: Server, label: "HTTP", text: "text-kind-http", tile: "bg-kind-http/12 text-kind-http", bar: "bg-kind-http" },
-  function: { icon: Braces, label: "Function", text: "text-kind-function", tile: "bg-kind-function/12 text-kind-function", bar: "bg-kind-function" },
-  database: { icon: Database, label: "Database", text: "text-kind-database", tile: "bg-kind-database/12 text-kind-database", bar: "bg-kind-database" },
+export const KIND_STYLE: Record<
+  SpanKind,
+  { icon: typeof Globe; label: string; text: string; tile: string; bar: string }
+> = {
+  browser: {
+    icon: Globe,
+    label: "Browser",
+    text: "text-kind-browser",
+    tile: "bg-kind-browser/12 text-kind-browser",
+    bar: "bg-kind-browser",
+  },
+  http: {
+    icon: Server,
+    label: "HTTP",
+    text: "text-kind-http",
+    tile: "bg-kind-http/12 text-kind-http",
+    bar: "bg-kind-http",
+  },
+  function: {
+    icon: Braces,
+    label: "Function",
+    text: "text-kind-function",
+    tile: "bg-kind-function/12 text-kind-function",
+    bar: "bg-kind-function",
+  },
+  database: {
+    icon: Database,
+    label: "Database",
+    text: "text-kind-database",
+    tile: "bg-kind-database/12 text-kind-database",
+    bar: "bg-kind-database",
+  },
 };
 
 /** Formats a duration for display: whole milliseconds under a second, else seconds. */
@@ -63,12 +100,15 @@ export function formatDuration(ms: number): string {
  * the drawing; the explorer pans the graph itself instead.
  */
 export function focusSpanNode(id: string): void {
-  document.querySelector<HTMLElement>(`[data-span-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  document
+    .querySelector<HTMLElement>(`[data-span-id="${CSS.escape(id)}"]`)
+    ?.focus({ preventScroll: true });
 }
 
 /**
  * A span in the trace graph, as a card:
- * - top row: kind icon, name, and a status chip (`statusChip`: HTTP status, Prisma code or "error");
+ * - top row: kind icon, name, and a status chip (`statusChip`: HTTP status, Prisma code or
+ *   "error");
  * - a `file:line` chip, only when the span recorded a source location;
  * - a timing bar showing when the span ran within the whole trace.
  *
@@ -86,7 +126,8 @@ export function focusSpanNode(id: string): void {
  */
 export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
   const { span, orphan, onFailurePath, hiddenChildren, offsetPct, widthPct } = data;
-  const { failureSpanId, select, toggleCollapse, move, draw, walk, picked } = useContext(SpanNodeActions);
+  const { failureSpanId, select, toggleCollapse, move, draw, walk, picked } =
+    useContext(SpanNodeActions);
   const inExport = picked.has(span.id);
   const kind = KIND_STYLE[span.kind];
   const Icon = kind.icon;
@@ -118,9 +159,27 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
       {/* Handles are where edges attach. The graph reads left to right (parent's right side to
           child's left side); a step into another lane in the same column connects vertically
           (bottom to top going down). toFlow names the sides on each edge. */}
-      <Handle id="left" type="target" position={Position.Left} isConnectable={false} className="opacity-0!" />
-      <Handle id="top" type="target" position={Position.Top} isConnectable={false} className="opacity-0!" />
-      <Handle id="bottom" type="target" position={Position.Bottom} isConnectable={false} className="opacity-0!" />
+      <Handle
+        id="left"
+        type="target"
+        position={Position.Left}
+        isConnectable={false}
+        className="opacity-0!"
+      />
+      <Handle
+        id="top"
+        type="target"
+        position={Position.Top}
+        isConnectable={false}
+        className="opacity-0!"
+      />
+      <Handle
+        id="bottom"
+        type="target"
+        position={Position.Bottom}
+        isConnectable={false}
+        className="opacity-0!"
+      />
       <button
         type="button"
         data-testid={rootCause ? "span-node-error" : "span-node"}
@@ -155,7 +214,13 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
       >
         <span className="flex min-w-0 items-center gap-2">
           {/* The kind shows as a tinted icon tile (Browser blue, Server violet/teal, Database amber). */}
-          <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-md", rootCause ? "bg-background/15" : kind.tile)}>
+          <span
+            aria-hidden
+            className={cn(
+              "grid size-6 shrink-0 place-items-center rounded-md",
+              rootCause ? "bg-background/15" : kind.tile,
+            )}
+          >
             <Icon className="size-3.5" />
           </span>
           <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{span.name}</span>
@@ -164,8 +229,13 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
               className={cn(
                 "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-xs leading-none",
                 // On the slab the code chip is solid red: the one place red sits on the root cause.
-                // White on the light-mode red, near-black on the brighter dark-mode red: ≥4.5:1 in both.
-                rootCause ? "bg-status-error text-white dark:text-background" : failed ? "bg-status-error/15 text-status-error" : "bg-muted text-muted-foreground",
+                // White on the light-mode red, near-black on the brighter dark-mode red: ≥4.5:1 in
+                // both.
+                rootCause
+                  ? "bg-status-error text-white dark:text-background"
+                  : failed
+                    ? "bg-status-error/15 text-status-error"
+                    : "bg-muted text-muted-foreground",
               )}
             >
               {/* A failed step's chip also carries the alert icon, so failure is never shown by its red
@@ -175,18 +245,37 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
             </span>
           )}
         </span>
-        <span className={cn("flex min-w-0 items-center gap-1.5 text-xs", rootCause ? "text-background/75" : "text-muted-foreground")}>
+        <span
+          className={cn(
+            "flex min-w-0 items-center gap-1.5 text-xs",
+            rootCause ? "text-background/75" : "text-muted-foreground",
+          )}
+        >
           <span className="shrink-0">{formatDuration(span.durationMs)}</span>
           {span.source && (
-            <span className={cn("min-w-0 truncate rounded-md px-1.5 py-0.5 font-mono text-xs leading-none", rootCause ? "bg-background/15" : "bg-muted")}>
+            <span
+              className={cn(
+                "min-w-0 truncate rounded-md px-1.5 py-0.5 font-mono text-xs leading-none",
+                rootCause ? "bg-background/15" : "bg-muted",
+              )}
+            >
               {span.source.file.split("/").pop()}:{span.source.line}
             </span>
           )}
           {orphan && <span className="shrink-0">· parent missing</span>}
         </span>
-        <span aria-hidden className={cn("relative block h-1 overflow-hidden rounded-full", rootCause ? "bg-background/20" : "bg-muted")}>
+        <span
+          aria-hidden
+          className={cn(
+            "relative block h-1 overflow-hidden rounded-full",
+            rootCause ? "bg-background/20" : "bg-muted",
+          )}
+        >
           <span
-            className={cn("absolute inset-y-0 rounded-full", rootCause ? "bg-background" : kind.bar)}
+            className={cn(
+              "absolute inset-y-0 rounded-full",
+              rootCause ? "bg-background" : kind.bar,
+            )}
             style={{ left: `${offsetPct}%`, width: `${widthPct}%` }}
           />
         </span>
@@ -195,7 +284,9 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
             aria-hidden
             className={cn(
               "absolute -right-2.5 -top-2.5 grid size-6 place-items-center rounded-full border text-xs font-bold",
-              current ? "border-foreground bg-foreground text-background" : "bg-background text-muted-foreground",
+              current
+                ? "border-foreground bg-foreground text-background"
+                : "bg-background text-muted-foreground",
             )}
           >
             {step}
@@ -214,21 +305,53 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
             Root cause
           </span>
         )}
-        {failed && !chip && <AlertCircle aria-hidden className={cn("absolute right-2 top-2 size-4", rootCause ? "text-background" : "text-status-error")} />}
+        {failed && !chip && (
+          <AlertCircle
+            aria-hidden
+            className={cn(
+              "absolute right-2 top-2 size-4",
+              rootCause ? "text-background" : "text-status-error",
+            )}
+          />
+        )}
         {inExport && (
-          <span aria-hidden className="absolute -bottom-2.5 left-3 rounded-full border border-foreground bg-background px-1.5 text-xs font-medium text-foreground">
+          <span
+            aria-hidden
+            className="absolute -bottom-2.5 left-3 rounded-full border border-foreground bg-background px-1.5 text-xs font-medium text-foreground"
+          >
             Export
           </span>
         )}
         {hiddenChildren > 0 && (
-          <span aria-hidden className="absolute -bottom-2.5 right-2 rounded-full border bg-background px-1.5 text-xs font-medium">
+          <span
+            aria-hidden
+            className="absolute -bottom-2.5 right-2 rounded-full border bg-background px-1.5 text-xs font-medium"
+          >
             +{hiddenChildren}
           </span>
         )}
       </button>
-      <Handle id="right" type="source" position={Position.Right} isConnectable={false} className="opacity-0!" />
-      <Handle id="bottom" type="source" position={Position.Bottom} isConnectable={false} className="opacity-0!" />
-      <Handle id="top" type="source" position={Position.Top} isConnectable={false} className="opacity-0!" />
+      <Handle
+        id="right"
+        type="source"
+        position={Position.Right}
+        isConnectable={false}
+        className="opacity-0!"
+      />
+      <Handle
+        id="bottom"
+        type="source"
+        position={Position.Bottom}
+        isConnectable={false}
+        className="opacity-0!"
+      />
+      <Handle
+        id="top"
+        type="source"
+        position={Position.Top}
+        isConnectable={false}
+        className="opacity-0!"
+      />
     </>
   );
 }

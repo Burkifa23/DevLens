@@ -19,17 +19,26 @@ export function SecretKeyRotate({ projectId }: { projectId: string }) {
   if (secretKey) {
     return (
       <div className="grid gap-2" role="status">
-        <span className="font-medium">New secret key (copy it now, it won&apos;t be shown again)</span>
+        <span className="font-medium">
+          New secret key (copy it now, it won&apos;t be shown again)
+        </span>
         <KeyField value={secretKey} label="Copy new secret key" />
-        <p className="text-muted-foreground">Put it in your server&apos;s environment as DEVLENS_SECRET_KEY and restart it.</p>
+        <p className="text-muted-foreground">
+          Put it in your server&apos;s environment as DEVLENS_SECRET_KEY and restart it.
+        </p>
       </div>
     );
   }
   if (step === "confirm") {
     return (
-      <div className="grid gap-3 rounded-lg border p-4" role="group" aria-labelledby="rotate-confirm">
+      <div
+        className="grid gap-3 rounded-lg border p-4"
+        role="group"
+        aria-labelledby="rotate-confirm"
+      >
         <p id="rotate-confirm">
-          The current secret key will stop working immediately. Servers using it will lose their traces until you update them.
+          The current secret key will stop working immediately. Servers using it will lose their
+          traces until you update them.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button

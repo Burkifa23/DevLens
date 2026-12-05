@@ -43,6 +43,7 @@ model EmailToken {
   expiresAt DateTime
   createdAt DateTime          @default(now())
 
+  // Issuing a link deletes the user's earlier links of the same purpose: this finds them fast.
   @@index([userId, purpose])
 }
 
@@ -70,6 +71,7 @@ model Span {
   traceId      String
   parentSpanId String?
   name         String
+  // kind and status are validated by the shared zod schema at ingest, so plain strings suffice.
   kind         String
   startTime    DateTime
   durationMs   Int
@@ -82,7 +84,10 @@ model Span {
   attributes   Json     @default("{}")
   project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
+  // Unique per project, so the first stored copy of a span wins and re-sends are skipped.
   @@id([projectId, id])
+  // Opening one trace: all spans of (project, traceId).
   @@index([projectId, traceId])
+  // The trace list: a project's spans, newest first.
   @@index([projectId, startTime])
 }

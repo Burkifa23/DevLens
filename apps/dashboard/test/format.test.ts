@@ -16,5 +16,6 @@ test("formatRelative says how long ago, then falls back to the date", () => {
   expect(formatRelative(ago(26 * 3_600_000), now)).toBe("yesterday");
   expect(formatRelative(ago(3 * 86_400_000), now)).toBe("3 days ago");
   expect(formatRelative(ago(10 * 86_400_000), now)).toBe("21 Nov 2026");
-  expect(formatRelative(new Date(now.getTime() + 5_000), now)).toBe("just now"); // a clock slightly ahead
+  // A clock slightly ahead.
+  expect(formatRelative(new Date(now.getTime() + 5_000), now)).toBe("just now");
 });

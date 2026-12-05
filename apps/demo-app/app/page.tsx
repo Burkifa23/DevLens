@@ -44,7 +44,9 @@ export default function Home() {
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email") ?? "");
     const name = String(form.get("name") ?? "");
-    void run(async () => describe(await track("Submit registration", (f) => postRegistration(f, email, name))));
+    void run(async () =>
+      describe(await track("Submit registration", (f) => postRegistration(f, email, name))),
+    );
   }
 
   function onReport() {
@@ -62,7 +64,11 @@ export default function Home() {
       const results = await Promise.all(
         ["a", "b"].map((tag) =>
           track("Submit registration (concurrent)", (f) =>
-            postRegistration(f, `concurrent-${stamp}-${tag}@demo.test`, `Concurrent ${tag.toUpperCase()}`),
+            postRegistration(
+              f,
+              `concurrent-${stamp}-${tag}@demo.test`,
+              `Concurrent ${tag.toUpperCase()}`,
+            ),
           ),
         ),
       );
@@ -78,7 +84,8 @@ export default function Home() {
       <header>
         <h1 className="text-2xl font-semibold">DevLens demo app</h1>
         <p className="mt-1 text-sm text-neutral-600">
-          A tiny app with intentional bugs. Every action below is traced and sent to the DevLens dashboard.
+          A tiny app with intentional bugs. Every action below is traced and sent to the DevLens
+          dashboard.
         </p>
       </header>
 
@@ -86,7 +93,12 @@ export default function Home() {
         <h2 className="font-medium">Register</h2>
         <label className="flex flex-col gap-1 text-sm">
           Email
-          <input name="email" type="email" required className="rounded-md border border-neutral-300 px-3 py-2" />
+          <input
+            name="email"
+            type="email"
+            required
+            className="rounded-md border border-neutral-300 px-3 py-2"
+          />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Name
@@ -95,7 +107,9 @@ export default function Home() {
         <button type="submit" disabled={busy} className={button}>
           Register
         </button>
-        <p className="text-xs text-neutral-500">Register the same email twice to cause a duplicate-email error (409).</p>
+        <p className="text-xs text-neutral-500">
+          Register the same email twice to cause a duplicate-email error (409).
+        </p>
       </form>
 
       <section className="flex flex-col gap-3">

@@ -30,7 +30,9 @@ export default async function ProjectsPage() {
           Your projects
         </h2>
         {projects.length === 0 ? (
-          <p className="text-muted-foreground">No projects yet. Create one below to get your API keys.</p>
+          <p className="text-muted-foreground">
+            No projects yet. Create one below to get your API keys.
+          </p>
         ) : (
           <ul className="grid gap-3">
             {projects.map((p) => (
@@ -46,7 +48,10 @@ export default async function ProjectsPage() {
                       {lastTrace.has(p.id) ? (
                         <>
                           Last trace{" "}
-                          <time dateTime={lastTrace.get(p.id)!.toISOString()} title={formatTime(lastTrace.get(p.id)!)}>
+                          <time
+                            dateTime={lastTrace.get(p.id)!.toISOString()}
+                            title={formatTime(lastTrace.get(p.id)!)}
+                          >
                             {formatRelative(lastTrace.get(p.id)!)}
                           </time>
                         </>
@@ -54,7 +59,9 @@ export default async function ProjectsPage() {
                         "No traces yet"
                       )}
                     </span>
-                    <time dateTime={p.createdAt.toISOString()}>Created {formatDate(p.createdAt)}</time>
+                    <time dateTime={p.createdAt.toISOString()}>
+                      Created {formatDate(p.createdAt)}
+                    </time>
                   </span>
                 </Link>
               </li>
@@ -72,7 +79,10 @@ export default async function ProjectsPage() {
   );
 }
 
-/** "3 failed in 24 h" as a red chip (the same chip as "Failed" in the trace list), or a quiet "No failures in 24 h". */
+/**
+ * "3 failed in 24 h" as a red chip (the same chip as "Failed" in the trace list), or a quiet "No
+ * failures in 24 h".
+ */
 function FailedRecently({ count }: { count: number }) {
   return count > 0 ? (
     <span className="rounded-md bg-status-error/15 px-1.5 py-0.5 text-xs font-medium text-status-error">

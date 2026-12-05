@@ -34,30 +34,67 @@ const DUPLICATE_EMAIL = "P2002: Unique constraint failed on the constraint: `Dem
  */
 export const registrationTrace: StoredSpan[] = [
   {
-    id: id(1), traceId: TRACE_ID, name: "Submit registration", kind: "browser",
-    startTime: at(0), durationMs: 120, status: "error", attributes: {}, ingestSource: "browser-public",
+    id: id(1),
+    traceId: TRACE_ID,
+    name: "Submit registration",
+    kind: "browser",
+    startTime: at(0),
+    durationMs: 120,
+    status: "error",
+    attributes: {},
+    ingestSource: "browser-public",
   },
   {
-    id: id(2), traceId: TRACE_ID, parentSpanId: id(1), name: "fetch POST /api/register", kind: "browser",
-    startTime: at(5), durationMs: 110, status: "error",
-    attributes: { method: "POST", path: "/api/register", httpStatus: 409 }, ingestSource: "browser-public",
+    id: id(2),
+    traceId: TRACE_ID,
+    parentSpanId: id(1),
+    name: "fetch POST /api/register",
+    kind: "browser",
+    startTime: at(5),
+    durationMs: 110,
+    status: "error",
+    attributes: { method: "POST", path: "/api/register", httpStatus: 409 },
+    ingestSource: "browser-public",
   },
   {
-    id: id(3), traceId: TRACE_ID, parentSpanId: id(2), name: "POST /api/register", kind: "http",
-    startTime: at(15), durationMs: 90, status: "ok",
-    attributes: { method: "POST", path: "/api/register", httpStatus: 409 }, ingestSource: "server-secret",
+    id: id(3),
+    traceId: TRACE_ID,
+    parentSpanId: id(2),
+    name: "POST /api/register",
+    kind: "http",
+    startTime: at(15),
+    durationMs: 90,
+    status: "ok",
+    attributes: { method: "POST", path: "/api/register", httpStatus: 409 },
+    ingestSource: "server-secret",
   },
   {
-    id: id(4), traceId: TRACE_ID, parentSpanId: id(3), name: "RegistrationService.registerUser", kind: "function",
-    startTime: at(20), durationMs: 70, status: "error", errorMessage: DUPLICATE_EMAIL,
+    id: id(4),
+    traceId: TRACE_ID,
+    parentSpanId: id(3),
+    name: "RegistrationService.registerUser",
+    kind: "function",
+    startTime: at(20),
+    durationMs: 70,
+    status: "error",
+    errorMessage: DUPLICATE_EMAIL,
     source: { file: "apps/demo-app/app/api/register/route.ts", line: 9 },
-    attributes: {}, ingestSource: "server-secret",
+    attributes: {},
+    ingestSource: "server-secret",
   },
   {
-    id: id(5), traceId: TRACE_ID, parentSpanId: id(4), name: "DemoUser.create", kind: "database",
-    startTime: at(30), durationMs: 40, status: "error", errorMessage: DUPLICATE_EMAIL,
+    id: id(5),
+    traceId: TRACE_ID,
+    parentSpanId: id(4),
+    name: "DemoUser.create",
+    kind: "database",
+    startTime: at(30),
+    durationMs: 40,
+    status: "error",
+    errorMessage: DUPLICATE_EMAIL,
     source: { file: "apps/demo-app/services/registration.ts", line: 14 },
-    attributes: { model: "DemoUser", operation: "create" }, ingestSource: "server-secret",
+    attributes: { model: "DemoUser", operation: "create" },
+    ingestSource: "server-secret",
   },
 ];
 
@@ -67,13 +104,28 @@ export const registrationTrace: StoredSpan[] = [
  */
 export const networkFailTrace: StoredSpan[] = [
   {
-    id: id(11), traceId: TRACE_ID, name: "Submit registration", kind: "browser",
-    startTime: at(0), durationMs: 30, status: "error", attributes: {}, ingestSource: "browser-public",
+    id: id(11),
+    traceId: TRACE_ID,
+    name: "Submit registration",
+    kind: "browser",
+    startTime: at(0),
+    durationMs: 30,
+    status: "error",
+    attributes: {},
+    ingestSource: "browser-public",
   },
   {
-    id: id(12), traceId: TRACE_ID, parentSpanId: id(11), name: "fetch POST /api/register", kind: "browser",
-    startTime: at(2), durationMs: 25, status: "error", errorMessage: "TypeError: Failed to fetch",
-    attributes: { method: "POST", path: "/api/register" }, ingestSource: "browser-public",
+    id: id(12),
+    traceId: TRACE_ID,
+    parentSpanId: id(11),
+    name: "fetch POST /api/register",
+    kind: "browser",
+    startTime: at(2),
+    durationMs: 25,
+    status: "error",
+    errorMessage: "TypeError: Failed to fetch",
+    attributes: { method: "POST", path: "/api/register" },
+    ingestSource: "browser-public",
   },
 ];
 
@@ -92,7 +144,8 @@ export const okTrace: StoredSpan[] = registrationTrace.map((span) => {
   const ok: StoredSpan = { ...span, status: "ok" };
   delete ok.errorMessage;
   if (span.kind !== "function") delete ok.source;
-  if (typeof span.attributes.httpStatus === "number") ok.attributes = { ...span.attributes, httpStatus: 201 };
+  if (typeof span.attributes.httpStatus === "number")
+    ok.attributes = { ...span.attributes, httpStatus: 201 };
   return ok;
 });
 
@@ -122,15 +175,39 @@ export function syntheticTrace(n: number, opts: { failingLeaf: boolean }): Store
  */
 export const cyclicTrace: StoredSpan[] = [
   {
-    id: id(21), traceId: TRACE_ID, parentSpanId: id(22), name: "A", kind: "browser",
-    startTime: at(0), durationMs: 10, status: "error", attributes: {}, ingestSource: "browser-public",
+    id: id(21),
+    traceId: TRACE_ID,
+    parentSpanId: id(22),
+    name: "A",
+    kind: "browser",
+    startTime: at(0),
+    durationMs: 10,
+    status: "error",
+    attributes: {},
+    ingestSource: "browser-public",
   },
   {
-    id: id(22), traceId: TRACE_ID, parentSpanId: id(21), name: "B", kind: "browser",
-    startTime: at(1), durationMs: 10, status: "ok", attributes: {}, ingestSource: "browser-public",
+    id: id(22),
+    traceId: TRACE_ID,
+    parentSpanId: id(21),
+    name: "B",
+    kind: "browser",
+    startTime: at(1),
+    durationMs: 10,
+    status: "ok",
+    attributes: {},
+    ingestSource: "browser-public",
   },
   {
-    id: id(23), traceId: TRACE_ID, parentSpanId: id(23), name: "Self", kind: "browser",
-    startTime: at(2), durationMs: 10, status: "ok", attributes: {}, ingestSource: "browser-public",
+    id: id(23),
+    traceId: TRACE_ID,
+    parentSpanId: id(23),
+    name: "Self",
+    kind: "browser",
+    startTime: at(2),
+    durationMs: 10,
+    status: "ok",
+    attributes: {},
+    ingestSource: "browser-public",
   },
 ];

@@ -33,7 +33,9 @@ function request(span: StoredSpan, fallback: string): string {
 /** "Model.operation" when both attributes exist, else the span name. */
 function query(span: StoredSpan): string {
   const { model, operation } = span.attributes;
-  return typeof model === "string" && typeof operation === "string" ? `${model}.${operation}` : span.name;
+  return typeof model === "string" && typeof operation === "string"
+    ? `${model}.${operation}`
+    : span.name;
 }
 
 /** The sentence for one span, before any root-cause suffix. */
@@ -42,10 +44,17 @@ function sentence(span: StoredSpan): string {
   const failed = span.status === "error";
   switch (span.kind) {
     case "browser":
-      if (typeof span.attributes.method !== "string") return `You triggered "${span.name}" in the browser.`;
-      return `The browser sent ${request(span, span.name)}` + (typeof status === "number" ? ` and got ${status} back.` : ".");
+      if (typeof span.attributes.method !== "string")
+        return `You triggered "${span.name}" in the browser.`;
+      return (
+        `The browser sent ${request(span, span.name)}` +
+        (typeof status === "number" ? ` and got ${status} back.` : ".")
+      );
     case "http":
-      return `The server handled ${request(span, span.name)}` + (typeof status === "number" ? ` and answered ${status}.` : ".");
+      return (
+        `The server handled ${request(span, span.name)}` +
+        (typeof status === "number" ? ` and answered ${status}.` : ".")
+      );
     case "function":
       return `The server ran ${span.name}` + (failed ? ", which failed." : ".");
     case "database": {
@@ -53,7 +62,9 @@ function sentence(span: StoredSpan): string {
       const code = prismaCode(span.errorMessage);
       if (!code) return `The database could not run ${query(span)}.`;
       const meaning = PRISMA_MEANINGS[code];
-      return `The database rejected ${query(span)} with ${code}` + (meaning ? ` (${meaning}).` : ".");
+      return (
+        `The database rejected ${query(span)} with ${code}` + (meaning ? ` (${meaning}).` : ".")
+      );
     }
   }
 }
@@ -81,6 +92,12 @@ export function explainSteps(spans: StoredSpan[]): Step[] {
       }
       text += " This is where it broke.";
     }
-    return { spanId: span.id, title: span.name, text, ...(span.source && { source: span.source }), rootCause: last };
+    return {
+      spanId: span.id,
+      title: span.name,
+      text,
+      ...(span.source && { source: span.source }),
+      rootCause: last,
+    };
   });
 }

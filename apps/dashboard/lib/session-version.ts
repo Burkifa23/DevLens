@@ -8,7 +8,8 @@ import { prisma } from "@/lib/db";
  */
 
 /**
- * Whether a session cookie for `userId` carrying `version` is still valid (false for a deleted user).
+ * Whether a session cookie for `userId` carrying `version` is still valid (false for a deleted
+ * user).
  *
  * Wrapped in React's `cache`, so one page render asks the database once however many times it
  * calls `auth()` (`requireUserId`, the page, the header). The proxy (`proxy.ts`) runs before the
@@ -18,7 +19,10 @@ import { prisma } from "@/lib/db";
  * is treated as signed out: failing closed, never open.
  */
 export const sessionIsCurrent = cache(async (userId: string, version: number): Promise<boolean> => {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { sessionVersion: true } });
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { sessionVersion: true },
+  });
   return user !== null && user.sessionVersion === version;
 });
 

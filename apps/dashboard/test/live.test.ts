@@ -24,8 +24,10 @@ test("the request goes down: each step appears after the one that called it, its
   const p = propagation(DEPTHS, PATH, "hero");
   expect(PATH.map((id) => p.appear.get(id))).toEqual([0, 200, 400, 600, 800]);
   for (const id of PATH.slice(1)) {
-    expect(p.lineAt.get(id)! + p.lineMs).toBeLessThanOrEqual(p.appear.get(id)!); // the line arrives, then the card
-    expect(p.lineAt.get(id)!).toBeGreaterThan(p.appear.get(PATH[PATH.indexOf(id) - 1])!); // after its caller appeared
+    // The line arrives, then the card.
+    expect(p.lineAt.get(id)! + p.lineMs).toBeLessThanOrEqual(p.appear.get(id)!);
+    // After its caller appeared.
+    expect(p.lineAt.get(id)!).toBeGreaterThan(p.appear.get(PATH[PATH.indexOf(id) - 1])!);
   }
 });
 

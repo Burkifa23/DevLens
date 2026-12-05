@@ -3,10 +3,14 @@
  * filled in; the secret key is only a placeholder, because it was shown once when the project
  * was created and is stored hashed (pass `secretKey` only right after creating the project, the
  * one moment it is known). `dashboardUrl` is the address this page is served from, when
- * the page knows it, so the endpoint can be pasted as it is. Used by the settings page and the first-trace checklist,
- * so the two can never drift apart.
+ * the page knows it, so the endpoint can be pasted as it is. Used by the settings page and the
+ * first-trace checklist, so the two can never drift apart.
  */
-export function envSnippet(publicKey: string, dashboardUrl = "<dashboard URL>", secretKey?: string): string {
+export function envSnippet(
+  publicKey: string,
+  dashboardUrl = "<dashboard URL>",
+  secretKey?: string,
+): string {
   return [
     `NEXT_PUBLIC_DEVLENS_ENDPOINT="${dashboardUrl}/api/ingest"`,
     `NEXT_PUBLIC_DEVLENS_KEY="${publicKey}"`,
@@ -14,7 +18,10 @@ export function envSnippet(publicKey: string, dashboardUrl = "<dashboard URL>", 
   ].join("\n");
 }
 
-/** One file of the Next.js setup: where it goes, what it does, and its code (shown with its own Copy). */
+/**
+ * One file of the Next.js setup: where it goes, what it does, and its code (shown with its own
+ * Copy).
+ */
 export type SetupFile = { path: string; note: string; code: string };
 
 /**
@@ -58,7 +65,8 @@ const endpoint = process.env.NEXT_PUBLIC_DEVLENS_ENDPOINT;
 const secretKey = process.env.DEVLENS_SECRET_KEY; // server only, never NEXT_PUBLIC_
 // Telemetry must never break your app: without keys, record nothing and carry on.
 if (endpoint && secretKey) {
-  configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd()) }); // repo-relative source paths
+  // Repo-relative source paths.
+  configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd()) });
 }`,
   },
   {
@@ -89,6 +97,7 @@ export const NODE_INIT_SNIPPET = NEXT_SETUP_FILES.slice(2).map(fileBlock).join("
 
 /**
  * Installing the SDKs from npm. They are built and published from `packages/` (see
- * docs/architecture.md "Publishing the SDKs and the MCP server"); `@devlenshq/shared` comes along as a dependency.
+ * docs/architecture.md "Publishing the SDKs and the MCP server"); `@devlenshq/shared` comes along
+ * as a dependency.
  */
 export const INSTALL_SNIPPET = "npm install @devlenshq/sdk-browser @devlenshq/sdk-node";

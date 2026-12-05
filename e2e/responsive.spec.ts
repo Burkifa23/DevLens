@@ -28,18 +28,55 @@ const PUBLIC_PAGES = [
 
 const hex = (bytes: number) => randomBytes(bytes).toString("hex");
 
-/** Sends one failed trace (browser → server → database) with long, real-looking names, and returns its id. */
+/**
+ * Sends one failed trace (browser → server → database) with long, real-looking names, and returns
+ * its id.
+ */
 async function seedFailedTrace(page: Page): Promise<string> {
   const traceId = hex(16);
   const [root, http, db] = [hex(8), hex(8), hex(8)];
   const at = (ms: number) => new Date(Date.now() + ms).toISOString();
   const spans = [
-    { id: root, traceId, name: "Submit registration with a deliberately long action name", kind: "browser", startTime: at(0), durationMs: 130, status: "error", attributes: {} },
-    { id: http, traceId, parentSpanId: root, name: "POST /api/registrations/organisation-administrators", kind: "http", startTime: at(5), durationMs: 120, status: "ok", attributes: { method: "POST", path: "/api/registrations/organisation-administrators", httpStatus: 409 } },
     {
-      id: db, traceId, parentSpanId: http, name: "OrganisationAdministrator.create", kind: "database", startTime: at(10), durationMs: 100, status: "error",
-      errorMessage: "P2002: Unique constraint failed on the constraint: `OrganisationAdministrator_email_organisationId_key`",
-      source: { file: "apps/demo-app/services/organisation/administrators/registration-service.ts", line: 214 },
+      id: root,
+      traceId,
+      name: "Submit registration with a deliberately long action name",
+      kind: "browser",
+      startTime: at(0),
+      durationMs: 130,
+      status: "error",
+      attributes: {},
+    },
+    {
+      id: http,
+      traceId,
+      parentSpanId: root,
+      name: "POST /api/registrations/organisation-administrators",
+      kind: "http",
+      startTime: at(5),
+      durationMs: 120,
+      status: "ok",
+      attributes: {
+        method: "POST",
+        path: "/api/registrations/organisation-administrators",
+        httpStatus: 409,
+      },
+    },
+    {
+      id: db,
+      traceId,
+      parentSpanId: http,
+      name: "OrganisationAdministrator.create",
+      kind: "database",
+      startTime: at(10),
+      durationMs: 100,
+      status: "error",
+      errorMessage:
+        "P2002: Unique constraint failed on the constraint: `OrganisationAdministrator_email_organisationId_key`",
+      source: {
+        file: "apps/demo-app/services/organisation/administrators/registration-service.ts",
+        line: 214,
+      },
       attributes: { model: "OrganisationAdministrator", operation: "create" },
     },
   ];
@@ -68,10 +105,16 @@ async function expectNoSidewaysScroll(page: Page, path: string, width: number) {
         return r.width > 0 && r.right > limit + 1;
       })
       .slice(0, 5)
-      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (right ${Math.round(el.getBoundingClientRect().right)})`);
+      .map(
+        (el) =>
+          `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (right ${Math.round(el.getBoundingClientRect().right)})`,
+      );
     return { scrollWidth: document.documentElement.scrollWidth, limit, offenders };
   });
-  expect(overflow.scrollWidth, `${path} at ${width}px scrolls sideways: ${overflow.offenders.join("; ")}`).toBeLessThanOrEqual(overflow.limit);
+  expect(
+    overflow.scrollWidth,
+    `${path} at ${width}px scrolls sideways: ${overflow.offenders.join("; ")}`,
+  ).toBeLessThanOrEqual(overflow.limit);
 }
 
 for (const width of WIDTHS) {

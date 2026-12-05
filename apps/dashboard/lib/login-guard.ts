@@ -27,7 +27,9 @@ const failures = new Map<string, { windowStart: number; count: number }>();
 
 /** Forgets counts whose window has ended, once the map is large (memory stays bounded). */
 function sweep(now: number): void {
-  if (failures.size > 10_000) for (const [key, entry] of failures) if (now - entry.windowStart >= LOGIN_WINDOW_MS) failures.delete(key);
+  if (failures.size > 10_000)
+    for (const [key, entry] of failures)
+      if (now - entry.windowStart >= LOGIN_WINDOW_MS) failures.delete(key);
 }
 
 /** How many counts are held right now (tests: shows the sweep works). */
@@ -37,6 +39,7 @@ export function trackedCounts(): number {
 
 function current(key: string, now: number) {
   const entry = failures.get(key);
+  // An ended window counts as no failures at all; the stale entry is dropped on the way.
   if (!entry || now - entry.windowStart >= LOGIN_WINDOW_MS) {
     failures.delete(key);
     return undefined;
@@ -122,13 +125,23 @@ export function networkKey(address: string): string {
   const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
   if (mapped) return mapped[1];
   if (!ip.includes(":")) return ip;
+  // "::" is shorthand for a run of all-zero groups: split on it to expand it below.
   const [head, tail, extra] = ip.toLowerCase().split("::");
   if (extra !== undefined) return ip; // more than one "::" isn't an IPv6 address
   const left = head ? head.split(":") : [];
   const right = tail ? tail.split(":") : [];
-  const groups = tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  // Refill the zero groups that "::" stood for, so every valid address has exactly 8 groups.
+  const groups =
+    tail === undefined
+      ? left
+      : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
   if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return ip;
-  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+  // The first 4 groups (64 bits) are the network. Leading zeros are dropped, so two spellings of
+  // the same network give the same key.
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
 }
 
 /**
@@ -147,6 +160,7 @@ export function networkKey(address: string): string {
  * address, shared by every user, so one person's failures would lock everyone out.
  */
 export function clientIp(headers: Headers | undefined): string {
-  const address = firstValue(headers?.get("x-real-ip")) ?? firstValue(headers?.get("x-forwarded-for"));
+  const address =
+    firstValue(headers?.get("x-real-ip")) ?? firstValue(headers?.get("x-forwarded-for"));
   return address ? networkKey(address) : "unknown";
 }

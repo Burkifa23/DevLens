@@ -19,5 +19,7 @@ if (endpoint && secretKey) {
     commitSha: process.env.RAILWAY_GIT_COMMIT_SHA || undefined,
   });
 } else {
-  console.warn("DevLens: NEXT_PUBLIC_DEVLENS_ENDPOINT or DEVLENS_SECRET_KEY is not set; server spans are off.");
+  console.warn(
+    "DevLens: NEXT_PUBLIC_DEVLENS_ENDPOINT or DEVLENS_SECRET_KEY is not set; server spans are off.",
+  );
 }

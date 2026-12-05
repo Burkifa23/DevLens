@@ -12,9 +12,17 @@ import { verdictOf } from "@/lib/verdict";
  * twice; the second request fails on a unique constraint.
  */
 const FIXTURES = [
-  { name: "python", message: "UNIQUE constraint failed: users.email", file: "services/registration.py" },
+  {
+    name: "python",
+    message: "UNIQUE constraint failed: users.email",
+    file: "services/registration.py",
+  },
   { name: "node", message: "UNIQUE constraint failed: users.email", file: "src/register.cjs" },
-  { name: "java", message: "Unique index or primary key violation", file: "RegistrationService.java" },
+  {
+    name: "java",
+    message: "Unique index or primary key violation",
+    file: "RegistrationService.java",
+  },
 ];
 
 for (const fixture of FIXTURES) {
@@ -31,7 +39,8 @@ for (const fixture of FIXTURES) {
       .map((s) => ({ ...s, ingestSource: "server-secret" }));
     expect(trace.some((s) => s.kind === "http")).toBe(true);
 
-    // The verdict the trace page would show: broke at the database step, with the app's file somewhere on the path.
+    // The verdict the trace page would show: broke at the database step, with the app's file
+    // somewhere on the path.
     const verdict = verdictOf(trace)!;
     expect(verdict.name).toBe(failedDb!.name);
     expect(trace.some((s) => s.source?.file === fixture.file)).toBe(true);

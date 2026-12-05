@@ -5,10 +5,15 @@ import { useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { StackLogo } from "@/components/stack-logos";
 import { Button } from "@/components/ui/button";
-import { BACKENDS, FOLD_OVER, foldAt, landingSteps, type BackendId, type LandingStep } from "@/lib/connect-backends";
+import {
+  BACKENDS,
+  FOLD_OVER,
+  foldAt,
+  landingSteps,
+  type BackendId,
+  type LandingStep,
+} from "@/lib/connect-backends";
 import { cn } from "cn";
-
-
 
 /**
  * The landing page's "Connect your stack": pick a backend, see its real setup in three steps,
@@ -33,10 +38,19 @@ export function StackConnect({ origin }: { origin: string }) {
               key={b.id}
               className={cn(
                 "flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-1 py-3 text-center text-xs transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring",
-                backend === b.id ? "border-foreground bg-muted font-semibold ring-1 ring-foreground" : "hover:border-foreground/40 hover:bg-muted/50",
+                backend === b.id
+                  ? "border-foreground bg-muted font-semibold ring-1 ring-foreground"
+                  : "hover:border-foreground/40 hover:bg-muted/50",
               )}
             >
-              <input type="radio" name="landing-backend" value={b.id} checked={backend === b.id} onChange={() => setBackend(b.id)} className="sr-only" />
+              <input
+                type="radio"
+                name="landing-backend"
+                value={b.id}
+                checked={backend === b.id}
+                onChange={() => setBackend(b.id)}
+                className="sr-only"
+              />
               <StackLogo slug={b.logo} className="size-6 shrink-0" />
               <span>{b.label}</span>
             </label>
@@ -70,12 +84,26 @@ function StepRow({ step, number }: { step: LandingStep; number: number }) {
           <span className="mr-2 text-muted-foreground tabular-nums">{number}</span>
           {step.label}
         </span>
-        <CopyButton value={step.code} label={`Copy ${step.label}`} short="Copy" onFailed={() => setOpen(true)} />
+        <CopyButton
+          value={step.code}
+          label={`Copy ${step.label}`}
+          short="Copy"
+          onFailed={() => setOpen(true)}
+        />
       </div>
       {/* Lines scroll sideways rather than break mid-word; on phones the right edge fades to say so. */}
-      <pre className="min-w-0 overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed whitespace-pre max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] max-sm:pr-6">{shown}</pre>
+      <pre className="min-w-0 overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed whitespace-pre max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] max-sm:pr-6">
+        {shown}
+      </pre>
       {long && (
-        <Button type="button" variant="link" size="sm" className="justify-self-start px-0 pointer-coarse:h-11" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="justify-self-start px-0 pointer-coarse:h-11"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           <ChevronDown aria-hidden className={cn("transition-transform", open && "rotate-180")} />
           {open ? "Show less" : `Show all ${lines.length} lines`}
         </Button>

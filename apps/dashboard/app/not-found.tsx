@@ -19,8 +19,8 @@ export default function NotFound() {
         <h1 className="text-3xl font-bold tracking-tight">Nothing here</h1>
         <MissingPath />
         <p className="text-muted-foreground">
-          It may never have existed, or it belongs to another account: DevLens shows both the same way, so it never
-          reveals someone else&apos;s project.
+          It may never have existed, or it belongs to another account: DevLens shows both the same
+          way, so it never reveals someone else&apos;s project.
         </p>
       </div>
       <div className="flex flex-wrap gap-3">

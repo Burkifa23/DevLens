@@ -2,7 +2,15 @@ import type { StoredSpan } from "@devlenshq/shared";
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
 import { createProject } from "@/lib/projects";
-import { adjacentFailures, failedTraceCounts, getTraceSpans, lastTraceTimes, listFailureGroups, listTraces, traceVerdicts } from "@/lib/traces";
+import {
+  adjacentFailures,
+  failedTraceCounts,
+  getTraceSpans,
+  lastTraceTimes,
+  listFailureGroups,
+  listTraces,
+  traceVerdicts,
+} from "@/lib/traces";
 
 // Task 8 needs several separate traces (different trace ids, different times), so its
 // sample traces live here rather than in fixtures/traces.ts, whose traces share one id.
@@ -39,11 +47,26 @@ function chain(
 /** Duplicate-email registration (newer): the database insert fails. */
 const failedRegistrationTrace = chain("a".repeat(32), 60_000, [
   { name: "Submit registration", kind: "browser", status: "error", durationMs: 120 },
-  { name: "fetch POST /api/register", kind: "browser", status: "error", durationMs: 110, attributes: { httpStatus: 409 } },
-  { name: "POST /api/register", kind: "http", status: "ok", durationMs: 90, attributes: { httpStatus: 409 } },
+  {
+    name: "fetch POST /api/register",
+    kind: "browser",
+    status: "error",
+    durationMs: 110,
+    attributes: { httpStatus: 409 },
+  },
+  {
+    name: "POST /api/register",
+    kind: "http",
+    status: "ok",
+    durationMs: 90,
+    attributes: { httpStatus: 409 },
+  },
   { name: "RegistrationService.registerUser", kind: "function", status: "error", durationMs: 70 },
   {
-    name: "DemoUser.create", kind: "database", status: "error", durationMs: 40,
+    name: "DemoUser.create",
+    kind: "database",
+    status: "error",
+    durationMs: 40,
     errorMessage: "Unique constraint failed on the fields: (`email`)",
     source: { file: "apps/demo-app/services/registration.ts", line: 14 },
     attributes: { model: "DemoUser", operation: "create" },
@@ -85,7 +108,9 @@ let projectId: string;
 let otherProjectId: string;
 
 beforeEach(async () => {
-  const owner = await prisma.user.create({ data: { email: "owner@devlens.test", passwordHash: "x" } });
+  const owner = await prisma.user.create({
+    data: { email: "owner@devlens.test", passwordHash: "x" },
+  });
   projectId = (await createProject(owner.id, "Demo", [])).project.id;
   otherProjectId = (await createProject(owner.id, "Other", [])).project.id;
 });
@@ -100,13 +125,35 @@ test("summarizes and filters traces", async () => {
 });
 
 test("rootName is the parentless span, even when a child starts in the same millisecond", async () => {
-  // Browser roots and their first fetch usually share a millisecond; the child's id sorts first here.
+  // Browser roots and their first fetch usually share a millisecond; the child's id sorts first
+  // here.
   const traceId = "c".repeat(32);
   const tied: Fixture = {
     id: traceId,
     spans: [
-      { id: "f".repeat(16), traceId, name: "Generate report", kind: "browser", status: "error", durationMs: 200, startTime: at(0), attributes: {}, ingestSource: "browser-public" },
-      { id: "0".repeat(15) + "1", traceId, parentSpanId: "f".repeat(16), name: "fetch POST /api/report", kind: "browser", status: "error", durationMs: 200, startTime: at(0), attributes: {}, ingestSource: "browser-public" },
+      {
+        id: "f".repeat(16),
+        traceId,
+        name: "Generate report",
+        kind: "browser",
+        status: "error",
+        durationMs: 200,
+        startTime: at(0),
+        attributes: {},
+        ingestSource: "browser-public",
+      },
+      {
+        id: "0".repeat(15) + "1",
+        traceId,
+        parentSpanId: "f".repeat(16),
+        name: "fetch POST /api/report",
+        kind: "browser",
+        status: "error",
+        durationMs: 200,
+        startTime: at(0),
+        attributes: {},
+        ingestSource: "browser-public",
+      },
     ],
   };
   await seedSpans(projectId, [tied]);
@@ -123,7 +170,10 @@ test("traceVerdicts says where each failed trace broke, only for this project's 
   await seedSpans(projectId, [okTrace, failedRegistrationTrace]);
   const ids = [failedRegistrationTrace.id, okTrace.id];
   const verdicts = await traceVerdicts(projectId, ids);
-  expect(verdicts.get(failedRegistrationTrace.id)).toMatchObject({ name: "DemoUser.create", where: "registration.ts:14" });
+  expect(verdicts.get(failedRegistrationTrace.id)).toMatchObject({
+    name: "DemoUser.create",
+    where: "registration.ts:14",
+  });
   expect(verdicts.has(okTrace.id)).toBe(false);
   expect((await traceVerdicts(otherProjectId, ids)).size).toBe(0);
   expect((await traceVerdicts(projectId, [])).size).toBe(0);
@@ -139,19 +189,34 @@ test("failedTraceCounts counts failed traces per project since a time", async ()
 });
 
 test("adjacentFailures finds the next newer and older failed trace, skipping OK ones", async () => {
-  // Three failures 10 s apart with an OK trace between the first two, plus another project's failure.
-  const first = chain("c".repeat(32), 10_000, [{ name: "First", kind: "browser", status: "error", durationMs: 5 }]);
-  const ok = chain("d".repeat(32), 15_000, [{ name: "Fine", kind: "browser", status: "ok", durationMs: 5 }]);
-  const second = chain("e".repeat(32), 20_000, [{ name: "Second", kind: "browser", status: "error", durationMs: 5 }]);
-  const third = chain("f".repeat(32), 30_000, [{ name: "Third", kind: "browser", status: "error", durationMs: 5 }]);
-  const elsewhere = chain("9".repeat(32), 25_000, [{ name: "Other", kind: "browser", status: "error", durationMs: 5 }]);
+  // Three failures 10 s apart with an OK trace between the first two, plus another project's
+  // failure.
+  const first = chain("c".repeat(32), 10_000, [
+    { name: "First", kind: "browser", status: "error", durationMs: 5 },
+  ]);
+  const ok = chain("d".repeat(32), 15_000, [
+    { name: "Fine", kind: "browser", status: "ok", durationMs: 5 },
+  ]);
+  const second = chain("e".repeat(32), 20_000, [
+    { name: "Second", kind: "browser", status: "error", durationMs: 5 },
+  ]);
+  const third = chain("f".repeat(32), 30_000, [
+    { name: "Third", kind: "browser", status: "error", durationMs: 5 },
+  ]);
+  const elsewhere = chain("9".repeat(32), 25_000, [
+    { name: "Other", kind: "browser", status: "error", durationMs: 5 },
+  ]);
   await seedSpans(projectId, [first, ok, second, third]);
   await seedSpans(otherProjectId, [elsewhere]);
 
-  expect(await adjacentFailures(projectId, second.id)).toEqual({ newer: third.id, older: first.id });
+  expect(await adjacentFailures(projectId, second.id)).toEqual({
+    newer: third.id,
+    older: first.id,
+  });
   expect(await adjacentFailures(projectId, third.id)).toEqual({ newer: null, older: second.id });
   expect(await adjacentFailures(projectId, ok.id)).toEqual({ newer: second.id, older: first.id });
-  expect(await adjacentFailures(otherProjectId, second.id)).toEqual({ newer: null, older: null }); // not its trace
+  // Not its trace.
+  expect(await adjacentFailures(otherProjectId, second.id)).toEqual({ newer: null, older: null });
 });
 
 test("listFailureGroups: one row per thing that broke, with a count, the latest time and the newest trace", async () => {
@@ -159,16 +224,47 @@ test("listFailureGroups: one row per thing that broke, with a count, the latest 
   const insert = (id: string, offset: number) =>
     chain(id, offset, [
       { name: "Submit registration", kind: "browser", status: "error", durationMs: 10 },
-      { name: "DemoUser.create", kind: "database", status: "error", durationMs: 5, errorMessage: "P2002: Unique constraint failed", attributes: { model: "DemoUser", operation: "create" } },
+      {
+        name: "DemoUser.create",
+        kind: "database",
+        status: "error",
+        durationMs: 5,
+        errorMessage: "P2002: Unique constraint failed",
+        attributes: { model: "DemoUser", operation: "create" },
+      },
     ]);
-  const other = chain("4".repeat(32), 50_000, [{ name: "Load stats", kind: "browser", status: "error", durationMs: 5, errorMessage: "TypeError: Failed to fetch" }]);
-  await seedSpans(projectId, [insert("1".repeat(32), 10_000), insert("2".repeat(32), 20_000), insert("3".repeat(32), 90_000), other, okTrace]);
+  const other = chain("4".repeat(32), 50_000, [
+    {
+      name: "Load stats",
+      kind: "browser",
+      status: "error",
+      durationMs: 5,
+      errorMessage: "TypeError: Failed to fetch",
+    },
+  ]);
+  await seedSpans(projectId, [
+    insert("1".repeat(32), 10_000),
+    insert("2".repeat(32), 20_000),
+    insert("3".repeat(32), 90_000),
+    other,
+    okTrace,
+  ]);
   await seedSpans(otherProjectId, [insert("5".repeat(32), 99_000)]);
 
   const groups = await listFailureGroups(projectId);
   expect(groups).toEqual([
-    expect.objectContaining({ name: "DemoUser.create", badge: "P2002", count: 3, newestTraceId: "3".repeat(32) }),
-    expect.objectContaining({ name: "Load stats", badge: null, count: 1, newestTraceId: "4".repeat(32) }),
+    expect.objectContaining({
+      name: "DemoUser.create",
+      badge: "P2002",
+      count: 3,
+      newestTraceId: "3".repeat(32),
+    }),
+    expect.objectContaining({
+      name: "Load stats",
+      badge: null,
+      count: 1,
+      newestTraceId: "4".repeat(32),
+    }),
   ]);
   expect(groups[0]!.lastSeen).toEqual(new Date(T0 + 90_000));
 });
@@ -189,7 +285,7 @@ test("start time and duration cover the whole trace", async () => {
   expect(t!.startTime).toEqual(new Date(T0 + 60_000));
   // Root starts at 0 ms and lasts 120 ms; the last span ends at 40 + 40 = 80 ms, so 120 wins.
   expect(t!.durationMs).toBe(120);
-  expect((await listTraces(projectId, { q: "nothing matches" }))).toEqual([]);
+  expect(await listTraces(projectId, { q: "nothing matches" })).toEqual([]);
 });
 
 test("'Older' paging uses before, and limit is capped at 100", async () => {

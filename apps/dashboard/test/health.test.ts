@@ -6,7 +6,9 @@ test("health reports db state without leaking details", async () => {
   const up = await GET();
   expect(up.status).toBe(200);
   expect(await up.json()).toEqual({ ok: true, db: "up" });
-  vi.spyOn(prisma, "$queryRaw").mockRejectedValueOnce(new Error("password authentication failed for user neondb_owner"));
+  vi.spyOn(prisma, "$queryRaw").mockRejectedValueOnce(
+    new Error("password authentication failed for user neondb_owner"),
+  );
   const res = await GET();
   expect(res.status).toBe(503);
   const body = await res.text();

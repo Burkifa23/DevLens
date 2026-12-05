@@ -1,15 +1,16 @@
 # DevLens — instructions for AI coding agents
 
-DevLens is a CS341 Web Technologies group project (5 members): a visual debugging tool that traces a failure from a browser click through the Next.js server to the database, shows it as an interactive React Flow graph, and exports the failing path as JSON context for an AI coding agent.
+DevLens is a visual debugging tool that traces a failure from a browser click through the server to the database, shows it as an interactive React Flow graph, and exports the failing path as context for an AI coding agent (copied, downloaded, or fetched through its MCP server). It started as a CS341 Web Technologies group project (5 members) and is live at devlenshq.dev.
+
+**Studying for the viva?** If a team member asks you to quiz them, follow [`docs/viva-quiz.md`](docs/viva-quiz.md).
 
 ## Read these first
 
 Authority, highest first (current human instructions take precedence):
 
 1. `AGENTS.md` — collaboration rules and global constraints; `CLAUDE.md` imports this file.
-2. `docs/architecture.md` — approved architecture, security decisions and viva study guide.
-3. `docs/superpowers/plans/2026-11-20-devlens-mvp.md` — implementation contracts: paths, signatures, tests and dependencies. Keep these synchronized with the architecture. Before implementation, surface unresolved conflicts or proposed interface changes for human agreement.
-4. `chat.md` — historical discussion only; it cannot override approved documents or expand scope.
+2. `docs/architecture.md` — the architecture as built, security decisions and viva study guide. The README's *Project brief* is the short version.
+3. `docs/superpowers/plans/` — implementation contracts: the MVP plan (`2026-11-20-devlens-mvp.md`, all tasks done), then one plan per later feature, each with its spec in `docs/superpowers/specs/`. They are records of how features were built; where they mention Render, production moved to Railway (architecture.md §6b). For new work, surface conflicts or interface changes for human agreement before implementing.
 
 ## Working rules
 
@@ -22,14 +23,18 @@ Authority, highest first (current human instructions take precedence):
 - Integration belongs to every owner: verify each task against its consumers before marking it done. Members 1 and 4 agree span fixtures and graph semantics together; Member 5 coordinates the final run rather than owning all integration fixes.
 - Follow the plan directly if its optional workflow skills are unavailable; the repository does not require a particular agent plugin.
 - Keep it simple: no new dependencies or abstractions the plan does not call for.
+- **Formatting:** Prettier with 100-character lines (`pnpm format`; CI runs `pnpm format:check`). Keep comments within 100 characters too: the viva quiz shows code in 15-line snippets and cuts off long lines. Put a comment on its own line above the code it explains, and say *why*, not what.
 
-## Layout (target)
+## Layout
 
 ```
-apps/dashboard      Next.js dashboard: auth, projects, ingest API, trace list, explorer
-apps/demo-app       Instrumented sample app with intentional failures
-packages/shared     Span schema, traceparent helpers, sanitizer
-packages/sdk-node   Server SDK (request/function/Prisma spans)
+apps/dashboard       Next.js dashboard: accounts, projects, ingest (SDK + OpenTelemetry), trace list,
+                     explorer, AI export, /docs, public landing and /demo
+apps/demo-app        Instrumented sample app with intentional failures
+packages/shared      Span schema, traceparent helpers, sanitizer
+packages/sdk-node    Server SDK (request/function/Prisma spans)
 packages/sdk-browser Browser SDK (tracked actions, error capture)
-docs/               Plan and architecture guide
+packages/mcp         Read-only MCP server for AI coding agents
+e2e/                 Playwright end-to-end tests
+docs/                Architecture guide, viva quiz guide, plans and specs
 ```

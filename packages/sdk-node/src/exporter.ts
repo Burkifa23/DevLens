@@ -76,7 +76,8 @@ export function createExporter(opts: ExporterOptions): Exporter {
       // Sanitize before queueing so secrets never sit in memory longer than needed.
       const json = JSON.stringify(sanitizeSpan(span));
       const bytes = byteLength(json);
-      const full = queue.length + inFlight >= MAX_RETAINED_SPANS || retainedBytes + bytes > MAX_RETAINED_BYTES;
+      const full =
+        queue.length + inFlight >= MAX_RETAINED_SPANS || retainedBytes + bytes > MAX_RETAINED_BYTES;
       if (bytes > MAX_SPAN_BYTES || full) {
         dropped++; // drop newest; never emit telemetry about dropping
         return;
@@ -161,7 +162,9 @@ export function createExporter(opts: ExporterOptions): Exporter {
       if (outcome === "retry") {
         // unref'd: if only this wait is left, the process may exit and the batch is lost, which the
         // delivery policy allows (process exit can lose spans); it must never hold the process open.
-        await new Promise((resolve) => (setTimeout(resolve, RETRY_DELAY_MS) as { unref?: () => void }).unref?.());
+        await new Promise((resolve) =>
+          (setTimeout(resolve, RETRY_DELAY_MS) as { unref?: () => void }).unref?.(),
+        );
         outcome = await attempt(body);
       }
       if (outcome !== "sent") dropped += batch.length;

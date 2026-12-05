@@ -25,7 +25,9 @@ let sk: string;
 
 // setup.ts empties the database before each test; a fresh project also gives a fresh rate-limit window.
 beforeEach(async () => {
-  const owner = await prisma.user.create({ data: { email: "owner@devlens.test", passwordHash: "x" } });
+  const owner = await prisma.user.create({
+    data: { email: "owner@devlens.test", passwordHash: "x" },
+  });
   const { project, secretKey } = await createProject(owner.id, "Demo", [APP_ORIGIN]);
   pk = project.publicKey;
   sk = secretKey;
@@ -55,7 +57,9 @@ const serverSpan = (): Span => ({
 
 /** 1-based line in the fixture that contains `marker`. */
 function fixtureLine(marker: string): number {
-  const lines = fs.readFileSync(path.join(__dirname, "fixtures/sdk-demo-service.ts"), "utf8").split("\n");
+  const lines = fs
+    .readFileSync(path.join(__dirname, "fixtures/sdk-demo-service.ts"), "utf8")
+    .split("\n");
   return lines.findIndex((l) => l.includes(marker)) + 1;
 }
 
@@ -68,7 +72,8 @@ test("browser → server → Prisma: a duplicate registration is stored as one l
       await registerUser(db, email);
       return new Response(null, { status: 201 });
     } catch (err) {
-      if ((err as { code?: string }).code === "P2002") return Response.json({ error: "Email already registered" }, { status: 409 });
+      if ((err as { code?: string }).code === "P2002")
+        return Response.json({ error: "Email already registered" }, { status: 409 });
       throw err;
     }
   });
@@ -84,15 +89,24 @@ test("browser → server → Prisma: a duplicate registration is stored as one l
 
   const submit = () =>
     track("Submit registration", (f) =>
-      f("/api/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "dup@example.com" }) }),
+      f("/api/register", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "dup@example.com" }),
+      }),
     );
   expect((await submit()).status).toBe(201);
   expect((await submit()).status).toBe(409);
 
   // Browser spans go out on the 2 s timer; server spans right after each response.
-  await vi.waitFor(async () => expect(await prisma.span.count()).toBe(10), { timeout: 10_000, interval: 200 });
+  await vi.waitFor(async () => expect(await prisma.span.count()).toBe(10), {
+    timeout: 10_000,
+    interval: 200,
+  });
 
-  const failedDb = await prisma.span.findFirstOrThrow({ where: { kind: "database", status: "error" } });
+  const failedDb = await prisma.span.findFirstOrThrow({
+    where: { kind: "database", status: "error" },
+  });
   const trace = await prisma.span.findMany({ where: { traceId: failedDb.traceId } });
   const childOf = (parentId: string | null) => trace.find((s) => s.parentSpanId === parentId)!;
   const root = childOf(null);
@@ -103,24 +117,49 @@ test("browser → server → Prisma: a duplicate registration is stored as one l
   console.info("duplicate-registration trace:\n" + JSON.stringify(trace, null, 2));
 
   expect(trace).toHaveLength(5);
-  expect([root, fetchSpan, http, fn, dbSpan].map((s) => s.kind)).toEqual(["browser", "browser", "http", "function", "database"]);
+  expect([root, fetchSpan, http, fn, dbSpan].map((s) => s.kind)).toEqual([
+    "browser",
+    "browser",
+    "http",
+    "function",
+    "database",
+  ]);
   expect([root, fetchSpan].every((s) => s.ingestSource === "browser-public")).toBe(true);
   expect([http, fn, dbSpan].every((s) => s.ingestSource === "server-secret")).toBe(true);
 
   // HTTP status policy end to end: a handled 409 is an unsuccessful request, not an exception.
   expect(root).toMatchObject({ name: "Submit registration", status: "error", errorMessage: null });
-  expect(fetchSpan).toMatchObject({ name: "fetch POST /api/register", status: "error", errorMessage: null, attributes: { httpStatus: 409 } });
-  expect(http).toMatchObject({ status: "ok", errorMessage: null, attributes: { method: "POST", path: "/api/register", httpStatus: 409 } });
+  expect(fetchSpan).toMatchObject({
+    name: "fetch POST /api/register",
+    status: "error",
+    errorMessage: null,
+    attributes: { httpStatus: 409 },
+  });
+  expect(http).toMatchObject({
+    status: "ok",
+    errorMessage: null,
+    attributes: { method: "POST", path: "/api/register", httpStatus: 409 },
+  });
   expect(fn).toMatchObject({ name: "RegistrationService.registerUser", status: "error" });
-  expect(dbSpan).toMatchObject({ name: "User.create", status: "error", attributes: { model: "User", operation: "create" } });
+  expect(dbSpan).toMatchObject({
+    name: "User.create",
+    status: "error",
+    attributes: { model: "User", operation: "create" },
+  });
   expect(dbSpan.errorMessage).toMatch(/^P2002: Unique constraint failed/);
   // The same Prisma error passing through span() must not store Prisma's code excerpt or absolute paths.
   expect(fn.errorMessage).toBe(dbSpan.errorMessage);
 
   // Source locations (Amy's question): function span = where span() is called; database span = from Prisma's error stack.
   const fixture = "apps/dashboard/test/fixtures/sdk-demo-service.ts";
-  expect({ file: fn.sourceFile, line: fn.sourceLine }).toEqual({ file: fixture, line: fixtureLine('span("RegistrationService') });
-  expect({ file: dbSpan.sourceFile, line: dbSpan.sourceLine }).toEqual({ file: fixture, line: fixtureLine("DB_CALL_LINE") });
+  expect({ file: fn.sourceFile, line: fn.sourceLine }).toEqual({
+    file: fixture,
+    line: fixtureLine('span("RegistrationService'),
+  });
+  expect({ file: dbSpan.sourceFile, line: dbSpan.sourceLine }).toEqual({
+    file: fixture,
+    line: fixtureLine("DB_CALL_LINE"),
+  });
 
   // No query arguments or personal data reach storage.
   expect(JSON.stringify(trace)).not.toContain("dup@example.com");
@@ -132,7 +171,11 @@ test("a wrong secret key or a disallowed browser Origin loses spans, never the a
   await badKey.flush();
   expect(badKey.droppedCount).toBe(1); // 401: discarded, not retried
 
-  const evil = createBrowserExporter({ endpoint: INGEST, key: pk, fetch: toIngest("https://evil.example") });
+  const evil = createBrowserExporter({
+    endpoint: INGEST,
+    key: pk,
+    fetch: toIngest("https://evil.example"),
+  });
   evil.push({ ...serverSpan(), kind: "browser" });
   await evil.flush();
   expect(evil.droppedCount).toBe(1); // 403
@@ -141,10 +184,15 @@ test("a wrong secret key or a disallowed browser Origin loses spans, never the a
   allowed.push({ ...serverSpan(), kind: "browser" });
   await allowed.flush();
   expect(allowed.droppedCount).toBe(0);
-  expect(await prisma.span.findMany({ select: { ingestSource: true } })).toEqual([{ ingestSource: "browser-public" }]);
+  expect(await prisma.span.findMany({ select: { ingestSource: true } })).toEqual([
+    { ingestSource: "browser-public" },
+  ]);
 
   configure({ endpoint: INGEST, secretKey: "sk_wrong", fetch: toIngest() });
-  const res = await withDevLens("GET /x", async () => new Response("app ok"))(new Request("http://localhost:3001/x"), {});
+  const res = await withDevLens("GET /x", async () => new Response("app ok"))(
+    new Request("http://localhost:3001/x"),
+    {},
+  );
   expect(await res.text()).toBe("app ok");
 });
 

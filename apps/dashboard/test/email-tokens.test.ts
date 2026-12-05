@@ -29,7 +29,10 @@ test("a token works once", async () => {
 
 test("two simultaneous uses: exactly one wins", async () => {
   const token = await issueToken(userId, "reset_password");
-  const results = await Promise.all([consumeToken(token, "reset_password"), consumeToken(token, "reset_password")]);
+  const results = await Promise.all([
+    consumeToken(token, "reset_password"),
+    consumeToken(token, "reset_password"),
+  ]);
   expect(results.filter(Boolean)).toHaveLength(1);
 });
 
@@ -37,7 +40,9 @@ test("expires after 24 h (verify) and 1 h (reset)", async () => {
   const t0 = new Date("2026-12-01T10:00:00Z");
   const v = await issueToken(userId, "verify_email", t0);
   const r = await issueToken(userId, "reset_password", t0);
-  expect(await peekToken(r, "reset_password", new Date(t0.getTime() + 59 * 60_000))).toEqual({ userId });
+  expect(await peekToken(r, "reset_password", new Date(t0.getTime() + 59 * 60_000))).toEqual({
+    userId,
+  });
   expect(await consumeToken(r, "reset_password", new Date(t0.getTime() + 61 * 60_000))).toBeNull();
   expect(await consumeToken(v, "verify_email", new Date(t0.getTime() + 25 * 3600_000))).toBeNull();
 });

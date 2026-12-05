@@ -91,7 +91,8 @@ export function createExporter(opts: ExporterOptions): BrowserExporter {
       // Sanitize before queueing so secrets never sit in memory longer than needed.
       const json = JSON.stringify(sanitizeSpan(span));
       const bytes = byteLength(json);
-      const full = queue.length + inFlight >= MAX_RETAINED_SPANS || retainedBytes + bytes > MAX_RETAINED_BYTES;
+      const full =
+        queue.length + inFlight >= MAX_RETAINED_SPANS || retainedBytes + bytes > MAX_RETAINED_BYTES;
       if (bytes > MAX_SPAN_BYTES || full) {
         dropped++; // drop newest; never emit telemetry about dropping
         return;
@@ -187,7 +188,8 @@ export function createExporter(opts: ExporterOptions): BrowserExporter {
     }
   }
 
-  const envelope = (batch: Entry[]) => `{"key":${JSON.stringify(opts.key)},"spans":[${batch.map((e) => e.json).join(",")}]}`;
+  const envelope = (batch: Entry[]) =>
+    `{"key":${JSON.stringify(opts.key)},"spans":[${batch.map((e) => e.json).join(",")}]}`;
 
   /** Last-chance delivery when the page is hidden for good. One batch, no retries. */
   function sendOnPageHide(): void {
@@ -200,7 +202,8 @@ export function createExporter(opts: ExporterOptions): BrowserExporter {
     let queued: boolean;
     try {
       // A text/plain Blob keeps the beacon a CORS "simple request".
-      queued = navigator.sendBeacon?.(opts.endpoint, new Blob([body], { type: "text/plain" })) ?? false;
+      queued =
+        navigator.sendBeacon?.(opts.endpoint, new Blob([body], { type: "text/plain" })) ?? false;
     } catch {
       queued = false;
     }

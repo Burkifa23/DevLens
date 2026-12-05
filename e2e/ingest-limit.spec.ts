@@ -22,14 +22,19 @@ const span = (traceId: string) => ({
   attributes: { method: "POST", path: "/api/register", httpStatus: 201 },
 });
 
-test("a burst of 700 spans in a minute: 600 accepted, 100 rejected with 429", async ({ request }) => {
+test("a burst of 700 spans in a minute: 600 accepted, 100 rejected with 429", async ({
+  request,
+}) => {
   const results: { status: number; ms: number }[] = [];
   for (let batch = 0; batch < 7; batch++) {
     const traceId = hex(16);
     const started = performance.now();
     const res = await request.post(`${state.dashboard}/api/ingest`, {
       headers: { "content-type": "text/plain" },
-      data: JSON.stringify({ key: state.loadSecretKey, spans: Array.from({ length: 100 }, () => span(traceId)) }),
+      data: JSON.stringify({
+        key: state.loadSecretKey,
+        spans: Array.from({ length: 100 }, () => span(traceId)),
+      }),
     });
     results.push({ status: res.status(), ms: Math.round(performance.now() - started) });
   }
@@ -41,7 +46,11 @@ test("a burst of 700 spans in a minute: 600 accepted, 100 rejected with 429", as
     attempted: 700,
     accepted: accepted.length * 100,
     rejected: (results.length - accepted.length) * 100,
-    batchLatencyMs: { min: latencies[0], median: latencies[Math.floor(latencies.length / 2)], max: latencies.at(-1) },
+    batchLatencyMs: {
+      min: latencies[0],
+      median: latencies[Math.floor(latencies.length / 2)],
+      max: latencies.at(-1),
+    },
   };
   console.log(`ingest burst: ${JSON.stringify(summary)}`);
   test.info().annotations.push({ type: "measurement", description: JSON.stringify(summary) });

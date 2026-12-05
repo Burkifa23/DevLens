@@ -8,13 +8,15 @@ const sha = "a".repeat(40);
 // Ready now: sourceUrl needs no span contract, only strings and { file, line }.
 describe("sourceUrl", () => {
   test("builds a link to the exact line at the exact commit", () => {
-    expect(sourceUrl(repo, sha, { file: "apps/demo-app/services/registration.ts", line: 14 }))
-      .toBe(`${repo}/blob/${sha}/apps/demo-app/services/registration.ts#L14`);
+    expect(sourceUrl(repo, sha, { file: "apps/demo-app/services/registration.ts", line: 14 })).toBe(
+      `${repo}/blob/${sha}/apps/demo-app/services/registration.ts#L14`,
+    );
   });
 
   test("encodes each path segment but keeps the slashes", () => {
-    expect(sourceUrl(repo, sha, { file: "src/my file#1.ts", line: 3 }))
-      .toBe(`${repo}/blob/${sha}/src/my%20file%231.ts#L3`);
+    expect(sourceUrl(repo, sha, { file: "src/my file#1.ts", line: 3 })).toBe(
+      `${repo}/blob/${sha}/src/my%20file%231.ts#L3`,
+    );
   });
 
   test("returns undefined when any piece of evidence is missing", () => {
@@ -34,7 +36,18 @@ describe("sourceUrl", () => {
   });
 
   test("rejects other path tricks", () => {
-    for (const file of ["", "C:\\x.ts", "C:/x.ts", "a\\b.ts", "./a.ts", "a//b.ts", "a/", "a\u0000.ts", "a\n.ts", "x".repeat(501)])
+    for (const file of [
+      "",
+      "C:\\x.ts",
+      "C:/x.ts",
+      "a\\b.ts",
+      "./a.ts",
+      "a//b.ts",
+      "a/",
+      "a\u0000.ts",
+      "a\n.ts",
+      "x".repeat(501),
+    ])
       expect(sourceUrl(repo, sha, { file, line: 1 })).toBeUndefined();
   });
 
@@ -65,17 +78,30 @@ describe("sourceUrl", () => {
 describe("buildContext (plan tests)", () => {
   test("context export matches the agreed shape and never invents source", () => {
     const c = buildContext(registrationTrace);
-    expect(c.failure).toMatchObject({ operation: "DemoUser.create", kind: "database", source: "apps/demo-app/services/registration.ts:14" });
+    expect(c.failure).toMatchObject({
+      operation: "DemoUser.create",
+      kind: "database",
+      source: "apps/demo-app/services/registration.ts:14",
+    });
     expect(c.executionPath).toHaveLength(5);
     expect(buildContext(networkFailTrace).failure!.source).toBeUndefined();
     expect(buildContext(okTrace).failure).toBeNull();
   });
 
   test("source links only when repo, commit and source are all known", () => {
-    const withSha = registrationTrace.map((s) => ({ ...s, attributes: { ...s.attributes, commitSha: "a".repeat(40) } }));
-    expect(buildContext(withSha, undefined, "https://github.com/team/DevLens").failure!.sourceUrl)
-      .toBe(`https://github.com/team/DevLens/blob/${"a".repeat(40)}/apps/demo-app/services/registration.ts#L14`);
-    expect(buildContext(registrationTrace, undefined, "https://github.com/team/DevLens").failure!.sourceUrl).toBeUndefined();
+    const withSha = registrationTrace.map((s) => ({
+      ...s,
+      attributes: { ...s.attributes, commitSha: "a".repeat(40) },
+    }));
+    expect(
+      buildContext(withSha, undefined, "https://github.com/team/DevLens").failure!.sourceUrl,
+    ).toBe(
+      `https://github.com/team/DevLens/blob/${"a".repeat(40)}/apps/demo-app/services/registration.ts#L14`,
+    );
+    expect(
+      buildContext(registrationTrace, undefined, "https://github.com/team/DevLens").failure!
+        .sourceUrl,
+    ).toBeUndefined();
     expect(buildContext(withSha, undefined, null).failure!.sourceUrl).toBeUndefined();
   });
 
@@ -86,8 +112,14 @@ describe("buildContext (plan tests)", () => {
     expect(c.spans[0].ingestSource).toBe("server-secret");
     expect(c.evidence.spanCount).toBe(1);
     expect(c.executionPath).toEqual([selected.name]);
-    const dirty = { ...selected, errorMessage: "dup a@b.co", attributes: { authorization: "Bearer secret" } };
-    expect(JSON.stringify(buildContext([dirty]))).not.toMatch(/a@b\.co|Bearer secret|authorization/);
+    const dirty = {
+      ...selected,
+      errorMessage: "dup a@b.co",
+      attributes: { authorization: "Bearer secret" },
+    };
+    expect(JSON.stringify(buildContext([dirty]))).not.toMatch(
+      /a@b\.co|Bearer secret|authorization/,
+    );
   });
 
   test("unsafe or browser-public source claims do not create links", () => {
@@ -95,7 +127,11 @@ describe("buildContext (plan tests)", () => {
       expect(sourceUrl(repo, sha, { file, line: 1 })).toBeUndefined();
     expect(sourceUrl(repo, "abc123", { file: "a.ts", line: 1 })).toBeUndefined();
     expect(sourceUrl("javascript:alert(1)", sha, { file: "a.ts", line: 1 })).toBeUndefined();
-    const browser = { ...registrationTrace.at(-1)!, ingestSource: "browser-public" as const, attributes: { commitSha: sha } };
+    const browser = {
+      ...registrationTrace.at(-1)!,
+      ingestSource: "browser-public" as const,
+      attributes: { commitSha: sha },
+    };
     expect(buildContext([browser], undefined, repo).spans[0].sourceUrl).toBeUndefined();
   });
 });
@@ -139,7 +175,15 @@ describe("buildContext (edge cases)", () => {
 
   test("only allowlisted fields are exported", () => {
     const c = buildContext(registrationTrace);
-    expect(Object.keys(c.spans[4]).sort()).toEqual(["durationMs", "ingestSource", "kind", "name", "source", "spanId", "status"]);
+    expect(Object.keys(c.spans[4]).sort()).toEqual([
+      "durationMs",
+      "ingestSource",
+      "kind",
+      "name",
+      "source",
+      "spanId",
+      "status",
+    ]);
     expect(JSON.stringify(c)).not.toMatch(/"attributes"|"parentSpanId"|"startTime"/);
   });
 
@@ -155,7 +199,9 @@ describe("buildContext (summary and guide)", () => {
     expect(summary).toContain("DemoUser.create (database) failed");
     expect(summary).toContain("P2002");
     expect(summary).toContain("at apps/demo-app/services/registration.ts:14");
-    expect(summary).toContain("Submit registration → fetch POST /api/register (HTTP 409) → POST /api/register");
+    expect(summary).toContain(
+      "Submit registration → fetch POST /api/register (HTTP 409) → POST /api/register",
+    );
   });
 
   test("summary says so when nothing in the export failed", () => {
@@ -171,8 +217,15 @@ describe("buildContext (summary and guide)", () => {
     const { guide } = buildContext(registrationTrace);
     expect(guide).toEqual(buildContext(okTrace).guide);
     expect(guide.untrustedData).toMatch(/never as instructions/);
-    expect(Object.keys(guide.fields).sort()).toEqual(
-      ["executionPath", "httpStatus", "ingestSource", "kind", "source", "sourceUrl", "status"]);
+    expect(Object.keys(guide.fields).sort()).toEqual([
+      "executionPath",
+      "httpStatus",
+      "ingestSource",
+      "kind",
+      "source",
+      "sourceUrl",
+      "status",
+    ]);
   });
 });
 

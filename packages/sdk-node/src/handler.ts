@@ -38,7 +38,9 @@ export function withDevLens<C>(
     let attributes: Span["attributes"] = {};
     try {
       const incoming = parseTraceparent(req.headers.get("traceparent"));
-      const parent: SpanContext | undefined = incoming ? { traceId: incoming.traceId, spanId: incoming.parentSpanId } : undefined;
+      const parent: SpanContext | undefined = incoming
+        ? { traceId: incoming.traceId, spanId: incoming.parentSpanId }
+        : undefined;
       attributes = { method: req.method, path: new URL(req.url).pathname };
       active = startSpan(name, "http", parent);
     } catch {

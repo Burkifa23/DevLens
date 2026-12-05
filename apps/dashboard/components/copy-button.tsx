@@ -10,7 +10,17 @@ import { Button } from "@/components/ui/button";
  * start of `label`, so speech input can still say what it sees). When the browser blocks the
  * clipboard it says so, and `onFailed` lets the caller show the whole text for selecting.
  */
-export function CopyButton({ value, label = "Copy", short, onFailed }: { value: string; label?: string; short?: string; onFailed?: () => void }) {
+export function CopyButton({
+  value,
+  label = "Copy",
+  short,
+  onFailed,
+}: {
+  value: string;
+  label?: string;
+  short?: string;
+  onFailed?: () => void;
+}) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function copy() {
@@ -25,9 +35,21 @@ export function CopyButton({ value, label = "Copy", short, onFailed }: { value: 
     setTimeout(() => setState("idle"), 2500);
   }
 
-  const shown = state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy: select the text" : (short ?? label);
+  const shown =
+    state === "copied"
+      ? "Copied"
+      : state === "failed"
+        ? "Couldn't copy: select the text"
+        : (short ?? label);
   return (
-    <Button type="button" variant="outline" size="sm" onClick={copy} className="pointer-coarse:h-11" aria-label={`${label}: ${state === "copied" ? "copied" : state === "failed" ? "couldn't copy, select the text instead" : "copy to clipboard"}`}>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={copy}
+      className="pointer-coarse:h-11"
+      aria-label={`${label}: ${state === "copied" ? "copied" : state === "failed" ? "couldn't copy, select the text instead" : "copy to clipboard"}`}
+    >
       {state === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
       <span aria-live="polite">{shown}</span>
     </Button>
@@ -38,7 +60,9 @@ export function CopyButton({ value, label = "Copy", short, onFailed }: { value: 
 export function KeyField({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1.5 font-mono text-sm">{value}</code>
+      <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1.5 font-mono text-sm">
+        {value}
+      </code>
       <CopyButton value={value} label={label} />
     </div>
   );

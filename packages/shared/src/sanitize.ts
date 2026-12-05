@@ -5,7 +5,14 @@ import type { Span } from "./span.ts";
  * custom payloads) is dropped, because an allowlist cannot leak a field nobody
  * thought of — a blocklist can.
  */
-const ALLOWED_ATTRIBUTES = new Set(["method", "path", "httpStatus", "model", "operation", "commitSha"]);
+const ALLOWED_ATTRIBUTES = new Set([
+  "method",
+  "path",
+  "httpStatus",
+  "model",
+  "operation",
+  "commitSha",
+]);
 
 const MAX_STRING = 500;
 // SpanSchema allows names of 1–200 characters. Ingest validates a whole batch at once, so one
@@ -28,7 +35,8 @@ export function cutText(text: string, max: number): string {
 const EMAIL = /[^\s@()<>"'`]+@[^\s@()<>"'`]+\.[^\s@()<>"'`]+/g;
 const BEARER = /\bBearer\s+\S+/gi;
 // "password=hunter2", "session: abc" -> keep the key, hide the value.
-const SENSITIVE_PAIR = /(\b\w*(?:pass|secret|token|auth|cookie|session|email|card)\w*\s*[:=]\s*)[^\s,;&]+/gi;
+const SENSITIVE_PAIR =
+  /(\b\w*(?:pass|secret|token|auth|cookie|session|email|card)\w*\s*[:=]\s*)[^\s,;&]+/gi;
 
 function redact(text: string): string {
   return text
@@ -78,12 +86,15 @@ export function sanitizeSpan<T extends Span>(span: T): T {
   const attributes: Span["attributes"] = {};
   for (const [key, value] of Object.entries(span.attributes)) {
     if (!ALLOWED_ATTRIBUTES.has(key)) continue;
-    attributes[key] = typeof value === "string" ? redact(key === "path" ? stripUrl(value) : value) : value;
+    attributes[key] =
+      typeof value === "string" ? redact(key === "path" ? stripUrl(value) : value) : value;
   }
 
   const { source, errorMessage, ...rest } = span;
   const safeSource =
-    source && Number.isInteger(source.line) && source.line > 0 && isSafeSourceFile(source.file) ? source : undefined;
+    source && Number.isInteger(source.line) && source.line > 0 && isSafeSourceFile(source.file)
+      ? source
+      : undefined;
 
   return {
     ...rest,

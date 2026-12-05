@@ -1,6 +1,11 @@
 import protobuf from "protobufjs";
 import { expect, test } from "vitest";
-import { decodeOtlpJson, decodeOtlpProtobuf, encodeExportResponse, OtlpDecodeError } from "@/lib/otlp/decode";
+import {
+  decodeOtlpJson,
+  decodeOtlpProtobuf,
+  encodeExportResponse,
+  OtlpDecodeError,
+} from "@/lib/otlp/decode";
 import proto from "@/lib/otlp/otlp-proto.json";
 
 const TRACE_HEX = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -12,7 +17,9 @@ function jsonBody(o: { traceId?: string; spanId?: string; start?: string } = {})
   return JSON.stringify({
     resourceSpans: [
       {
-        resource: { attributes: [{ key: "devlens.repo_root", value: { stringValue: "/srv/app" } }] },
+        resource: {
+          attributes: [{ key: "devlens.repo_root", value: { stringValue: "/srv/app" } }],
+        },
         scopeSpans: [
           {
             scope: { name: "opentelemetry.instrumentation.flask" },
@@ -32,7 +39,12 @@ function jsonBody(o: { traceId?: string; spanId?: string; start?: string } = {})
                   { key: "ratio", value: { doubleValue: 0.5 } },
                   { key: "tags", value: { arrayValue: { values: [{ stringValue: "a" }] } } },
                 ],
-                events: [{ name: "exception", attributes: [{ key: "exception.message", value: { stringValue: "boom" } }] }],
+                events: [
+                  {
+                    name: "exception",
+                    attributes: [{ key: "exception.message", value: { stringValue: "boom" } }],
+                  },
+                ],
                 status: { code: 2, message: "boom" },
               },
             ],
@@ -56,7 +68,13 @@ const EXPECTED = {
           kind: 2,
           startTimeUnixNano: "1796119200000000000",
           endTimeUnixNano: "1796119200120000000",
-          attributes: { "http.request.method": "POST", "http.response.status_code": 409, retry: false, ratio: 0.5, tags: null },
+          attributes: {
+            "http.request.method": "POST",
+            "http.response.status_code": 409,
+            retry: false,
+            ratio: 0.5,
+            tags: null,
+          },
           events: [{ name: "exception", attributes: { "exception.message": "boom" } }],
           status: { code: 2, message: "boom" },
         },
@@ -70,22 +88,37 @@ test("JSON with hex ids decodes to the normalized shape", () => {
 });
 
 test("JSON with base64 ids is converted to hex", () => {
-  const decoded = decodeOtlpJson(jsonBody({ traceId: hexToBase64(TRACE_HEX), spanId: hexToBase64(SPAN_HEX) }));
-  expect(decoded.resourceSpans[0]!.spans[0]).toMatchObject({ traceId: TRACE_HEX, spanId: SPAN_HEX });
-  expect(decodeOtlpJson(jsonBody({ spanId: "AAECAwQFBgc=" })).resourceSpans[0]!.spans[0]!.spanId).toBe("0001020304050607");
+  const decoded = decodeOtlpJson(
+    jsonBody({ traceId: hexToBase64(TRACE_HEX), spanId: hexToBase64(SPAN_HEX) }),
+  );
+  expect(decoded.resourceSpans[0]!.spans[0]).toMatchObject({
+    traceId: TRACE_HEX,
+    spanId: SPAN_HEX,
+  });
+  expect(
+    decodeOtlpJson(jsonBody({ spanId: "AAECAwQFBgc=" })).resourceSpans[0]!.spans[0]!.spanId,
+  ).toBe("0001020304050607");
 });
 
 test("nanosecond times above 2^53 survive exactly, as JSON numbers or strings", () => {
-  const asNumber = jsonBody().replace('"startTimeUnixNano":"1796119200000000000"', '"startTimeUnixNano":1796119200123456789');
-  expect(decodeOtlpJson(asNumber).resourceSpans[0]!.spans[0]!.startTimeUnixNano).toBe("1796119200123456789");
-  expect(decodeOtlpJson(jsonBody({ start: "1796119200123456789" })).resourceSpans[0]!.spans[0]!.startTimeUnixNano).toBe(
+  const asNumber = jsonBody().replace(
+    '"startTimeUnixNano":"1796119200000000000"',
+    '"startTimeUnixNano":1796119200123456789',
+  );
+  expect(decodeOtlpJson(asNumber).resourceSpans[0]!.spans[0]!.startTimeUnixNano).toBe(
     "1796119200123456789",
   );
+  expect(
+    decodeOtlpJson(jsonBody({ start: "1796119200123456789" })).resourceSpans[0]!.spans[0]!
+      .startTimeUnixNano,
+  ).toBe("1796119200123456789");
 });
 
 test("protobuf round trip: the same request encoded as protobuf decodes to the same result as JSON", () => {
   const root = protobuf.Root.fromJSON(proto.descriptor as protobuf.INamespace);
-  const Request = root.lookupType("opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest");
+  const Request = root.lookupType(
+    "opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest",
+  );
   const json = JSON.parse(jsonBody());
   // protobufjs' fromObject wants bytes for ids and Long-compatible strings for times.
   for (const rs of json.resourceSpans)
@@ -102,7 +135,9 @@ test("protobuf round trip: the same request encoded as protobuf decodes to the s
 test("malformed JSON, the wrong shape, and garbage bytes throw OtlpDecodeError", () => {
   expect(() => decodeOtlpJson("{not json")).toThrow(OtlpDecodeError);
   expect(() => decodeOtlpJson('{"resourceSpans": 7}')).toThrow(OtlpDecodeError);
-  expect(() => decodeOtlpProtobuf(new Uint8Array([0xff, 0xff, 0xff, 0xff, 0x0f]))).toThrow(OtlpDecodeError);
+  expect(() => decodeOtlpProtobuf(new Uint8Array([0xff, 0xff, 0xff, 0xff, 0x0f]))).toThrow(
+    OtlpDecodeError,
+  );
 });
 
 test("a request with no spans decodes to no spans", () => {
@@ -113,8 +148,12 @@ test("a request with no spans decodes to no spans", () => {
 test("encodeExportResponse: empty bytes when nothing was rejected, partialSuccess otherwise", () => {
   expect(encodeExportResponse(0, "")).toHaveLength(0);
   const root = protobuf.Root.fromJSON(proto.descriptor as protobuf.INamespace);
-  const Response = root.lookupType("opentelemetry.proto.collector.trace.v1.ExportTraceServiceResponse");
-  const decoded = Response.toObject(Response.decode(encodeExportResponse(3, "x")), { longs: Number });
+  const Response = root.lookupType(
+    "opentelemetry.proto.collector.trace.v1.ExportTraceServiceResponse",
+  );
+  const decoded = Response.toObject(Response.decode(encodeExportResponse(3, "x")), {
+    longs: Number,
+  });
   expect(decoded).toEqual({ partialSuccess: { rejectedSpans: 3, errorMessage: "x" } });
 });
 

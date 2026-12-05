@@ -14,13 +14,17 @@ import { projectForReadToken } from "./read-token";
  * The project always comes from the token, never from the URL, so a token can only ever reach
  * its own project's data. The token itself is never echoed back.
  */
-export async function authorizeAgent(req: Request): Promise<{ projectId: string } | { response: Response }> {
+export async function authorizeAgent(
+  req: Request,
+): Promise<{ projectId: string } | { response: Response }> {
   const project = await projectForReadToken(req.headers.get("authorization"));
   if (!project) return { response: noStoreJson({ error: "Missing or invalid read token" }, 401) };
   const limit = allowAgentRequest(project.id);
   if (!limit.ok) {
     return {
-      response: noStoreJson({ error: "Rate limit reached" }, 429, { "Retry-After": String(limit.retryAfterSeconds) }),
+      response: noStoreJson({ error: "Rate limit reached" }, 429, {
+        "Retry-After": String(limit.retryAfterSeconds),
+      }),
     };
   }
   return { projectId: project.id };

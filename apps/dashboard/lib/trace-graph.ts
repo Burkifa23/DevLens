@@ -188,7 +188,10 @@ export function failurePath(spans: StoredSpan[]): StoredSpan[] {
   for (const span of spans) {
     if (span.status !== "error") continue;
     const deeper = target === undefined || depths.get(span.id)! > depths.get(target.id)!;
-    const tieButEarlier = target !== undefined && depths.get(span.id) === depths.get(target.id) && startOf(span) < startOf(target);
+    const tieButEarlier =
+      target !== undefined &&
+      depths.get(span.id) === depths.get(target.id) &&
+      startOf(span) < startOf(target);
     if (deeper || tieButEarlier) target = span;
   }
   if (!target) return [];
@@ -221,7 +224,8 @@ export function defaultCollapsed(spans: StoredSpan[]): Set<string> {
   // Deepest first: by the time we reach a span, all of its children have reported in.
   for (const span of deepestFirst(spans, tree.depths)) {
     if (span.status === "error") errorInSubtree.add(span.id);
-    if (errorInSubtree.has(span.id) && tree.depths.get(span.id)! > 0) errorInSubtree.add(span.parentSpanId!);
+    if (errorInSubtree.has(span.id) && tree.depths.get(span.id)! > 0)
+      errorInSubtree.add(span.parentSpanId!);
   }
   for (const span of spans) {
     if (tree.children.has(span.id) && !errorInSubtree.has(span.id)) collapsed.add(span.id);
@@ -234,7 +238,9 @@ export function defaultCollapsed(spans: StoredSpan[]): Set<string> {
  * span, and width (at least 0.5, so 0 ms spans stay visible). Shared by the graph's timing bars
  * and the Timeline rows so the two views always agree.
  */
-function timing(spans: StoredSpan[]): (span: StoredSpan) => { offsetPct: number; widthPct: number } {
+function timing(
+  spans: StoredSpan[],
+): (span: StoredSpan) => { offsetPct: number; widthPct: number } {
   const traceStart = Math.min(...spans.map(startOf));
   const traceEnd = Math.max(...spans.map((s) => startOf(s) + s.durationMs));
   const total = traceEnd - traceStart || 1; // a 0 ms trace would otherwise divide by zero
@@ -277,7 +283,8 @@ export function toFlow(
   for (const span of deepestFirst(spans, tree.depths)) {
     const size = (subtreeSize.get(span.id) ?? 0) + 1;
     subtreeSize.set(span.id, size);
-    if (tree.depths.get(span.id)! > 0) subtreeSize.set(span.parentSpanId!, (subtreeSize.get(span.parentSpanId!) ?? 0) + size);
+    if (tree.depths.get(span.id)! > 0)
+      subtreeSize.set(span.parentSpanId!, (subtreeSize.get(span.parentSpanId!) ?? 0) + size);
   }
 
   let visible: StoredSpan[] = [];
@@ -288,7 +295,11 @@ export function toFlow(
   const edges: Edge[] = [];
   for (const span of visible) {
     if (tree.depths.get(span.id)! > 0 && visibleIds.has(span.parentSpanId!)) {
-      edges.push({ id: `${span.parentSpanId}-${span.id}`, source: span.parentSpanId!, target: span.id });
+      edges.push({
+        id: `${span.parentSpanId}-${span.id}`,
+        source: span.parentSpanId!,
+        target: span.id,
+      });
     }
   }
 
@@ -298,8 +309,12 @@ export function toFlow(
   const columnOf = new Map<string, number>();
   for (const span of visible) {
     const lane = laneOf(span.kind);
-    const parent = tree.depths.get(span.id)! > 0 && visibleIds.has(span.parentSpanId!) ? byId.get(span.parentSpanId!)! : undefined;
-    const wanted = parent === undefined ? 0 : columnOf.get(parent.id)! + (laneOf(parent.kind) === lane ? 1 : 0);
+    const parent =
+      tree.depths.get(span.id)! > 0 && visibleIds.has(span.parentSpanId!)
+        ? byId.get(span.parentSpanId!)!
+        : undefined;
+    const wanted =
+      parent === undefined ? 0 : columnOf.get(parent.id)! + (laneOf(parent.kind) === lane ? 1 : 0);
     const column = Math.max(wanted, nextFree.get(lane) ?? 0);
     columnOf.set(span.id, column);
     nextFree.set(lane, column + 1);
@@ -368,7 +383,10 @@ export function neighbour(
     if (inLane.length === 0) continue;
     const distance = (n: Node<SpanNodeData>) => Math.abs(n.data.column - column);
     return inLane.reduce((best, n) =>
-      distance(n) < distance(best) || (distance(n) === distance(best) && n.data.column < best.data.column) ? n : best,
+      distance(n) < distance(best) ||
+      (distance(n) === distance(best) && n.data.column < best.data.column)
+        ? n
+        : best,
     ).id;
   }
   return null;

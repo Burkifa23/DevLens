@@ -47,7 +47,10 @@ const MAX_LIMIT = 100;
  * Known limit: two traces starting in the same millisecond on a page boundary
  * could be skipped. Rare enough for this MVP.
  */
-export async function listTraces(projectId: string, opts: ListTracesOptions): Promise<TraceSummary[]> {
+export async function listTraces(
+  projectId: string,
+  opts: ListTracesOptions,
+): Promise<TraceSummary[]> {
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
   const text = opts.q?.trim();
   const pattern = text ? `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
@@ -92,7 +95,10 @@ export async function getTraceSpans(projectId: string, traceId: string): Promise
  * Traces that didn't fail, or that aren't in this project, are simply absent from the map.
  * One query for the whole page: pass only the failed rows' ids to keep it small.
  */
-export async function traceVerdicts(projectId: string, traceIds: string[]): Promise<Map<string, Verdict>> {
+export async function traceVerdicts(
+  projectId: string,
+  traceIds: string[],
+): Promise<Map<string, Verdict>> {
   if (traceIds.length === 0) return new Map();
   const rows = await prisma.span.findMany({
     where: { projectId, traceId: { in: traceIds } },
@@ -113,7 +119,10 @@ export async function traceVerdicts(projectId: string, traceIds: string[]): Prom
  * after another without returning to the list. Null when there is none in that direction, and
  * both null when the trace isn't in this project.
  */
-export async function adjacentFailures(projectId: string, traceId: string): Promise<{ newer: string | null; older: string | null }> {
+export async function adjacentFailures(
+  projectId: string,
+  traceId: string,
+): Promise<{ newer: string | null; older: string | null }> {
   const rows = await prisma.$queryRaw<Array<{ direction: "newer" | "older"; traceId: string }>>`
     WITH failed AS (
       SELECT "traceId", min("startTime") AS start
@@ -147,7 +156,10 @@ export type FailureGroup = Verdict & { count: number; lastSeen: Date; newestTrac
  */
 export async function listFailureGroups(projectId: string, scan = 200): Promise<FailureGroup[]> {
   const failed = await listTraces(projectId, { onlyErrors: true, limit: Math.min(scan, 100) });
-  const verdicts = await traceVerdicts(projectId, failed.map((t) => t.traceId));
+  const verdicts = await traceVerdicts(
+    projectId,
+    failed.map((t) => t.traceId),
+  );
   const groups = new Map<string, FailureGroup>();
   for (const trace of failed) {
     const verdict = verdicts.get(trace.traceId);
@@ -155,7 +167,13 @@ export async function listFailureGroups(projectId: string, scan = 200): Promise<
     const key = `${verdict.name}\u0000${verdict.badge ?? ""}`;
     const group = groups.get(key);
     if (group) group.count += 1;
-    else groups.set(key, { ...verdict, count: 1, lastSeen: trace.startTime, newestTraceId: trace.traceId }); // list is newest first
+    else
+      groups.set(key, {
+        ...verdict,
+        count: 1,
+        lastSeen: trace.startTime,
+        newestTraceId: trace.traceId,
+      }); // list is newest first
   }
   return [...groups.values()].sort((a, b) => b.lastSeen.getTime() - a.lastSeen.getTime());
 }
@@ -163,7 +181,11 @@ export async function listFailureGroups(projectId: string, scan = 200): Promise<
 /** When each project last received a trace (its latest span start); projects with none are absent. */
 export async function lastTraceTimes(projectIds: string[]): Promise<Map<string, Date>> {
   if (projectIds.length === 0) return new Map();
-  const rows = await prisma.span.groupBy({ by: ["projectId"], where: { projectId: { in: projectIds } }, _max: { startTime: true } });
+  const rows = await prisma.span.groupBy({
+    by: ["projectId"],
+    where: { projectId: { in: projectIds } },
+    _max: { startTime: true },
+  });
   return new Map(rows.filter((r) => r._max.startTime).map((r) => [r.projectId, r._max.startTime!]));
 }
 
@@ -203,7 +225,8 @@ function toStoredSpan(r: Awaited<ReturnType<typeof prisma.span.findMany>>[number
     durationMs: r.durationMs,
     status: r.status as SpanStatus,
     ...(r.errorMessage !== null && { errorMessage: r.errorMessage }),
-    ...(r.sourceFile !== null && r.sourceLine !== null && { source: { file: r.sourceFile, line: r.sourceLine } }),
+    ...(r.sourceFile !== null &&
+      r.sourceLine !== null && { source: { file: r.sourceFile, line: r.sourceLine } }),
     attributes: r.attributes as StoredSpan["attributes"],
     ingestSource: r.ingestSource as IngestSource,
   };

@@ -8,7 +8,12 @@ import { signIn } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
-import { confirmEmail, requestPasswordReset, resetPassword, sendVerification } from "@/lib/account-email";
+import {
+  confirmEmail,
+  requestPasswordReset,
+  resetPassword,
+  sendVerification,
+} from "@/lib/account-email";
 import { afterResponse } from "@/lib/after-response";
 import { clientIp, loginAllowed, signUpAllowed } from "@/lib/login-guard";
 import { PasswordSchema } from "@/lib/password";
@@ -48,7 +53,9 @@ export async function signUp(formData: FormData, ip = "unknown"): Promise<FormSt
 
   const { email, password } = parsed.data;
   try {
-    const user = await prisma.user.create({ data: { email, passwordHash: await bcrypt.hash(password, 12) } });
+    const user = await prisma.user.create({
+      data: { email, passwordHash: await bcrypt.hash(password, 12) },
+    });
     await afterResponse(() => sendVerification(user.id, ip));
     return {};
   } catch (e) {
@@ -70,7 +77,10 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
   // credentials failure to us the same way.
   const typed = String(formData.get("email") ?? "");
   if (!loginAllowed(typed.trim().toLowerCase(), clientIp(await headers()))) {
-    return { error: "Too many attempts for this account. Wait 15 minutes, then try again.", email: typed };
+    return {
+      error: "Too many attempts for this account. Wait 15 minutes, then try again.",
+      email: typed,
+    };
   }
   try {
     await signIn("credentials", {
@@ -82,9 +92,17 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
   } catch (e) {
     const email = String(formData.get("email") ?? "");
     if (e instanceof CredentialsSignin && e.code === "rate_limited") {
-      return { error: "Too many attempts for this account. Wait 15 minutes, then try again.", email };
+      return {
+        error: "Too many attempts for this account. Wait 15 minutes, then try again.",
+        email,
+      };
     }
-    if (e instanceof AuthError) return { error: "That email and password don't match an account. Check them and try again, or sign up.", email };
+    if (e instanceof AuthError)
+      return {
+        error:
+          "That email and password don't match an account. Check them and try again, or sign up.",
+        email,
+      };
     throw e;
   }
 }
@@ -99,17 +117,25 @@ export async function signUpAndLogIn(prev: FormState, formData: FormData): Promi
     password: String(formData.get("password") ?? ""),
   }).success;
   if (valid && !signUpAllowed(ip)) {
-    return { error: "Too many sign-ups from this network. Wait 15 minutes, then try again.", email: String(formData.get("email") ?? "") };
+    return {
+      error: "Too many sign-ups from this network. Wait 15 minutes, then try again.",
+      email: String(formData.get("email") ?? ""),
+    };
   }
   const result = await signUp(formData, ip);
-  return result.error ? { ...result, email: String(formData.get("email") ?? "") } : logIn(prev, formData);
+  return result.error
+    ? { ...result, email: String(formData.get("email") ?? "") }
+    : logIn(prev, formData);
 }
 
 /**
  * Forgot password form: emails a reset link if the address has an account (lib/account-email.ts).
  * Always answers the same, so the page never reveals whether an address is registered.
  */
-export async function forgotPasswordAction(_prev: { sent?: boolean }, formData: FormData): Promise<{ sent?: boolean }> {
+export async function forgotPasswordAction(
+  _prev: { sent?: boolean },
+  formData: FormData,
+): Promise<{ sent?: boolean }> {
   const email = String(formData.get("email") ?? "");
   const ip = clientIp(await headers());
   // After the response: the answer comes at once, in the same time for every address.
@@ -121,10 +147,18 @@ export async function forgotPasswordAction(_prev: { sent?: boolean }, formData: 
  * Reset password form, bound to the link's token. Success logs out every session and goes to
  * /login with a notice; an expired or used link says so; a too-short password keeps the link usable.
  */
-export async function resetPasswordAction(token: string, _prev: { error?: string; expired?: boolean }, formData: FormData): Promise<{ error?: string; expired?: boolean }> {
+export async function resetPasswordAction(
+  token: string,
+  _prev: { error?: string; expired?: boolean },
+  formData: FormData,
+): Promise<{ error?: string; expired?: boolean }> {
   const result = await resetPassword(token, String(formData.get("password") ?? ""));
   if (result === "done") redirect("/login?reset=1");
-  if (result === "invalid-token") return { error: "This link has expired or was already used. Ask for a new one.", expired: true };
+  if (result === "invalid-token")
+    return {
+      error: "This link has expired or was already used. Ask for a new one.",
+      expired: true,
+    };
   return result;
 }
 

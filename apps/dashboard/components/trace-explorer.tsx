@@ -2,7 +2,14 @@
 
 import "@xyflow/react/dist/style.css";
 import {
-  Background, Controls, MiniMap, ReactFlow, useReactFlow, type Edge, type Node, type ReactFlowInstance,
+  Background,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  useReactFlow,
+  type Edge,
+  type Node,
+  type ReactFlowInstance,
 } from "@xyflow/react";
 import { CircleHelp, Copy, Download } from "lucide-react";
 import Link from "next/link";
@@ -11,17 +18,35 @@ import type { StoredSpan } from "@devlenshq/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SpanInspector } from "@/components/span-inspector";
 import { LaneBand, laneBands, styleEdges } from "@/components/lane-band";
-import { focusSpanNode, formatDuration, KIND_STYLE, SpanNode, SpanNodeActions, type ArrowKey, type SpanFlowNode } from "@/components/span-node";
+import {
+  focusSpanNode,
+  formatDuration,
+  KIND_STYLE,
+  SpanNode,
+  SpanNodeActions,
+  type ArrowKey,
+  type SpanFlowNode,
+} from "@/components/span-node";
 import { statusChip } from "@/lib/span-labels";
 import { TraceWaterfall } from "@/components/trace-waterfall";
 import {
-  nextReplayStep, prefersReducedMotion, REPLAY_HOLD_MS, REPLAY_STEP_MS, replayAutoplays, WalkThrough,
+  nextReplayStep,
+  prefersReducedMotion,
+  REPLAY_HOLD_MS,
+  REPLAY_STEP_MS,
+  replayAutoplays,
+  WalkThrough,
 } from "@/components/walk-through";
 import { explainSteps } from "@/lib/explain";
 import { SHORTCUTS, shortcutAction, shortcutInScope } from "@/lib/shortcuts";
 import { propagation } from "@/lib/live";
 import {
-  defaultCollapsed, failurePath, neighbour, NODE_WIDTH, spanDepths, toFlow,
+  defaultCollapsed,
+  failurePath,
+  neighbour,
+  NODE_WIDTH,
+  spanDepths,
+  toFlow,
 } from "@/lib/trace-graph";
 import { cn } from "cn";
 
@@ -91,7 +116,15 @@ type ExportState = { status: "idle" | "pending" | "done" | "error"; message?: st
  * `focusId` instead, the root cause (`showNode`), so the page opens on the part that matters
  * rather than on whatever happens to sit in the middle.
  */
-function RefitOnResize({ target, focusId, fit = FIT_VIEW }: { target: RefObject<HTMLElement | null>; focusId?: string; fit?: typeof FIT_VIEW }) {
+function RefitOnResize({
+  target,
+  focusId,
+  fit = FIT_VIEW,
+}: {
+  target: RefObject<HTMLElement | null>;
+  focusId?: string;
+  fit?: typeof FIT_VIEW;
+}) {
   const flow = useReactFlow();
   const { fitView, getZoom } = flow;
   // No `useNodesInitialized` gate: it never turns true once the handle-less lane bands are in
@@ -106,12 +139,16 @@ function RefitOnResize({ target, focusId, fit = FIT_VIEW }: { target: RefObject<
     const refit = () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
-      timer = setTimeout(() => (frame = requestAnimationFrame(() => {
-        void fitView(fit).then(() => {
-          if (!focusId || getZoom() > fit.minZoom + 0.001) return; // everything fits
-          showNode(flow as unknown as ReactFlowInstance, focusId, element.clientWidth);
-        });
-      })), 50);
+      timer = setTimeout(
+        () =>
+          (frame = requestAnimationFrame(() => {
+            void fitView(fit).then(() => {
+              if (!focusId || getZoom() > fit.minZoom + 0.001) return; // everything fits
+              showNode(flow as unknown as ReactFlowInstance, focusId, element.clientWidth);
+            });
+          })),
+        50,
+      );
     };
     const observer = new ResizeObserver(refit);
     observer.observe(element); // also fires once immediately, giving the first fit
@@ -128,17 +165,29 @@ function RefitOnResize({ target, focusId, fit = FIT_VIEW }: { target: RefObject<
  * In Walk-through mode, keeps the current step's node in view (`showNode`: pans sideways, no
  * zoom), smoothly unless the user asked for reduced motion. Must render inside <ReactFlow>.
  */
-function FollowStep({ nodeId, target }: { nodeId: string | null; target: RefObject<HTMLElement | null> }) {
+function FollowStep({
+  nodeId,
+  target,
+}: {
+  nodeId: string | null;
+  target: RefObject<HTMLElement | null>;
+}) {
   const flow = useReactFlow();
   useEffect(() => {
     if (!nodeId) return;
-    showNode(flow as unknown as ReactFlowInstance, nodeId, target.current?.clientWidth ?? 0, prefersReducedMotion() ? 0 : 400);
+    showNode(
+      flow as unknown as ReactFlowInstance,
+      nodeId,
+      target.current?.clientWidth ?? 0,
+      prefersReducedMotion() ? 0 : 400,
+    );
   }, [nodeId, flow, target]);
   return null;
 }
 
 /** The look of one option in the toolbar's segmented controls; 44 px tall on phones (touch target). */
-const SEGMENT = "rounded-md px-3 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:min-h-11 max-sm:px-4";
+const SEGMENT =
+  "rounded-md px-3 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:min-h-11 max-sm:px-4";
 
 /** What each failed context request means for the user. */
 const EXPORT_ERRORS: Record<number, string> = {
@@ -208,7 +257,9 @@ export function TraceExplorer({
   // The landing page tells the story (`autoplay`): it opens in Walk through from the first frame,
   // so the page doesn't visibly switch modes after load.
   const story = demo && autoplay;
-  const [mode, setMode] = useState<"explore" | "walk">(story && steps.length > 0 ? "walk" : "explore");
+  const [mode, setMode] = useState<"explore" | "walk">(
+    story && steps.length > 0 ? "walk" : "explore",
+  );
   // Phone width, on the landing page: the graph keeps a readable zoom and pans to each step
   // (instead of shrinking to fit), with the step's caption and Replay/Stop right above it.
   const [narrow, setNarrow] = useState(false);
@@ -234,7 +285,12 @@ export function TraceExplorer({
   // page tells it at the "hero" pace (1.6 s); the dashboard at twice that, and only the first time
   // a trace is opened in this browser session, so opening trace after trace never waits on it.
   const drawPlan = useMemo(
-    () => propagation(spanDepths(spans), failurePath(spans).map((s) => s.id), story ? "hero" : "dashboard"),
+    () =>
+      propagation(
+        spanDepths(spans),
+        failurePath(spans).map((s) => s.id),
+        story ? "hero" : "dashboard",
+      ),
     [spans, story],
   );
   const [drawIn, setDrawIn] = useState(true);
@@ -265,10 +321,13 @@ export function TraceExplorer({
     if (!playing) return;
     const next = nextReplayStep(stepIndex, steps.length, looping);
     if (!next) return;
-    const timer = setTimeout(() => {
-      setStepIndex(next.index);
-      setPlaying(next.playing);
-    }, stepIndex === steps.length - 1 ? REPLAY_HOLD_MS : REPLAY_STEP_MS);
+    const timer = setTimeout(
+      () => {
+        setStepIndex(next.index);
+        setPlaying(next.playing);
+      },
+      stepIndex === steps.length - 1 ? REPLAY_HOLD_MS : REPLAY_STEP_MS,
+    );
     return () => clearTimeout(timer);
   }, [playing, looping, stepIndex, steps.length]);
 
@@ -326,7 +385,10 @@ export function TraceExplorer({
   const walk = useMemo(
     () =>
       mode === "walk" && steps.length > 0
-        ? { currentId: steps[stepIndex].spanId, stepOf: new Map(steps.map((st, i) => [st.spanId, i + 1])) }
+        ? {
+            currentId: steps[stepIndex].spanId,
+            stepOf: new Map(steps.map((st, i) => [st.spanId, i + 1])),
+          }
         : null,
     [mode, steps, stepIndex],
   );
@@ -339,13 +401,21 @@ export function TraceExplorer({
         spans.map((s) => {
           const chip = statusChip(s);
           const where = s.source && `${s.source.file.split("/").pop()}:${s.source.line}`;
-          return [s.id, [KIND_STYLE[s.kind].label, formatDuration(s.durationMs), chip, where].filter(Boolean).join(" · ")];
+          return [
+            s.id,
+            [KIND_STYLE[s.kind].label, formatDuration(s.durationMs), chip, where]
+              .filter(Boolean)
+              .join(" · "),
+          ];
         }),
       ),
     [spans],
   );
   // What the timeline highlights: the inspected span and the picked ones.
-  const highlighted = useMemo(() => new Set(inspected ? [...picked, inspected] : picked), [picked, inspected]);
+  const highlighted = useMemo(
+    () => new Set(inspected ? [...picked, inspected] : picked),
+    [picked, inspected],
+  );
 
   /** Click: inspect the span. Shift-click: also add it to (or remove it from) the custom export. */
   function select(id: string, additive: boolean) {
@@ -357,7 +427,9 @@ export function TraceExplorer({
     }
     setInspected(id);
     if (!additive) return;
-    setPicked((current) => (current.includes(id) ? current.filter((s) => s !== id) : [...current, id]));
+    setPicked((current) =>
+      current.includes(id) ? current.filter((s) => s !== id) : [...current, id],
+    );
     setExportState({ status: "idle" }); // a new pick means a different export
   }
 
@@ -371,7 +443,10 @@ export function TraceExplorer({
     });
   }
 
-  const flow = useMemo(() => toFlow(spans, { collapsed, focusFailure }), [spans, collapsed, focusFailure]);
+  const flow = useMemo(
+    () => toFlow(spans, { collapsed, focusFailure }),
+    [spans, collapsed, focusFailure],
+  );
   const spanNodes: SpanFlowNode[] = useMemo(
     () => flow.nodes.map((n) => ({ ...n, type: "span" as const, selected: n.id === inspected })),
     [flow.nodes, inspected],
@@ -395,9 +470,15 @@ export function TraceExplorer({
     if (flowRef.current) showNode(flowRef.current, node.id, canvasRef.current?.clientWidth ?? 0);
     focusSpanNode(to);
   }
-  const onPath = useMemo(() => new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id)), [flow.nodes]);
+  const onPath = useMemo(
+    () => new Set(flow.nodes.filter((n) => n.data.onFailurePath).map((n) => n.id)),
+    [flow.nodes],
+  );
   const draw = drawIn ? drawPlan : null;
-  const edges: Edge[] = useMemo(() => styleEdges(flow.edges, spanById, onPath, draw), [flow.edges, onPath, draw, spanById]);
+  const edges: Edge[] = useMemo(
+    () => styleEdges(flow.edges, spanById, onPath, draw),
+    [flow.edges, onPath, draw, spanById],
+  );
 
   // A pick without the failing span exports little; the status line says so.
   const missingFailure =
@@ -426,12 +507,18 @@ export function TraceExplorer({
     try {
       const res = await fetch(url, { cache: "no-store", credentials: "same-origin" });
       if (!res.ok) {
-        setExportState({ status: "error", message: EXPORT_ERRORS[res.status] ?? `Export failed (HTTP ${res.status}).` });
+        setExportState({
+          status: "error",
+          message: EXPORT_ERRORS[res.status] ?? `Export failed (HTTP ${res.status}).`,
+        });
         return null;
       }
       return await res.text(); // used unchanged: no client-side editing of the export
     } catch {
-      setExportState({ status: "error", message: "Couldn't reach the dashboard. Check your connection and retry." });
+      setExportState({
+        status: "error",
+        message: "Couldn't reach the dashboard. Check your connection and retry.",
+      });
       return null;
     }
   }
@@ -441,9 +528,15 @@ export function TraceExplorer({
     if (prompt === null) return;
     try {
       await navigator.clipboard.writeText(prompt);
-      setExportState({ status: "done", message: "Context copied as a prompt. Paste it into your AI coding agent." });
+      setExportState({
+        status: "done",
+        message: "Context copied as a prompt. Paste it into your AI coding agent.",
+      });
     } catch {
-      setExportState({ status: "error", message: "The browser blocked clipboard access. Use Download JSON instead." });
+      setExportState({
+        status: "error",
+        message: "The browser blocked clipboard access. Use Download JSON instead.",
+      });
     }
   }
 
@@ -493,11 +586,23 @@ export function TraceExplorer({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
-      const editable = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-      const action = shortcutAction({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, editable });
+      const editable =
+        !!target &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+      const action = shortcutAction({
+        key: e.key,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        altKey: e.altKey,
+        editable,
+      });
       if (!action) return;
       const focus =
-        target && rootRef.current?.contains(target) ? "inside" : !target || target === document.body || target === document.documentElement ? "page" : "elsewhere";
+        target && rootRef.current?.contains(target)
+          ? "inside"
+          : !target || target === document.body || target === document.documentElement
+            ? "page"
+            : "elsewhere";
       // The landing page's explorer (autoplay) is one section of a longer page: keys only inside it.
       if (!shortcutInScope({ focus, pageWide: !autoplay, enabled: shortcutsOnRef.current })) return;
       e.preventDefault();
@@ -524,7 +629,14 @@ export function TraceExplorer({
             <Button type="button" onClick={copyContext} disabled={pending} className="max-sm:h-11">
               <Copy aria-hidden /> {copyLabel}
             </Button>
-            <Button type="button" variant="link" size="sm" onClick={downloadContext} disabled={pending} className="px-0 max-sm:h-11">
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              onClick={downloadContext}
+              disabled={pending}
+              className="px-0 max-sm:h-11"
+            >
               <Download aria-hidden /> Download JSON
             </Button>
           </div>
@@ -532,19 +644,29 @@ export function TraceExplorer({
             <p
               role="status"
               aria-live="polite"
-              className={cn("min-h-5 text-sm", exportState.status === "error" ? "text-status-error" : "text-muted-foreground")}
+              className={cn(
+                "min-h-5 text-sm",
+                exportState.status === "error" ? "text-status-error" : "text-muted-foreground",
+              )}
             >
               {exportState.status === "pending"
                 ? "Preparing context…"
                 : (exportState.message ??
                   (picked.length > 0 ? (
                     `Export will include the ${picked.length} span${picked.length === 1 ? "" : "s"} you picked.` +
-                    (missingFailure ? ` It leaves out the failing span (${missingFailure.name}).` : "")
+                    (missingFailure
+                      ? ` It leaves out the failing span (${missingFailure.name}).`
+                      : "")
                   ) : (
                     <>
-                      {hasError ? "Export will include the failing path." : "Export will include every span."}
+                      {hasError
+                        ? "Export will include the failing path."
+                        : "Export will include every span."}
                       {/* Shift-click needs a keyboard, so the hint is left out on touch screens. */}
-                      <span className="pointer-coarse:hidden"> Shift-click spans to export only those.</span>
+                      <span className="pointer-coarse:hidden">
+                        {" "}
+                        Shift-click spans to export only those.
+                      </span>
                     </>
                   )))}
             </p>
@@ -568,61 +690,74 @@ export function TraceExplorer({
       {/* Row 2: how to look at it. Replay lives in the walk-through panel, the focus toggle on the canvas. */}
       {/* On the landing page the story needs none of this row: the guide button sits on the canvas instead. */}
       {!story && (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {!story && (
-        <div role="tablist" aria-label="Trace view" className="inline-flex rounded-lg border p-0.5">
-          {(["graph", "timeline"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              id={`tab-${t}`}
-              aria-selected={tab === t}
-              aria-controls={`panel-${t}`}
-              onClick={() => setTab(t)}
-              className={cn(
-                SEGMENT,
-                tab === t ? "bg-primary text-primary-foreground" : "hover:bg-muted",
-              )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {!story && (
+            <div
+              role="tablist"
+              aria-label="Trace view"
+              className="inline-flex rounded-lg border p-0.5"
             >
-              {t === "graph" ? "Graph" : "Timeline"}
-            </button>
-          ))}
+              {(["graph", "timeline"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  id={`tab-${t}`}
+                  aria-selected={tab === t}
+                  aria-controls={`panel-${t}`}
+                  onClick={() => setTab(t)}
+                  className={cn(
+                    SEGMENT,
+                    tab === t ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                  )}
+                >
+                  {t === "graph" ? "Graph" : "Timeline"}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {steps.length > 0 && !story && (
+            <div
+              role="radiogroup"
+              aria-label="Mode"
+              className="inline-flex rounded-lg border p-0.5"
+            >
+              {(["explore", "walk"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m}
+                  onClick={() => showMode(m)}
+                  className={cn(
+                    SEGMENT,
+                    mode === m ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                  )}
+                >
+                  {m === "explore" ? "Explore" : "Walk through"}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={helpOpen}
+            aria-controls="graph-guide"
+            onClick={() => setHelpOpen((open) => !open)}
+            className="sm:ml-auto max-sm:h-11"
+          >
+            <CircleHelp aria-hidden /> How to read this
+          </Button>
         </div>
-        )}
-
-        {steps.length > 0 && !story && (
-          <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg border p-0.5">
-            {(["explore", "walk"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={mode === m}
-                onClick={() => showMode(m)}
-                className={cn(SEGMENT, mode === m ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
-              >
-                {m === "explore" ? "Explore" : "Walk through"}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-expanded={helpOpen}
-          aria-controls="graph-guide"
-          onClick={() => setHelpOpen((open) => !open)}
-          className="sm:ml-auto max-sm:h-11"
-        >
-          <CircleHelp aria-hidden /> How to read this
-        </Button>
-      </div>
       )}
 
-      {helpOpen && <GraphGuide demo={demo} shortcutsOn={shortcutsOn} onShortcutsChange={toggleShortcuts} />}
+      {helpOpen && (
+        <GraphGuide demo={demo} shortcutsOn={shortcutsOn} onShortcutsChange={toggleShortcuts} />
+      )}
 
       {/* Phones, landing page: the current step and Replay/Stop right above the graph, seen together. */}
       {story && walk && (
@@ -633,7 +768,14 @@ export function TraceExplorer({
             </span>
             <span className="font-medium [overflow-wrap:anywhere]">{steps[stepIndex].title}</span>
           </p>
-          <Button type="button" variant="outline" size="sm" onClick={replay} className="shrink-0 pointer-coarse:h-11" aria-label={playing ? "Stop replay" : "Replay"}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={replay}
+            className="shrink-0 pointer-coarse:h-11"
+            aria-label={playing ? "Stop replay" : "Replay"}
+          >
             {playing ? "Stop" : "Replay"}
           </Button>
         </div>
@@ -652,7 +794,10 @@ export function TraceExplorer({
               aria-labelledby="tab-graph"
               // 28rem: the three lanes at the minimum zoom, with room around them. The landing page on a
               // phone: just the lanes (408 px at three-quarter size), no empty grid above them.
-              className={cn("relative overflow-hidden rounded-lg border [color-scheme:light_dark]", story && narrow ? "h-[20rem]" : "h-[28rem]")}
+              className={cn(
+                "relative overflow-hidden rounded-lg border [color-scheme:light_dark]",
+                story && narrow ? "h-[20rem]" : "h-[28rem]",
+              )}
             >
               {/* On the canvas, beside what it changes: only for a failed trace. */}
               {story && (
@@ -666,7 +811,8 @@ export function TraceExplorer({
                   // Icon-only on phones, where the canvas is narrow and the label would cover a card.
                   className="absolute top-2 right-2 z-10 bg-background/90 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
                 >
-                  <CircleHelp aria-hidden /> <span className="max-sm:sr-only">How to read this</span>
+                  <CircleHelp aria-hidden />{" "}
+                  <span className="max-sm:sr-only">How to read this</span>
                 </Button>
               )}
               {hasError && !story && (
@@ -680,7 +826,17 @@ export function TraceExplorer({
                   Focus failing path
                 </label>
               )}
-              <SpanNodeActions.Provider value={{ failureSpanId, select, toggleCollapse, move, draw, walk, picked: pickedSet }}>
+              <SpanNodeActions.Provider
+                value={{
+                  failureSpanId,
+                  select,
+                  toggleCollapse,
+                  move,
+                  draw,
+                  walk,
+                  picked: pickedSet,
+                }}
+              >
                 <ReactFlow
                   // Remount when focus changes so the view re-fits the new set of nodes.
                   key={String(focusFailure)}
@@ -713,34 +869,39 @@ export function TraceExplorer({
                   <Background />
                   {!story && <Controls showInteractive={false} />}
                   {flow.nodes.length >= 12 && (
-                  <MiniMap
-                    // Hidden on phones, where it would cover most of the graph. Top right, because the
-                    // failure usually ends bottom right (last column, Database lane) and browser spans
-                    // come first, so the top-right corner is the emptiest.
-                    position="top-right"
-                    // Small: the lane canvas is short, and a big minimap would hide nodes.
-                    style={{ width: 120, height: 80 }}
-                    className="hidden md:block"
-                    pannable
-                    zoomable
-                    ariaLabel="Trace overview"
-                    // Lanes drawn faintly, so a long trace still shows its shape (spans alone are
-                    // specks at this scale); spans in the text colour, failed ones red.
-                    nodeColor={(n) =>
-                      n.type !== "span"
-                        ? "color-mix(in oklch, var(--muted-foreground) 22%, transparent)"
-                        : (n as SpanFlowNode).data.span.status === "error"
-                          ? "var(--status-error)"
-                          : "var(--foreground)"
-                    }
-                    maskColor="color-mix(in oklch, var(--background) 55%, transparent)"
-                  />
+                    <MiniMap
+                      // Hidden on phones, where it would cover most of the graph. Top right, because the
+                      // failure usually ends bottom right (last column, Database lane) and browser spans
+                      // come first, so the top-right corner is the emptiest.
+                      position="top-right"
+                      // Small: the lane canvas is short, and a big minimap would hide nodes.
+                      style={{ width: 120, height: 80 }}
+                      className="hidden md:block"
+                      pannable
+                      zoomable
+                      ariaLabel="Trace overview"
+                      // Lanes drawn faintly, so a long trace still shows its shape (spans alone are
+                      // specks at this scale); spans in the text colour, failed ones red.
+                      nodeColor={(n) =>
+                        n.type !== "span"
+                          ? "color-mix(in oklch, var(--muted-foreground) 22%, transparent)"
+                          : (n as SpanFlowNode).data.span.status === "error"
+                            ? "var(--status-error)"
+                            : "var(--foreground)"
+                      }
+                      maskColor="color-mix(in oklch, var(--background) 55%, transparent)"
+                    />
                   )}
                 </ReactFlow>
               </SpanNodeActions.Provider>
             </section>
           ) : (
-            <section id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" className="rounded-lg border p-2">
+            <section
+              id="panel-timeline"
+              role="tabpanel"
+              aria-labelledby="tab-timeline"
+              className="rounded-lg border p-2"
+            >
               <TraceWaterfall
                 spans={spans}
                 // In the walk-through, the row for the current step is the highlighted one.
@@ -802,23 +963,80 @@ function GraphGuide({
 }) {
   // [the sample as drawn (hidden from screen readers), its name in words, what it means]
   const marks: Array<[React.ReactNode, string, string]> = [
-    [<span key="l" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Server</span>, "Lane label", "Lanes (Browser, Server, Database): where each step ran."],
-    [<span key="r" className="rounded-md bg-foreground px-2 py-0.5 text-xs font-semibold text-background">Root cause</span>, "Filled card", "The one filled card: the deepest step that failed, where to start looking."],
-    [<span key="p" className="block h-0 w-10 border-t-2 border-dashed border-status-error" />, "Red dashed line", "The failing path, from the click to the root cause."],
-    [<span key="c" className="rounded-md bg-status-error/15 px-1.5 py-0.5 font-mono text-xs text-status-error">P2002</span>, "Red code chip", "The HTTP status or database error code a step failed with."],
-    [<span key="o" className="rounded-md border border-dashed px-2 py-0.5 text-xs">card</span>, "Dashed card border", "Dashed border: this step's parent never arrived."],
-    [<span key="h" className="rounded-full border px-1.5 text-xs font-medium">+3</span>, "Plus-number badge", "Hidden steps: double-click the card (or use the side panel) to show them."],
-    [<span key="e" className="rounded-full border border-foreground px-1.5 text-xs font-medium">Export</span>, "Export mark", "Picked with Shift-click for a custom export."],
-  ].filter(([, name]) => !demo || (name !== "Export mark" && name !== "Plus-number badge")) as Array<[React.ReactNode, string, string]>;
+    [
+      <span
+        key="l"
+        className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
+      >
+        Server
+      </span>,
+      "Lane label",
+      "Lanes (Browser, Server, Database): where each step ran.",
+    ],
+    [
+      <span
+        key="r"
+        className="rounded-md bg-foreground px-2 py-0.5 text-xs font-semibold text-background"
+      >
+        Root cause
+      </span>,
+      "Filled card",
+      "The one filled card: the deepest step that failed, where to start looking.",
+    ],
+    [
+      <span key="p" className="block h-0 w-10 border-t-2 border-dashed border-status-error" />,
+      "Red dashed line",
+      "The failing path, from the click to the root cause.",
+    ],
+    [
+      <span
+        key="c"
+        className="rounded-md bg-status-error/15 px-1.5 py-0.5 font-mono text-xs text-status-error"
+      >
+        P2002
+      </span>,
+      "Red code chip",
+      "The HTTP status or database error code a step failed with.",
+    ],
+    [
+      <span key="o" className="rounded-md border border-dashed px-2 py-0.5 text-xs">
+        card
+      </span>,
+      "Dashed card border",
+      "Dashed border: this step's parent never arrived.",
+    ],
+    [
+      <span key="h" className="rounded-full border px-1.5 text-xs font-medium">
+        +3
+      </span>,
+      "Plus-number badge",
+      "Hidden steps: double-click the card (or use the side panel) to show them.",
+    ],
+    [
+      <span key="e" className="rounded-full border border-foreground px-1.5 text-xs font-medium">
+        Export
+      </span>,
+      "Export mark",
+      "Picked with Shift-click for a custom export.",
+    ],
+  ].filter(
+    ([, name]) => !demo || (name !== "Export mark" && name !== "Plus-number badge"),
+  ) as Array<[React.ReactNode, string, string]>;
   // (The demo has no export, and its five steps never hide any.)
   const shortcuts = demo ? SHORTCUTS.filter((s) => !s.does.startsWith("Copy")) : SHORTCUTS;
   return (
-    <section id="graph-guide" aria-label="How to read this graph" className="grid gap-6 rounded-lg border p-4 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <section
+      id="graph-guide"
+      aria-label="How to read this graph"
+      className="grid gap-6 rounded-lg border p-4 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+    >
       <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5">
         {marks.map(([mark, name, meaning], i) => (
           <div key={i} className="contents">
             <dt className="flex">
-              <span aria-hidden className="flex">{mark}</span>
+              <span aria-hidden className="flex">
+                {mark}
+              </span>
               <span className="sr-only">{name}</span>
             </dt>
             <dd className="text-muted-foreground">{meaning}</dd>
@@ -828,14 +1046,21 @@ function GraphGuide({
       <div className="grid content-start gap-2">
         <h2 className="font-semibold">Keyboard</h2>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={shortcutsOn} onChange={(e) => onShortcutsChange(e.target.checked)} className="size-4 accent-foreground" />
+          <input
+            type="checkbox"
+            checked={shortcutsOn}
+            onChange={(e) => onShortcutsChange(e.target.checked)}
+            className="size-4 accent-foreground"
+          />
           Single-key shortcuts
         </label>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
           {shortcuts.map((s) => (
             <div key={s.key} className="contents">
               <dt>
-                <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">{s.key}</kbd>
+                <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">
+                  {s.key}
+                </kbd>
               </dt>
               <dd className="text-muted-foreground">{s.does}</dd>
             </div>
@@ -845,7 +1070,10 @@ function GraphGuide({
           </dt>
           <dd className="text-muted-foreground">Move between cards</dd>
         </dl>
-        <Link href="/docs/reading-a-trace" className="text-sm font-medium underline underline-offset-4">
+        <Link
+          href="/docs/reading-a-trace"
+          className="text-sm font-medium underline underline-offset-4"
+        >
           Read the full guide
         </Link>
       </div>

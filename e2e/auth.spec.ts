@@ -42,7 +42,9 @@ test("Log out everywhere ends the session in every other browser too", async ({ 
   await expect(phone).toHaveURL(/\/login/);
 });
 
-test("five wrong passwords lock that account for a while, with a clear message", async ({ browser }) => {
+test("five wrong passwords lock that account for a while, with a clear message", async ({
+  browser,
+}) => {
   const email = `locked-${Date.now()}@test.dev`;
   await (await freshAccount(browser, email, "correct horse 1")).context().close();
   const page = await (await browser.newContext()).newPage();
@@ -51,7 +53,9 @@ test("five wrong passwords lock that account for a while, with a clear message",
   const attempt = async (password: string) => {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(password);
-    const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/login");
+    const answered = page.waitForResponse(
+      (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/login",
+    );
     await page.getByRole("button", { name: "Log in" }).click();
     await answered;
   };

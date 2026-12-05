@@ -12,7 +12,9 @@ let projectId: string;
 // A fresh user + project per test (setup.ts empties the database first), so the
 // in-memory rate limiter, which counts per project, never carries over between tests.
 beforeEach(async () => {
-  const owner = await prisma.user.create({ data: { email: "owner@devlens.test", passwordHash: "x" } });
+  const owner = await prisma.user.create({
+    data: { email: "owner@devlens.test", passwordHash: "x" },
+  });
   const { project, secretKey } = await createProject(owner.id, "Demo", [ORIGIN]);
   pk = project.publicKey;
   sk = secretKey;
@@ -32,8 +34,15 @@ const span: Span = {
   status: "error",
   attributes: { method: "POST", path: "/api/register", httpStatus: 409 },
 };
-const browserSpan: Span = { ...span, id: "00000000000000b1", name: "Submit registration", kind: "browser", attributes: {} };
-const manySpans = (n: number): Span[] => Array.from({ length: n }, () => ({ ...span, id: spanId() }));
+const browserSpan: Span = {
+  ...span,
+  id: "00000000000000b1",
+  name: "Submit registration",
+  kind: "browser",
+  attributes: {},
+};
+const manySpans = (n: number): Span[] =>
+  Array.from({ length: n }, () => ({ ...span, id: spanId() }));
 
 /** A POST to the ingest endpoint as the SDKs send it: JSON in a text/plain body. */
 function rawPost(body: string, origin?: string): Request {
@@ -44,13 +53,25 @@ function rawPost(body: string, origin?: string): Request {
 const post = (body: unknown, origin?: string) => rawPost(JSON.stringify(body), origin);
 
 test("secret key stores sanitized spans", async () => {
-  const res = await handleIngest(post({ key: sk, spans: [{ ...span, errorMessage: "Unique constraint failed on (email) for a@b.co" }] }));
+  const res = await handleIngest(
+    post({
+      key: sk,
+      spans: [{ ...span, errorMessage: "Unique constraint failed on (email) for a@b.co" }],
+    }),
+  );
   expect(res.status).toBe(202);
   expect(await res.json()).toEqual({ accepted: 1 });
   const row = await prisma.span.findFirstOrThrow();
   expect(row.ingestSource).toBe("server-secret");
   expect(row.errorMessage).toBe("Unique constraint failed on (email) for [email]");
-  expect(row).toMatchObject({ projectId, id: span.id, traceId: span.traceId, kind: "http", durationMs: 142, status: "error" });
+  expect(row).toMatchObject({
+    projectId,
+    id: span.id,
+    traceId: span.traceId,
+    kind: "http",
+    durationMs: 142,
+    status: "error",
+  });
   expect(row.startTime.toISOString()).toBe(span.startTime);
 });
 
@@ -58,12 +79,28 @@ test("public key: allowed origin + browser kind only", async () => {
   expect((await handleIngest(post({ key: pk, spans: [browserSpan] }))).status).toBe(403);
   expect((await handleIngest(post({ key: pk, spans: [browserSpan] }, "null"))).status).toBe(403);
   expect((await handleIngest(post({ key: pk, spans: [browserSpan] }, ORIGIN))).status).toBe(202);
-  expect((await handleIngest(post({ key: pk, spans: [browserSpan] }, "https://evil.example"))).status).toBe(403);
-  expect((await handleIngest(post({ key: pk, spans: [{ ...browserSpan, kind: "database" }] }, ORIGIN))).status).toBe(403);
+  expect(
+    (await handleIngest(post({ key: pk, spans: [browserSpan] }, "https://evil.example"))).status,
+  ).toBe(403);
+  expect(
+    (await handleIngest(post({ key: pk, spans: [{ ...browserSpan, kind: "database" }] }, ORIGIN)))
+      .status,
+  ).toBe(403);
 });
 
 test("one non-browser span rejects the whole public-key batch", async () => {
-  const res = await handleIngest(post({ key: pk, spans: [{ ...browserSpan, id: spanId() }, { ...span, id: spanId() }] }, ORIGIN));
+  const res = await handleIngest(
+    post(
+      {
+        key: pk,
+        spans: [
+          { ...browserSpan, id: spanId() },
+          { ...span, id: spanId() },
+        ],
+      },
+      ORIGIN,
+    ),
+  );
   expect(res.status).toBe(403);
   expect(await prisma.span.count()).toBe(0);
 });
@@ -84,11 +121,16 @@ test("413 does not trust Content-Length: a streamed body is cut off at 1 MiB", a
   let sent = 0;
   const body = new ReadableStream<Uint8Array>({
     pull(controller) {
-      if (sent++ < 40) controller.enqueue(chunk); // 2.5 MiB in total, no Content-Length header
+      if (sent++ < 40)
+        controller.enqueue(chunk); // 2.5 MiB in total, no Content-Length header
       else controller.close();
     },
   });
-  const req = new Request("http://localhost:3000/api/ingest", { method: "POST", body, duplex: "half" } as RequestInit);
+  const req = new Request("http://localhost:3000/api/ingest", {
+    method: "POST",
+    body,
+    duplex: "half",
+  } as RequestInit);
   expect((await handleIngest(req)).status).toBe(413);
   expect(sent).toBeLessThan(40); // stopped reading early instead of buffering everything
 });
@@ -96,7 +138,13 @@ test("413 does not trust Content-Length: a streamed body is cut off at 1 MiB", a
 test("provenance is server-derived even for forged Origin", async () => {
   await handleIngest(post({ key: pk, spans: [browserSpan] }, ORIGIN));
   expect((await prisma.span.findFirstOrThrow()).ingestSource).toBe("browser-public");
-  expect((await handleIngest(post({ key: pk, spans: [{ ...browserSpan, ingestSource: "server-secret" }] }, ORIGIN))).status).toBe(400);
+  expect(
+    (
+      await handleIngest(
+        post({ key: pk, spans: [{ ...browserSpan, ingestSource: "server-secret" }] }, ORIGIN),
+      )
+    ).status,
+  ).toBe(400);
 });
 
 test("re-sent batch is idempotent and the first stored span wins", async () => {
@@ -112,7 +160,9 @@ test("CORS: allowed origin is echoed with Vary, never a wildcard", async () => {
   expect(ok.headers.get("access-control-allow-origin")).toBe(ORIGIN);
   expect(ok.headers.get("vary")).toBe("Origin");
   // Errors after the origin was accepted still carry the header, so the browser SDK can read the status.
-  const wrongKind = await handleIngest(post({ key: pk, spans: [{ ...browserSpan, kind: "http" }] }, ORIGIN));
+  const wrongKind = await handleIngest(
+    post({ key: pk, spans: [{ ...browserSpan, kind: "http" }] }, ORIGIN),
+  );
   expect(wrongKind.status).toBe(403);
   expect(wrongKind.headers.get("access-control-allow-origin")).toBe(ORIGIN);
 
@@ -123,8 +173,12 @@ test("CORS: allowed origin is echoed with Vary, never a wildcard", async () => {
 });
 
 test("a duration or line number too big for the database is a 400, not a 500", async () => {
-  const tooLong = await handleIngest(post({ key: sk, spans: [{ ...span, id: spanId(), durationMs: 2 ** 31 }] }));
+  const tooLong = await handleIngest(
+    post({ key: sk, spans: [{ ...span, id: spanId(), durationMs: 2 ** 31 }] }),
+  );
   expect(tooLong.status).toBe(400);
-  const badLine = await handleIngest(post({ key: sk, spans: [{ ...span, id: spanId(), source: { file: "a.ts", line: 2 ** 31 } }] }));
+  const badLine = await handleIngest(
+    post({ key: sk, spans: [{ ...span, id: spanId(), source: { file: "a.ts", line: 2 ** 31 } }] }),
+  );
   expect(badLine.status).toBe(400);
 });

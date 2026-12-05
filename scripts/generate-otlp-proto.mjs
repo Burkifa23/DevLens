@@ -34,8 +34,12 @@ try {
     writeFileSync(path.join(dir, file), await res.text());
   }
   const pbRoot = new protobuf.Root();
-  pbRoot.resolvePath = (_origin, target) => (path.isAbsolute(target) ? target : path.join(dir, target));
-  await pbRoot.load(FILES.map((f) => path.join(dir, f)), { keepCase: false });
+  pbRoot.resolvePath = (_origin, target) =>
+    path.isAbsolute(target) ? target : path.join(dir, target);
+  await pbRoot.load(
+    FILES.map((f) => path.join(dir, f)),
+    { keepCase: false },
+  );
   pbRoot.resolveAll();
   writeFileSync(out, JSON.stringify({ tag: TAG, descriptor: pbRoot.toJSON() }) + "\n");
   console.log(`wrote ${path.relative(root, out)} from opentelemetry-proto ${TAG}`);

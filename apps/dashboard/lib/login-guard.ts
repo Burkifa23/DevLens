@@ -27,7 +27,9 @@ const failures = new Map<string, { windowStart: number; count: number }>();
 
 /** Forgets counts whose window has ended, once the map is large (memory stays bounded). */
 function sweep(now: number): void {
-  if (failures.size > 10_000) for (const [key, entry] of failures) if (now - entry.windowStart >= LOGIN_WINDOW_MS) failures.delete(key);
+  if (failures.size > 10_000)
+    for (const [key, entry] of failures)
+      if (now - entry.windowStart >= LOGIN_WINDOW_MS) failures.delete(key);
 }
 
 /** How many counts are held right now (tests: shows the sweep works). */
@@ -126,9 +128,15 @@ export function networkKey(address: string): string {
   if (extra !== undefined) return ip; // more than one "::" isn't an IPv6 address
   const left = head ? head.split(":") : [];
   const right = tail ? tail.split(":") : [];
-  const groups = tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  const groups =
+    tail === undefined
+      ? left
+      : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
   if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return ip;
-  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
 }
 
 /**
@@ -147,6 +155,7 @@ export function networkKey(address: string): string {
  * address, shared by every user, so one person's failures would lock everyone out.
  */
 export function clientIp(headers: Headers | undefined): string {
-  const address = firstValue(headers?.get("x-real-ip")) ?? firstValue(headers?.get("x-forwarded-for"));
+  const address =
+    firstValue(headers?.get("x-real-ip")) ?? firstValue(headers?.get("x-forwarded-for"));
   return address ? networkKey(address) : "unknown";
 }

@@ -32,7 +32,9 @@ export const EMAIL_TIMEOUT_MS = 5000;
 async function resendReason(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { name?: unknown; message?: unknown };
-    const text = [body.name, body.message].filter((v): v is string => typeof v === "string").join(": ");
+    const text = [body.name, body.message]
+      .filter((v): v is string => typeof v === "string")
+      .join(": ");
     return text ? ` (${text.replace(/[^\s"'<>()]+@[^\s"'<>()]+/g, "[email]").slice(0, 200)})` : "";
   } catch {
     return "";
@@ -47,26 +49,46 @@ const DEFAULT_FROM = "DevLens <noreply@devlenshq.dev>";
  * gets `timeoutMs` to answer. In production, a key without `APP_URL` (or `AUTH_URL`) sends
  * nothing: the links would point at localhost.
  */
-export async function sendEmail(email: Email, env: Env = process.env, timeoutMs: number = EMAIL_TIMEOUT_MS): Promise<"sent" | "outbox" | "not-configured" | "failed"> {
+export async function sendEmail(
+  email: Email,
+  env: Env = process.env,
+  timeoutMs: number = EMAIL_TIMEOUT_MS,
+): Promise<"sent" | "outbox" | "not-configured" | "failed"> {
   try {
     if (env.RESEND_API_KEY) {
       if (env.NODE_ENV === "production" && !env.APP_URL && !env.AUTH_URL) {
-        console.error("[email] not sent: set APP_URL, so links point at this DevLens and not at localhost");
+        console.error(
+          "[email] not sent: set APP_URL, so links point at this DevLens and not at localhost",
+        );
         return "not-configured";
       }
       const res = await fetch("https://api.resend.com/emails", {
         signal: AbortSignal.timeout(timeoutMs),
         method: "POST",
-        headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: env.EMAIL_FROM || DEFAULT_FROM, to: [email.to], subject: email.subject, text: email.text, html: email.html }),
+        headers: {
+          authorization: `Bearer ${env.RESEND_API_KEY}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          from: env.EMAIL_FROM || DEFAULT_FROM,
+          to: [email.to],
+          subject: email.subject,
+          text: email.text,
+          html: email.html,
+        }),
       });
       if (res.ok) return "sent";
-      console.error(`[email] Resend refused the email: HTTP ${res.status}${await resendReason(res)}`);
+      console.error(
+        `[email] Resend refused the email: HTTP ${res.status}${await resendReason(res)}`,
+      );
       return "failed";
     }
     if (env.EMAIL_OUTBOX_DIR) {
       await mkdir(env.EMAIL_OUTBOX_DIR, { recursive: true });
-      const file = path.join(env.EMAIL_OUTBOX_DIR, `${Date.now()}-${randomBytes(4).toString("hex")}.json`);
+      const file = path.join(
+        env.EMAIL_OUTBOX_DIR,
+        `${Date.now()}-${randomBytes(4).toString("hex")}.json`,
+      );
       await writeFile(file, JSON.stringify(email, null, 2));
       return "outbox";
     }
@@ -90,11 +112,22 @@ export function appUrl(pathAndQuery: string, env: Env = process.env): string {
 
 /** Escapes text for HTML (the link is ours, but escaping costs nothing and can't go wrong). */
 function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 /** A plain, monochrome email: a few sentences, one button-like link, the link written out. No images or tracking. */
-function build(to: string, subject: string, lines: string[], action: string, link: string, footer: string): Email {
+function build(
+  to: string,
+  subject: string,
+  lines: string[],
+  action: string,
+  link: string,
+  footer: string,
+): Email {
   const text = [...lines, "", `${action}: ${link}`, "", footer].join("\n");
   const html = `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#111;max-width:480px">
 ${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join("\n")}
@@ -122,7 +155,10 @@ export function resetEmail(to: string, link: string): Email {
   return build(
     to,
     "Reset your DevLens password",
-    ["Someone asked to reset the password for your DevLens account. The link works for one hour, once.", "Setting a new password logs out every session of the account."],
+    [
+      "Someone asked to reset the password for your DevLens account. The link works for one hour, once.",
+      "Setting a new password logs out every session of the account.",
+    ],
     "Set a new password",
     link,
     "If you didn't ask for this, you can ignore this email: your password stays the same.",

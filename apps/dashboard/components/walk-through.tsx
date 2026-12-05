@@ -14,7 +14,9 @@ export const REPLAY_STEP_MS = 1600;
  * because the global CSS rule only stops CSS animations, not timers started from JavaScript.
  */
 export function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 /**
@@ -34,7 +36,11 @@ export const REPLAY_HOLD_MS = 4000;
  * unless that is the root cause and it isn't looping), go back to step 1 when looping, or nothing
  * (null) when it is already at the end, or the path has a single step.
  */
-export function nextReplayStep(index: number, count: number, loop: boolean): { index: number; playing: boolean } | null {
+export function nextReplayStep(
+  index: number,
+  count: number,
+  loop: boolean,
+): { index: number; playing: boolean } | null {
   if (count < 2) return null;
   const last = count - 1;
   if (index >= last) return loop ? { index: 0, playing: true } : null;
@@ -73,7 +79,11 @@ export function WalkThrough({
   const step = steps[index];
   const link = sourceLinks[step.spanId];
   return (
-    <aside data-testid="walk-through" aria-label="Walk-through" className="grid content-start gap-4 rounded-lg border p-4 text-sm">
+    <aside
+      data-testid="walk-through"
+      aria-label="Walk-through"
+      className="grid content-start gap-4 rounded-lg border p-4 text-sm"
+    >
       {/* Announced when stepped by hand, but not while it plays by itself: the landing page loops
           forever, and a screen reader would otherwise be interrupted every few seconds. */}
       <div aria-live={replay?.playing ? "off" : "polite"} className="grid gap-2">
@@ -86,12 +96,20 @@ export function WalkThrough({
           )}
         </h2>
         <p className="leading-relaxed">{step.text}</p>
-        {facts?.[step.spanId] && <p className="font-mono text-xs text-muted-foreground">{facts[step.spanId]}</p>}
+        {facts?.[step.spanId] && (
+          <p className="font-mono text-xs text-muted-foreground">{facts[step.spanId]}</p>
+        )}
         {step.rootCause && step.source && (
           <p className="font-mono text-xs">
             {link ? (
-              <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
-                <PathText path={`${step.source.file}:${step.source.line}`} /> <ExternalLink aria-hidden className="size-3 shrink-0" />
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 underline underline-offset-4"
+              >
+                <PathText path={`${step.source.file}:${step.source.line}`} />{" "}
+                <ExternalLink aria-hidden className="size-3 shrink-0" />
                 <span className="sr-only">(opens GitHub in a new tab)</span>
               </a>
             ) : (
@@ -103,7 +121,15 @@ export function WalkThrough({
       </div>
 
       <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => onIndex(index - 1)} disabled={index === 0} aria-label="Previous step" className="pointer-coarse:size-11">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onIndex(index - 1)}
+          disabled={index === 0}
+          aria-label="Previous step"
+          className="pointer-coarse:size-11"
+        >
           <ChevronLeft aria-hidden />
         </Button>
         <div className="flex flex-1 flex-wrap items-center justify-center gap-1.5 pointer-coarse:gap-0">
@@ -121,7 +147,9 @@ export function WalkThrough({
               <span
                 className={cn(
                   "size-2.5 rounded-full",
-                  i === index ? "bg-foreground" : "bg-muted-foreground/40 group-hover:bg-muted-foreground",
+                  i === index
+                    ? "bg-foreground"
+                    : "bg-muted-foreground/40 group-hover:bg-muted-foreground",
                 )}
               />
             </button>
@@ -152,7 +180,8 @@ export function WalkThrough({
             aria-label={replay.playing ? "Stop replay" : "Replay"}
             className="max-sm:h-11"
           >
-            {replay.playing ? <Square aria-hidden /> : <Play aria-hidden />} {replay.playing ? "Stop" : "Replay"}
+            {replay.playing ? <Square aria-hidden /> : <Play aria-hidden />}{" "}
+            {replay.playing ? "Stop" : "Replay"}
           </Button>
         )}
       </div>

@@ -9,7 +9,10 @@
  * Kept apart from seed.ts (which runs on import) so it can be unit-tested. `createProject`
  * still normalizes the origins and validates the repo URL.
  */
-export function demoSeedSettings(env: Record<string, string | undefined>): { origins: string[]; repoUrl: string } {
+export function demoSeedSettings(env: Record<string, string | undefined>): {
+  origins: string[];
+  repoUrl: string;
+} {
   const origins = (env.DEMO_ORIGIN ?? "http://localhost:3001")
     .split(",")
     .map((o) => o.trim())
@@ -17,6 +20,9 @@ export function demoSeedSettings(env: Record<string, string | undefined>): { ori
   // Set but empty (e.g. `DEMO_ORIGIN=""` in a deploy setting) would allow no origins at all, so the
   // dashboard would reject every browser span from the demo. Falling back to localhost would be
   // just as wrong in production, so stop and say what to set.
-  if (origins.length === 0) throw new Error("DEMO_ORIGIN is empty. Set it to the demo app's origin, e.g. https://demo.devlenshq.dev");
+  if (origins.length === 0)
+    throw new Error(
+      "DEMO_ORIGIN is empty. Set it to the demo app's origin, e.g. https://demo.devlenshq.dev",
+    );
   return { origins, repoUrl: env.DEMO_REPO_URL ?? "https://github.com/Burkifa23/DevLens" };
 }

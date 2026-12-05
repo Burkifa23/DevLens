@@ -46,13 +46,21 @@ export async function readBodyBytes(req: Request, max: number): Promise<Uint8Arr
 }
 
 /** Finds the project a key belongs to: public keys are stored as-is, secret keys only as their SHA-256 hash. */
-export async function findProjectByKey(key: string): Promise<{ projectId: string; source: IngestSource; allowedOrigins: string[] } | null> {
+export async function findProjectByKey(
+  key: string,
+): Promise<{ projectId: string; source: IngestSource; allowedOrigins: string[] } | null> {
   if (key.startsWith("pk_")) {
-    const p = await prisma.project.findUnique({ where: { publicKey: key }, select: { id: true, allowedOrigins: true } });
+    const p = await prisma.project.findUnique({
+      where: { publicKey: key },
+      select: { id: true, allowedOrigins: true },
+    });
     return p && { projectId: p.id, source: "browser-public", allowedOrigins: p.allowedOrigins };
   }
   if (key.startsWith("sk_")) {
-    const p = await prisma.project.findUnique({ where: { secretKeyHash: hashKey(key) }, select: { id: true, allowedOrigins: true } });
+    const p = await prisma.project.findUnique({
+      where: { secretKeyHash: hashKey(key) },
+      select: { id: true, allowedOrigins: true },
+    });
     return p && { projectId: p.id, source: "server-secret", allowedOrigins: p.allowedOrigins };
   }
   return null;

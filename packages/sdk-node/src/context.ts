@@ -52,7 +52,11 @@ export interface ActiveSpan {
 }
 
 /** Internal: starts a span under `parent`, or as the root of a new trace when there is none. */
-export function startSpan(name: string, kind: SpanKind, parent: SpanContext | undefined): ActiveSpan {
+export function startSpan(
+  name: string,
+  kind: SpanKind,
+  parent: SpanContext | undefined,
+): ActiveSpan {
   return {
     traceId: parent?.traceId ?? newTraceId(),
     id: newSpanId(),
@@ -65,7 +69,10 @@ export function startSpan(name: string, kind: SpanKind, parent: SpanContext | un
 }
 
 /** Internal: the context that children of `span` should run in. */
-export const contextOf = (span: ActiveSpan): SpanContext => ({ traceId: span.traceId, spanId: span.id });
+export const contextOf = (span: ActiveSpan): SpanContext => ({
+  traceId: span.traceId,
+  spanId: span.id,
+});
 
 /** Internal: how a span ended. Only safe, allowlisted facts go in here. */
 export interface SpanOutcome {
@@ -118,7 +125,12 @@ export function messageOf(err: unknown): string {
  */
 export function prismaMessage(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
-  const reason = message.split("\n").map((line) => line.trim()).filter(Boolean).at(-1) ?? "";
+  const reason =
+    message
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .at(-1) ?? "";
   const code = (err as { code?: unknown } | null)?.code;
   return typeof code === "string" ? `${code}: ${reason}` : reason;
 }

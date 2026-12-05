@@ -39,7 +39,9 @@ const ALL_ZERO = /^0+$/;
  * Security note: this header comes from the client and can be forged, so a
  * trace id is a correlation hint, never proof of who sent a request.
  */
-export function parseTraceparent(header: string | null): { traceId: string; parentSpanId: string } | null {
+export function parseTraceparent(
+  header: string | null,
+): { traceId: string; parentSpanId: string } | null {
   const match = header?.trim().match(TRACEPARENT);
   if (!match) return null;
   const [, traceId, parentSpanId] = match as [string, string, string];

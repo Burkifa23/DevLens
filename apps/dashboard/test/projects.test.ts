@@ -1,5 +1,13 @@
 import { beforeEach, expect, test } from "vitest";
-import { createProject, getOwnedProject, hashKey, listProjects, ProjectInputError, rotateSecretKey, updateProjectSettings } from "@/lib/projects";
+import {
+  createProject,
+  getOwnedProject,
+  hashKey,
+  listProjects,
+  ProjectInputError,
+  rotateSecretKey,
+  updateProjectSettings,
+} from "@/lib/projects";
 import { prisma } from "@/lib/db";
 
 let userA: string;
@@ -12,8 +20,10 @@ beforeEach(async () => {
 
 test("secret key is returned once and stored hashed", async () => {
   const { project, secretKey } = await createProject(userA, "Demo", ["http://localhost:3001"]);
-  expect(secretKey).toMatch(/^sk_[0-9a-f]{32}$/); expect(project.publicKey).toMatch(/^pk_[0-9a-f]{24}$/);
-  expect(project.secretKeyHash).toBe(hashKey(secretKey)); expect(JSON.stringify(project)).not.toContain(secretKey);
+  expect(secretKey).toMatch(/^sk_[0-9a-f]{32}$/);
+  expect(project.publicKey).toMatch(/^pk_[0-9a-f]{24}$/);
+  expect(project.secretKeyHash).toBe(hashKey(secretKey));
+  expect(JSON.stringify(project)).not.toContain(secretKey);
 });
 
 test("another user's project is invisible", async () => {
@@ -25,24 +35,42 @@ test("another user's project is invisible", async () => {
 
 test("rejects malformed origins", async () => {
   await expect(createProject(userA, "x", ["not a url"])).rejects.toThrow("Invalid origin");
-  await expect(createProject(userA, "x", ["javascript:alert(1)"])).rejects.toThrow("Invalid origin");
-  await expect(createProject(userA, "x", ["ftp://files.example.com"])).rejects.toThrow("Invalid origin");
+  await expect(createProject(userA, "x", ["javascript:alert(1)"])).rejects.toThrow(
+    "Invalid origin",
+  );
+  await expect(createProject(userA, "x", ["ftp://files.example.com"])).rejects.toThrow(
+    "Invalid origin",
+  );
 });
 
 test("origins are normalized and de-duplicated", async () => {
-  const { project } = await createProject(userA, "x", [" http://localhost:3001/ ", "http://localhost:3001/app?x=1", "", "HTTPS://Demo.Example.com"]);
+  const { project } = await createProject(userA, "x", [
+    " http://localhost:3001/ ",
+    "http://localhost:3001/app?x=1",
+    "",
+    "HTTPS://Demo.Example.com",
+  ]);
   expect(project.allowedOrigins).toEqual(["http://localhost:3001", "https://demo.example.com"]);
 });
 
 test("repoUrl accepts GitHub repos only", async () => {
-  await expect(createProject(userA, "x", [], "https://github.com/team/DevLens")).resolves.toBeDefined();
-  for (const bad of ["javascript:alert(1)", "http://github.com/a/b", "https://evil.com/a/b", "https://github.com/a"])
+  await expect(
+    createProject(userA, "x", [], "https://github.com/team/DevLens"),
+  ).resolves.toBeDefined();
+  for (const bad of [
+    "javascript:alert(1)",
+    "http://github.com/a/b",
+    "https://evil.com/a/b",
+    "https://github.com/a",
+  ])
     await expect(createProject(userA, "x", [], bad)).rejects.toThrow("Invalid repository URL");
 });
 
 test("project name is required and bounded", async () => {
   await expect(createProject(userA, "   ", [])).rejects.toThrow("Project name is required");
-  await expect(createProject(userA, "x".repeat(101), [])).rejects.toThrow("Project name must be at most 100 characters");
+  await expect(createProject(userA, "x".repeat(101), [])).rejects.toThrow(
+    "Project name must be at most 100 characters",
+  );
   expect((await createProject(userA, "  Demo  ", [])).project.name).toBe("Demo");
 });
 
@@ -74,13 +102,31 @@ test("updateProjectSettings changes origins and repo with the same rules as crea
     allowedOrigins: ["https://shop.example.com/checkout", "", "https://shop.example.com"],
     repoUrl: "https://github.com/acme/shop",
   });
-  expect(updated).toMatchObject({ allowedOrigins: ["https://shop.example.com"], repoUrl: "https://github.com/acme/shop" });
+  expect(updated).toMatchObject({
+    allowedOrigins: ["https://shop.example.com"],
+    repoUrl: "https://github.com/acme/shop",
+  });
   // Clearing the repo is allowed; a bad origin or repo is a ProjectInputError, as on create.
-  expect((await updateProjectSettings(owner.id, project.id, { allowedOrigins: [], repoUrl: "" }))?.repoUrl).toBeNull();
-  await expect(updateProjectSettings(owner.id, project.id, { allowedOrigins: ["javascript:alert(1)"], repoUrl: "" })).rejects.toThrow(ProjectInputError);
-  await expect(updateProjectSettings(owner.id, project.id, { allowedOrigins: [], repoUrl: "https://evil.example/x" })).rejects.toThrow(ProjectInputError);
+  expect(
+    (await updateProjectSettings(owner.id, project.id, { allowedOrigins: [], repoUrl: "" }))
+      ?.repoUrl,
+  ).toBeNull();
+  await expect(
+    updateProjectSettings(owner.id, project.id, {
+      allowedOrigins: ["javascript:alert(1)"],
+      repoUrl: "",
+    }),
+  ).rejects.toThrow(ProjectInputError);
+  await expect(
+    updateProjectSettings(owner.id, project.id, {
+      allowedOrigins: [],
+      repoUrl: "https://evil.example/x",
+    }),
+  ).rejects.toThrow(ProjectInputError);
   // Someone else's project: nothing changes, and it looks like it doesn't exist.
-  expect(await updateProjectSettings(other.id, project.id, { allowedOrigins: [], repoUrl: "" })).toBeNull();
+  expect(
+    await updateProjectSettings(other.id, project.id, { allowedOrigins: [], repoUrl: "" }),
+  ).toBeNull();
 });
 
 test("rotateSecretKey returns a new key once, stores only its hash, and the old key stops working", async () => {

@@ -9,12 +9,19 @@ import { Button } from "@/components/ui/button";
  * loading fails, for example if the database is unreachable. It never shows the
  * error's text, which could contain internal details.
  */
-export default function ProjectError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ProjectError({
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
   return (
     <main className="mx-auto grid w-full max-w-5xl gap-4 px-4 py-10">
       <Alert variant="destructive">
         <CircleAlert aria-hidden />
-        <AlertDescription>Couldn&apos;t load this project&apos;s traces. Try again in a moment.</AlertDescription>
+        <AlertDescription>
+          Couldn&apos;t load this project&apos;s traces. Try again in a moment.
+        </AlertDescription>
       </Alert>
       <div>
         <Button variant="outline" onClick={reset}>

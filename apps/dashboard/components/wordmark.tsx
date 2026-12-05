@@ -26,7 +26,10 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <Link
       href="/"
-      className={cn("inline-flex items-center gap-2 font-heading text-lg font-bold tracking-tight no-underline", className)}
+      className={cn(
+        "inline-flex items-center gap-2 font-heading text-lg font-bold tracking-tight no-underline",
+        className,
+      )}
     >
       <LensMark />
       DevLens

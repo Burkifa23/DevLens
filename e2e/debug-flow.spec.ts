@@ -14,7 +14,11 @@ test("duplicate registration is traceable end to end", async ({ page }) => {
   await page.getByRole("link", { name: /Demo/ }).click();
   await page.getByRole("link", { name: "Failed only" }).click();
   // Server spans arrive in the background too; the live list (Task 14) picks the trace up.
-  await page.getByRole("table").getByRole("link", { name: /Submit registration/ }).first().click({ timeout: 20_000 });
+  await page
+    .getByRole("table")
+    .getByRole("link", { name: /Submit registration/ })
+    .first()
+    .click({ timeout: 20_000 });
 
   await expect(page.getByTestId("span-node-error")).toContainText("DemoUser.create");
   // Explorer v2: lanes, status chips, labelled edges and arrow-key navigation.
@@ -37,8 +41,12 @@ test("concurrent registrations produce two separate traces", async ({ page }) =>
   await delivered;
 
   await loginToDashboard(page);
-  await page.goto(`${state.dashboard}/projects/${state.projectId}?q=${encodeURIComponent("(concurrent)")}`);
-  await expect(page.getByRole("table").getByRole("link", { name: "Submit registration (concurrent)" })).toHaveCount(2, {
+  await page.goto(
+    `${state.dashboard}/projects/${state.projectId}?q=${encodeURIComponent("(concurrent)")}`,
+  );
+  await expect(
+    page.getByRole("table").getByRole("link", { name: "Submit registration (concurrent)" }),
+  ).toHaveCount(2, {
     timeout: 20_000,
   });
 });
@@ -56,7 +64,11 @@ async function openDuplicateRegistration(page: Page) {
   await loginToDashboard(page);
   await page.getByRole("link", { name: /Demo/ }).click();
   await page.getByRole("link", { name: "Failed only" }).click();
-  await page.getByRole("table").getByRole("link", { name: /Submit registration/ }).first().click({ timeout: 20_000 });
+  await page
+    .getByRole("table")
+    .getByRole("link", { name: /Submit registration/ })
+    .first()
+    .click({ timeout: 20_000 });
   await expect(page.getByTestId("span-node-error")).toContainText("DemoUser.create");
 }
 

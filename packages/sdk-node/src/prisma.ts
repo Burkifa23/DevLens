@@ -1,8 +1,20 @@
-import { endSpan, prismaMessage, safely, spanContext, startSpan, type ActiveSpan } from "./context.ts";
+import {
+  endSpan,
+  prismaMessage,
+  safely,
+  spanContext,
+  startSpan,
+  type ActiveSpan,
+} from "./context.ts";
 import { sourceFromStack } from "./stack.ts";
 
 /** What Prisma passes to a `$allOperations` query hook. */
-type QueryParams = { model: string; operation: string; args: unknown; query: (args: unknown) => Promise<unknown> };
+type QueryParams = {
+  model: string;
+  operation: string;
+  args: unknown;
+  query: (args: unknown) => Promise<unknown>;
+};
 
 /**
  * The only part of a Prisma client DevLens relies on. Prisma 7 generates a

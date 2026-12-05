@@ -1,4 +1,11 @@
-import { BROWSER_INIT_SNIPPET, envSnippet, INSTALL_SNIPPET, NEXT_SETUP_FILES, NODE_INIT_SNIPPET, type SetupFile } from "@/lib/snippets";
+import {
+  BROWSER_INIT_SNIPPET,
+  envSnippet,
+  INSTALL_SNIPPET,
+  NEXT_SETUP_FILES,
+  NODE_INIT_SNIPPET,
+  type SetupFile,
+} from "@/lib/snippets";
 import type { StackSlug } from "@/components/stack-logos";
 
 /**
@@ -15,7 +22,12 @@ export const BACKENDS = [
   { id: "php", label: "PHP", logo: "php", zeroCode: true },
   { id: "go", label: "Go", logo: "go", zeroCode: false },
   { id: "ruby", label: "Ruby", logo: "ruby", zeroCode: false },
-] as const satisfies ReadonlyArray<{ id: string; label: string; logo: StackSlug; zeroCode: boolean }>;
+] as const satisfies ReadonlyArray<{
+  id: string;
+  label: string;
+  logo: StackSlug;
+  zeroCode: boolean;
+}>;
 
 export type BackendId = (typeof BACKENDS)[number]["id"];
 
@@ -96,13 +108,15 @@ function otelSteps(backend: BackendId, keys: ConnectKeys): ConnectSteps {
       };
     case "python":
       return {
-        install: "pip install opentelemetry-distro opentelemetry-exporter-otlp-proto-http\nopentelemetry-bootstrap -a install   # adds instrumentation for the libraries you use",
+        install:
+          "pip install opentelemetry-distro opentelemetry-exporter-otlp-proto-http\nopentelemetry-bootstrap -a install   # adds instrumentation for the libraries you use",
         env: otelEnv(keys),
         run: "opentelemetry-instrument python app.py\n# or: opentelemetry-instrument gunicorn app:app\n# or: opentelemetry-instrument flask --app app run",
       };
     case "java":
       return {
-        install: "curl -L -O https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar",
+        install:
+          "curl -L -O https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar",
         env: otelEnv(keys),
         run: "java -javaagent:opentelemetry-javaagent.jar -jar my-api.jar",
         note: "Works for Kotlin, Scala and any JVM app, including Spring Boot.",
@@ -131,7 +145,8 @@ function otelSteps(backend: BackendId, keys: ConnectKeys): ConnectSteps {
       };
     case "go":
       return {
-        install: "go get go.opentelemetry.io/otel go.opentelemetry.io/otel/sdk go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp",
+        install:
+          "go get go.opentelemetry.io/otel go.opentelemetry.io/otel/sdk go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp",
         env: otelEnv(keys),
         run: `// Go has no zero-code option: add this to main().
 exporter, _ := otlptracehttp.New(ctx) // reads the OTEL_EXPORTER_OTLP_TRACES_* variables
@@ -142,7 +157,8 @@ http.Handle("/", otelhttp.NewHandler(mux, "server"))`,
       };
     case "ruby":
       return {
-        install: "bundle add opentelemetry-sdk opentelemetry-exporter-otlp opentelemetry-instrumentation-all",
+        install:
+          "bundle add opentelemetry-sdk opentelemetry-exporter-otlp opentelemetry-instrumentation-all",
         env: otelEnv(keys),
         run: `# config/initializers/opentelemetry.rb (Rails) or at startup:
 require "opentelemetry/sdk"
@@ -154,7 +170,10 @@ OpenTelemetry::SDK.configure { |c| c.use_all }`,
 }
 
 /** One step of the landing page's setup preview: a short name and the text to copy. */
-export type LandingStep = { label: "Install" | "Point it at DevLens" | "Run" | "Add to your app"; code: string };
+export type LandingStep = {
+  label: "Install" | "Point it at DevLens" | "Run" | "Add to your app";
+  code: string;
+};
 
 /**
  * The landing page's "Connect your stack" preview: the same steps as the dashboard's picker,
@@ -164,7 +183,11 @@ export type LandingStep = { label: "Install" | "Point it at DevLens" | "Run" | "
  */
 export function landingSteps(backend: BackendId, origin: string): LandingStep[] {
   // The same placeholder for every stack: the visitor has no keys yet (Keys & settings, after sign-up).
-  const steps = otelSteps(backend, { origin, publicKey: "<your pk_ public key>", secretKey: "<your sk_ secret key>" });
+  const steps = otelSteps(backend, {
+    origin,
+    publicKey: "<your pk_ public key>",
+    secretKey: "<your sk_ secret key>",
+  });
   const chosen = BACKENDS.find((b) => b.id === backend)!;
   const third =
     backend === "nextjs"
@@ -213,7 +236,9 @@ export function agentSetupPromptFor(backend: BackendId, keys: ConnectKeys): stri
       : `3. ${chosen.zeroCode ? "Start the app like this:" : "Add this setup code:"}\n${block(steps.run)}`,
     ...(steps.note ? [`Note: ${steps.note}`] : []),
     ...(steps.browser
-      ? [`4. If this project has a web frontend, record the browser too, so the click that started a request joins its trace:\n${block(steps.browser.install)}\n${block(steps.browser.code)}`]
+      ? [
+          `4. If this project has a web frontend, record the browser too, so the click that started a request joins its trace:\n${block(steps.browser.install)}\n${block(steps.browser.code)}`,
+        ]
       : []),
     "Rules: keep the DevLens keys in environment variables, never in code, and never commit the secret key. Don't change how the application behaves. Tell me which files you changed and how to run the app to see the first trace.",
   ];

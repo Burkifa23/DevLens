@@ -50,7 +50,9 @@ async function main() {
   // Imported only now, so the Prisma client is created with the test database URL.
   const { prisma } = await import("../apps/dashboard/lib/db");
   const { createProject } = await import("../apps/dashboard/lib/projects");
-  const bcrypt = createRequire(path.join(dashboardDir, "package.json"))("bcryptjs") as typeof import("bcryptjs");
+  const bcrypt = createRequire(path.join(dashboardDir, "package.json"))(
+    "bcryptjs",
+  ) as typeof import("bcryptjs");
 
   // The dashboard writes account emails here instead of sending them (EMAIL_OUTBOX_DIR); start empty.
   rmSync(path.join(__dirname, ".email-outbox"), { recursive: true, force: true });
@@ -59,13 +61,25 @@ async function main() {
     const user = await prisma.user.create({
       data: { email: E2E.email, passwordHash: await bcrypt.hash(E2E.password, 4) }, // low cost: test-only account
     });
-    const { project, secretKey } = await createProject(user.id, "Demo", [E2E.demo, E2E.fixtureApp, E2E.pythonApp], "https://github.com/Burkifa23/DevLens");
+    const { project, secretKey } = await createProject(
+      user.id,
+      "Demo",
+      [E2E.demo, E2E.fixtureApp, E2E.pythonApp],
+      "https://github.com/Burkifa23/DevLens",
+    );
     // A second project for the ingest-limit measurement, so its burst can't use up Demo's budget.
     const load = await createProject(user.id, "Load", []);
     writeFileSync(
       path.join(__dirname, ".state.json"),
       JSON.stringify(
-        { ...E2E, projectId: project.id, publicKey: project.publicKey, secretKey, loadSecretKey: load.secretKey, databaseUrl: url },
+        {
+          ...E2E,
+          projectId: project.id,
+          publicKey: project.publicKey,
+          secretKey,
+          loadSecretKey: load.secretKey,
+          databaseUrl: url,
+        },
         null,
         2,
       ),

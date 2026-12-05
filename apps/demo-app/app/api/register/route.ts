@@ -9,7 +9,8 @@ export const runtime = "nodejs";
 /** Reads `{ email, name }` from the body; anything else (bad JSON, missing fields) is null. */
 function toInput(body: unknown): RegistrationInput | null {
   const { email, name } = (body ?? {}) as Record<string, unknown>;
-  if (typeof email !== "string" || typeof name !== "string" || !email.trim() || !name.trim()) return null;
+  if (typeof email !== "string" || typeof name !== "string" || !email.trim() || !name.trim())
+    return null;
   return { email: email.trim(), name: name.trim() };
 }
 

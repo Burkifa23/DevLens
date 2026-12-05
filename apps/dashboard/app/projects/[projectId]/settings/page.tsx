@@ -19,7 +19,11 @@ export const metadata: Metadata = { title: "Project settings" };
  * A project the user doesn't own gives the same 404 as one that doesn't exist,
  * so the page never confirms that someone else's project id is real.
  */
-export default async function ProjectSettingsPage({ params }: { params: Promise<{ projectId: string }> }) {
+export default async function ProjectSettingsPage({
+  params,
+}: {
+  params: Promise<{ projectId: string }>;
+}) {
   const userId = await requireUserId();
   const { projectId } = await params;
   const project = await getOwnedProject(userId, projectId);
@@ -51,7 +55,11 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           <ConnectBackend keys={{ origin, publicKey: project.publicKey }} />
         </SettingsSection>
 
-        <ReadTokenCard projectId={project.id} hasToken={project.readTokenHash !== null} origin={origin} />
+        <ReadTokenCard
+          projectId={project.id}
+          hasToken={project.readTokenHash !== null}
+          origin={origin}
+        />
 
         <SettingsSection
           title="API keys"
@@ -71,7 +79,11 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           title="Origins and repository"
           description="Which sites may send browser spans with the public key, and where source links point."
         >
-          <OriginsForm projectId={project.id} origins={project.allowedOrigins} repoUrl={project.repoUrl} />
+          <OriginsForm
+            projectId={project.id}
+            origins={project.allowedOrigins}
+            repoUrl={project.repoUrl}
+          />
         </SettingsSection>
       </div>
     </main>

@@ -10,7 +10,9 @@ import { networkFailTrace, registrationTrace } from "./fixtures/traces";
 // The route checks the session with auth(); tests decide who is "signed in".
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 const asUser = (id: string | null) =>
-  vi.mocked(auth as unknown as () => Promise<unknown>).mockResolvedValue(id ? { user: { id } } : null);
+  vi
+    .mocked(auth as unknown as () => Promise<unknown>)
+    .mockResolvedValue(id ? { user: { id } } : null);
 
 const REPO = "https://github.com/team/DevLens";
 const traceId = registrationTrace[0].traceId;
@@ -35,7 +37,11 @@ async function setup() {
   const { project: ownedProject } = await createProject(userA, "Demo", [], REPO);
   const { project: otherProject } = await createProject(userB, "Other", []);
   // Decoys, so ID validation can't be global: a span in another trace of the same project...
-  const otherTraceSpan = { ...networkFailTrace[0], id: "00000000000000b1", traceId: "1".repeat(32) };
+  const otherTraceSpan = {
+    ...networkFailTrace[0],
+    id: "00000000000000b1",
+    traceId: "1".repeat(32),
+  };
   // ...and a span in another user's project.
   const otherProjectSpan = { ...registrationTrace[0], id: "00000000000000b2" };
   await seedSpans(ownedProject.id, [...registrationTrace, otherTraceSpan]);
@@ -44,19 +50,26 @@ async function setup() {
 }
 
 const req = (query: { spans?: string; format?: string } = {}) => {
-  const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined) as [string, string][]);
+  const qs = new URLSearchParams(
+    Object.entries(query).filter(([, v]) => v !== undefined) as [string, string][],
+  );
   return new Request(`http://localhost/api/context${qs.size ? `?${qs}` : ""}`);
 };
-const params = (projectId: string, trace: string) => ({ params: Promise.resolve({ projectId, traceId: trace }) });
+const params = (projectId: string, trace: string) => ({
+  params: Promise.resolve({ projectId, traceId: trace }),
+});
 
 describe("context route", () => {
   // The plan's Task 10 tests, with the helpers they assume.
   test("context route enforces ownership", async () => {
     const { userA, userB, ownedProject } = await setup();
     const projectA = ownedProject.id;
-    asUser(userA); expect((await GET(req(), params(projectA, traceId))).status).toBe(200);
-    asUser(userB); expect((await GET(req(), params(projectA, traceId))).status).toBe(404);
-    asUser(null);  expect((await GET(req(), params(projectA, traceId))).status).toBe(401);
+    asUser(userA);
+    expect((await GET(req(), params(projectA, traceId))).status).toBe(200);
+    asUser(userB);
+    expect((await GET(req(), params(projectA, traceId))).status).toBe(404);
+    asUser(null);
+    expect((await GET(req(), params(projectA, traceId))).status).toBe(401);
   });
 
   test("context selection cannot escape the authorized trace", async () => {
@@ -68,7 +81,9 @@ describe("context route", () => {
     const res = await GET(req({ spans: registrationTrace.at(-1)!.id }), params(projectA, traceId));
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     const c = await res.json();
-    expect(c).toEqual(buildContext(registrationTrace, [registrationTrace.at(-1)!.id], ownedProject.repoUrl));
+    expect(c).toEqual(
+      buildContext(registrationTrace, [registrationTrace.at(-1)!.id], ownedProject.repoUrl),
+    );
     expect(c.spans).toHaveLength(1);
   });
 
@@ -76,7 +91,9 @@ describe("context route", () => {
   test("every response is private and no-store, and unknown traces are 404", async () => {
     const { userA, ownedProject } = await setup();
     asUser(null);
-    expect((await GET(req(), params(ownedProject.id, traceId))).headers.get("cache-control")).toBe("private, no-store");
+    expect((await GET(req(), params(ownedProject.id, traceId))).headers.get("cache-control")).toBe(
+      "private, no-store",
+    );
     asUser(userA);
     const missing = await GET(req(), params(ownedProject.id, "2".repeat(32)));
     expect(missing.status).toBe(404);
@@ -87,7 +104,9 @@ describe("context route", () => {
   test("a selection with more than 500 ids is rejected", async () => {
     const { userA, ownedProject } = await setup();
     asUser(userA);
-    const tooMany = Array.from({ length: 501 }, (_, i) => (i + 1).toString(16).padStart(16, "0")).join(",");
+    const tooMany = Array.from({ length: 501 }, (_, i) =>
+      (i + 1).toString(16).padStart(16, "0"),
+    ).join(",");
     expect((await GET(req({ spans: tooMany }), params(ownedProject.id, traceId))).status).toBe(400);
   });
 
@@ -109,7 +128,9 @@ describe("context route", () => {
     expect((await GET(req({ format: "xml" }), params(ownedProject.id, traceId))).status).toBe(400);
     expect((await GET(req({ format: "json" }), params(ownedProject.id, traceId))).status).toBe(200);
     asUser(null);
-    expect((await GET(req({ format: "markdown" }), params(ownedProject.id, traceId))).status).toBe(401);
+    expect((await GET(req({ format: "markdown" }), params(ownedProject.id, traceId))).status).toBe(
+      401,
+    );
   });
 
   test("no CORS headers, so other sites can't read the export", async () => {

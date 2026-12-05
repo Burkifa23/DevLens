@@ -18,7 +18,11 @@ export function pickVerifiedEmail(emails: GitHubEmail[]): string | null {
 export async function fetchGitHubEmails(accessToken: string): Promise<GitHubEmail[] | null> {
   try {
     const res = await fetch("https://api.github.com/user/emails", {
-      headers: { authorization: `Bearer ${accessToken}`, accept: "application/vnd.github+json", "user-agent": "devlens" },
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        accept: "application/vnd.github+json",
+        "user-agent": "devlens",
+      },
       cache: "no-store",
     });
     return res.ok ? ((await res.json()) as GitHubEmail[]) : null;
@@ -33,8 +37,13 @@ export async function fetchGitHubEmails(accessToken: string): Promise<GitHubEmai
  * can also log in with GitHub). An unconfirmed one loses its password and its sessions first.
  */
 export async function findOrCreateGitHubUser(email: string): Promise<VerifiedUser> {
-  const user = await prisma.user.upsert({ where: { email }, update: {}, create: { email, emailVerifiedAt: new Date() } });
-  if (user.emailVerifiedAt) return { id: user.id, email: user.email, sessionVersion: user.sessionVersion };
+  const user = await prisma.user.upsert({
+    where: { email },
+    update: {},
+    create: { email, emailVerifiedAt: new Date() },
+  });
+  if (user.emailVerifiedAt)
+    return { id: user.id, email: user.email, sessionVersion: user.sessionVersion };
   // An account nobody has proved this address for: its password may belong to someone who signed
   // up with the address first. GitHub has just proved the address is this user's, so that password
   // goes, and every session it opened ends. A real owner who hadn't confirmed yet can set it again

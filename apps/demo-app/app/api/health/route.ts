@@ -20,6 +20,9 @@ export async function GET() {
     await prisma.$queryRaw`SELECT 1`;
     return Response.json({ ok: true, db: "up" }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    return Response.json({ ok: false, db: "down" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return Response.json(
+      { ok: false, db: "down" },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }

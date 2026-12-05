@@ -8,11 +8,14 @@ import { setRepoRoot, sourceFromStack } from "./stack.ts";
 
 afterEach(() => setRepoRoot(process.cwd()));
 
-const stack = (...frames: string[]) => ["Error: boom", ...frames.map((f) => `    at ${f}`)].join("\n");
+const stack = (...frames: string[]) =>
+  ["Error: boom", ...frames.map((f) => `    at ${f}`)].join("\n");
 
 test("returns the first frame inside the repo, relative with / separators", () => {
   setRepoRoot("/srv/app");
-  expect(sourceFromStack(stack("registerUser (/srv/app/apps/demo/services/registration.ts:14:11)"))).toEqual({
+  expect(
+    sourceFromStack(stack("registerUser (/srv/app/apps/demo/services/registration.ts:14:11)")),
+  ).toEqual({
     file: "apps/demo/services/registration.ts",
     line: 14,
   });
@@ -21,7 +24,10 @@ test("returns the first frame inside the repo, relative with / separators", () =
 test("accepts frames without a function name and file:// URLs (ESM)", () => {
   setRepoRoot("/srv/app");
   expect(sourceFromStack(stack("/srv/app/a.ts:3:1"))).toEqual({ file: "a.ts", line: 3 });
-  expect(sourceFromStack(stack("async run (file:///srv/app/b.ts:7:2)"))).toEqual({ file: "b.ts", line: 7 });
+  expect(sourceFromStack(stack("async run (file:///srv/app/b.ts:7:2)"))).toEqual({
+    file: "b.ts",
+    line: 7,
+  });
 });
 
 test("skips node internals, node_modules and the SDK's own source", () => {
@@ -37,26 +43,34 @@ test("skips node internals, node_modules and the SDK's own source", () => {
 
 test("keeps the SDK's own test files (they are application code from the SDK's point of view)", () => {
   setRepoRoot("/srv/app");
-  expect(sourceFromStack(stack("t (/srv/app/packages/sdk-node/src/handler.test.ts:5:1)"))?.file).toBe(
-    "packages/sdk-node/src/handler.test.ts",
-  );
+  expect(
+    sourceFromStack(stack("t (/srv/app/packages/sdk-node/src/handler.test.ts:5:1)"))?.file,
+  ).toBe("packages/sdk-node/src/handler.test.ts");
 });
 
 test("omits the source when no frame is inside the repo", () => {
   setRepoRoot("/srv/app");
-  expect(sourceFromStack(stack("x (/srv/other/x.ts:1:1)", "y (/srv/app-evil/y.ts:2:2)"))).toBeUndefined();
-  expect(sourceFromStack(stack("<anonymous>", "eval (eval at f (/srv/app/a.ts:1:1), <anonymous>:1:1)"))).toBeUndefined();
+  expect(
+    sourceFromStack(stack("x (/srv/other/x.ts:1:1)", "y (/srv/app-evil/y.ts:2:2)")),
+  ).toBeUndefined();
+  expect(
+    sourceFromStack(stack("<anonymous>", "eval (eval at f (/srv/app/a.ts:1:1), <anonymous>:1:1)")),
+  ).toBeUndefined();
   expect(sourceFromStack(undefined)).toBeUndefined();
   expect(sourceFromStack("")).toBeUndefined();
 });
 
 test("Windows paths become repo-relative with / separators", () => {
   setRepoRoot("C:\\work\\devlens");
-  expect(sourceFromStack(stack("f (C:\\work\\devlens\\apps\\demo\\services\\report.ts:12:7)"))).toEqual({
+  expect(
+    sourceFromStack(stack("f (C:\\work\\devlens\\apps\\demo\\services\\report.ts:12:7)")),
+  ).toEqual({
     file: "apps/demo/services/report.ts",
     line: 12,
   });
-  expect(sourceFromStack(stack("f (C:\\work\\devlens\\node_modules\\x\\index.js:1:1)"))).toBeUndefined();
+  expect(
+    sourceFromStack(stack("f (C:\\work\\devlens\\node_modules\\x\\index.js:1:1)")),
+  ).toBeUndefined();
 });
 
 // --- Bundled code (Next.js / Turbopack) --------------------------------------
@@ -82,7 +96,12 @@ describe("frames in bundled code are mapped back through their source maps", () 
     writeFileSync(
       chunk,
       `"use strict";\nexports.a = 1;\nexports.b = 2;\n` +
-        inlineMap({ version: 3, sources: ["../../../services/registration.ts"], names: [], mappings: ";;AAaA" }),
+        inlineMap({
+          version: 3,
+          sources: ["../../../services/registration.ts"],
+          names: [],
+          mappings: ";;AAaA",
+        }),
     );
     load(chunk);
 
@@ -91,7 +110,12 @@ describe("frames in bundled code are mapped back through their source maps", () 
     writeFileSync(
       vendor,
       `module.exports = 1;\n` +
-        inlineMap({ version: 3, sources: ["../../../../../node_modules/pkg/index.js"], names: [], mappings: "AAAA" }),
+        inlineMap({
+          version: 3,
+          sources: ["../../../../../node_modules/pkg/index.js"],
+          names: [],
+          mappings: "AAAA",
+        }),
     );
     load(vendor);
   });

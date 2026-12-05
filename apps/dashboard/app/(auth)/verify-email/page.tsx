@@ -15,7 +15,11 @@ export const metadata: Metadata = { title: "Confirm email" };
  * links can't confirm an account on their own. It confirms the link's own account, not whoever
  * is logged in, and needs no login. `?confirmed=1` is where the button lands.
  */
-export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string | string[]; confirmed?: string }> }) {
+export default async function VerifyEmailPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string | string[]; confirmed?: string }>;
+}) {
   const params = await searchParams;
   const token = Array.isArray(params.token) ? params.token[0] : params.token;
   const confirmed = params.confirmed === "1";

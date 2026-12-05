@@ -21,7 +21,13 @@ export async function GET(req: Request) {
 
   const params = new URL(req.url).searchParams;
   const requested = Number(params.get("limit"));
-  const limit = Number.isInteger(requested) && requested >= 1 && requested <= MAX_LIMIT ? requested : DEFAULT_LIMIT;
-  const traces = await listTraces(auth.projectId, { onlyErrors: params.get("errors") === "1", limit });
+  const limit =
+    Number.isInteger(requested) && requested >= 1 && requested <= MAX_LIMIT
+      ? requested
+      : DEFAULT_LIMIT;
+  const traces = await listTraces(auth.projectId, {
+    onlyErrors: params.get("errors") === "1",
+    limit,
+  });
   return noStoreJson({ projectId: auth.projectId, traces }, 200);
 }

@@ -9,7 +9,12 @@ const flushed = async () => {
   for (let i = 0; i < 3; i++) await flush();
 };
 
-type Hook = (p: { model: string; operation: string; args: unknown; query: (args: unknown) => Promise<unknown> }) => Promise<unknown>;
+type Hook = (p: {
+  model: string;
+  operation: string;
+  args: unknown;
+  query: (args: unknown) => Promise<unknown>;
+}) => Promise<unknown>;
 
 /**
  * A stand-in for a Prisma client: `$extends` returns a client whose
@@ -21,7 +26,10 @@ function stubClient(impl: (args: unknown) => Promise<unknown>) {
       const hook = ext.query.$allModels.$allOperations;
       return {
         $extends: this.$extends,
-        user: { create: (args: unknown) => hook({ model: "User", operation: "create", args, query: impl }) },
+        user: {
+          create: (args: unknown) =>
+            hook({ model: "User", operation: "create", args, query: impl }),
+        },
       };
     },
     user: { create: impl },
@@ -57,7 +65,12 @@ test("prisma spans carry no args", async () => {
   expect(await prisma.user.create({ data: { email: "a@b.co" } })).toBe(created);
   await flushed();
   expect(JSON.stringify(sent())).not.toContain("a@b.co");
-  expect(sent()[0]).toMatchObject({ name: "User.create", kind: "database", status: "ok", attributes: { model: "User", operation: "create" } });
+  expect(sent()[0]).toMatchObject({
+    name: "User.create",
+    kind: "database",
+    status: "ok",
+    attributes: { model: "User", operation: "create" },
+  });
   expect(Object.keys(sent()[0]!.attributes).sort()).toEqual(["model", "operation"]);
 });
 
@@ -81,10 +94,7 @@ test("a Prisma error passing through span() and withDevLens is trimmed there too
     withDevLens("POST /api/register", async () => {
       await span("svc", () => prisma.user.create({ data: { email: "a@b.co" } }));
       return new Response();
-    })(
-      new Request("http://localhost/api/register", { method: "POST" }),
-      {},
-    ),
+    })(new Request("http://localhost/api/register", { method: "POST" }), {}),
   ).rejects.toBe(err);
   await flushed();
   const expected = "P2002: Unique constraint failed on the fields: (`email`)";
@@ -96,9 +106,14 @@ test("a Prisma error passing through span() and withDevLens is trimmed there too
 });
 
 test("a Prisma validation error (no code) keeps only its reason line", async () => {
-  const err = Object.assign(new Error('Invalid `prisma.user.create()` invocation:\n\n{\n  data: { name: "Ada" }\n}\n\nArgument `email` is missing.'), {
-    name: "PrismaClientValidationError",
-  });
+  const err = Object.assign(
+    new Error(
+      'Invalid `prisma.user.create()` invocation:\n\n{\n  data: { name: "Ada" }\n}\n\nArgument `email` is missing.',
+    ),
+    {
+      name: "PrismaClientValidationError",
+    },
+  );
   await expect(span("svc", () => Promise.reject(err))).rejects.toBe(err);
   await flushed();
   expect(sent()[0]!.errorMessage).toBe("Argument `email` is missing.");

@@ -36,7 +36,9 @@ export function DocsNav() {
                 aria-current={current ? "page" : undefined}
                 className={cn(
                   "block rounded-md px-3 py-1.5 no-underline",
-                  current ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+                  current
+                    ? "bg-muted font-medium text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {doc.title}

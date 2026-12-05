@@ -31,10 +31,13 @@ function record(key: string, now: number): void {
 export function emailAllowed(address: string, ip: string, now: number = Date.now()): boolean {
   const addressKey = `to:${address.trim().toLowerCase()}`;
   const ipKey = `ip:${ip}`;
-  if (count(addressKey, now) >= EMAILS_PER_ADDRESS || count(ipKey, now) >= EMAILS_PER_IP) return false;
+  if (count(addressKey, now) >= EMAILS_PER_ADDRESS || count(ipKey, now) >= EMAILS_PER_IP)
+    return false;
   record(addressKey, now);
   record(ipKey, now);
-  if (sends.size > 10_000) for (const [key, entry] of sends) if (now - entry.windowStart >= EMAIL_WINDOW_MS) sends.delete(key);
+  if (sends.size > 10_000)
+    for (const [key, entry] of sends)
+      if (now - entry.windowStart >= EMAIL_WINDOW_MS) sends.delete(key);
   return true;
 }
 

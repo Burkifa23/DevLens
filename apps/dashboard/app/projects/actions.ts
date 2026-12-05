@@ -1,7 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createProject, ProjectInputError, rotateSecretKey, updateProjectSettings } from "@/lib/projects";
+import {
+  createProject,
+  ProjectInputError,
+  rotateSecretKey,
+  updateProjectSettings,
+} from "@/lib/projects";
 import { createReadToken, revokeReadToken } from "@/lib/read-token";
 import { requireUserId } from "@/lib/session";
 
@@ -20,7 +25,10 @@ export type CreateProjectState = {
  * The secret key travels back to the browser in this one response and is never
  * stored or retrievable again; only its hash is in the database.
  */
-export async function createProjectAction(_prev: CreateProjectState, formData: FormData): Promise<CreateProjectState> {
+export async function createProjectAction(
+  _prev: CreateProjectState,
+  formData: FormData,
+): Promise<CreateProjectState> {
   const userId = await requireUserId();
   const values = {
     name: String(formData.get("name") ?? ""),
@@ -35,7 +43,9 @@ export async function createProjectAction(_prev: CreateProjectState, formData: F
       values.repoUrl,
     );
     revalidatePath("/projects");
-    return { created: { id: project.id, name: project.name, publicKey: project.publicKey, secretKey } };
+    return {
+      created: { id: project.id, name: project.name, publicKey: project.publicKey, secretKey },
+    };
   } catch (e) {
     if (e instanceof ProjectInputError) return { error: e.message, values };
     throw e;
@@ -47,7 +57,9 @@ export async function createProjectAction(_prev: CreateProjectState, formData: F
  * session, then creates a new read token for a project the user owns. Like the secret key, the
  * token travels back to the browser in this one response only; the database keeps its hash.
  */
-export async function createReadTokenAction(projectId: string): Promise<{ token?: string; error?: string }> {
+export async function createReadTokenAction(
+  projectId: string,
+): Promise<{ token?: string; error?: string }> {
   const userId = await requireUserId();
   const token = await createReadToken(userId, projectId);
   if (!token) return { error: "Project not found." };
@@ -67,20 +79,37 @@ export async function revokeReadTokenAction(projectId: string): Promise<{ error?
 }
 
 /** What the settings form shows after Save: an error with what was typed, or "saved". */
-export type SettingsState = { error?: string; saved?: boolean; values?: { origins: string; repoUrl: string } };
+export type SettingsState = {
+  error?: string;
+  saved?: boolean;
+  values?: { origins: string; repoUrl: string };
+};
 
 /**
  * Save on the settings page: allowed origins (one per line) and the GitHub repository. Re-checks
  * the session, and changes only a project the user owns (`updateProjectSettings`).
  */
-export async function updateSettingsAction(projectId: string, _prev: SettingsState, formData: FormData): Promise<SettingsState> {
+export async function updateSettingsAction(
+  projectId: string,
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
   const userId = await requireUserId();
-  const values = { origins: String(formData.get("origins") ?? ""), repoUrl: String(formData.get("repoUrl") ?? "") };
+  const values = {
+    origins: String(formData.get("origins") ?? ""),
+    repoUrl: String(formData.get("repoUrl") ?? ""),
+  };
   try {
-    const project = await updateProjectSettings(userId, projectId, { allowedOrigins: values.origins.split(/\r?\n/), repoUrl: values.repoUrl });
+    const project = await updateProjectSettings(userId, projectId, {
+      allowedOrigins: values.origins.split(/\r?\n/),
+      repoUrl: values.repoUrl,
+    });
     if (!project) return { error: "Project not found.", values };
     revalidatePath(`/projects/${projectId}/settings`);
-    return { saved: true, values: { origins: project.allowedOrigins.join("\n"), repoUrl: project.repoUrl ?? "" } };
+    return {
+      saved: true,
+      values: { origins: project.allowedOrigins.join("\n"), repoUrl: project.repoUrl ?? "" },
+    };
   } catch (e) {
     if (e instanceof ProjectInputError) return { error: e.message, values };
     throw e;
@@ -91,7 +120,9 @@ export async function updateSettingsAction(projectId: string, _prev: SettingsSta
  * "Replace secret key": a new key for a lost or leaked one. It travels back to the browser in
  * this one response; the old key stops working immediately (lib/projects.ts `rotateSecretKey`).
  */
-export async function rotateSecretKeyAction(projectId: string): Promise<{ secretKey?: string; error?: string }> {
+export async function rotateSecretKeyAction(
+  projectId: string,
+): Promise<{ secretKey?: string; error?: string }> {
   const userId = await requireUserId();
   const secretKey = await rotateSecretKey(userId, projectId);
   return secretKey ? { secretKey } : { error: "Project not found." };

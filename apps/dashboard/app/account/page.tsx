@@ -17,7 +17,10 @@ export const metadata: Metadata = { title: "Account" };
 export default async function AccountPage() {
   const userId = await requireUserId();
   const session = await auth();
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true, createdAt: true } });
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { passwordHash: true, createdAt: true },
+  });
 
   async function logOut() {
     "use server";
@@ -40,8 +43,12 @@ export default async function AccountPage() {
           <SettingsSection title="Logged in as" description="Your DevLens account.">
             <p className="font-medium">{session?.user?.email}</p>
             <p className="text-muted-foreground">
-              {user.passwordHash ? "You log in with your email and password." : "You log in with GitHub."}
-              {githubLoginEnabled && user.passwordHash && " You can also use Continue with GitHub, if your GitHub account has this email."}
+              {user.passwordHash
+                ? "You log in with your email and password."
+                : "You log in with GitHub."}
+              {githubLoginEnabled &&
+                user.passwordHash &&
+                " You can also use Continue with GitHub, if your GitHub account has this email."}
             </p>
           </SettingsSection>
           <SettingsSection title="Log out" description="Ends the session in this browser.">

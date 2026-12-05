@@ -61,7 +61,11 @@ export type Propagation = {
  * uses the "hero" pace (1.6 s for the demo); the dashboard "dashboard" (0.8 s). A deep trace
  * shortens its steps to fit the same time.
  */
-export function propagation(depths: Map<string, number>, path: string[], pace: keyof typeof PACES): Propagation {
+export function propagation(
+  depths: Map<string, number>,
+  path: string[],
+  pace: keyof typeof PACES,
+): Propagation {
   const { stepMs, budgetMs } = PACES[pace];
   const maxDepth = Math.max(0, ...depths.values());
   const step = Math.min(stepMs, budgetMs / (maxDepth + 1));
@@ -81,5 +85,13 @@ export function propagation(depths: Map<string, number>, path: string[], pace: k
     path.forEach((id, i) => fail.set(id, Math.round(turn + (path.length - 1 - i) * back)));
     end = turn + (path.length - 1) * back;
   }
-  return { appear, lineAt, lineMs, fadeMs: Math.round(Math.min(200, step)), fail, backMs: Math.round(back), totalMs: Math.round(end + step) };
+  return {
+    appear,
+    lineAt,
+    lineMs,
+    fadeMs: Math.round(Math.min(200, step)),
+    fail,
+    backMs: Math.round(back),
+    totalMs: Math.round(end + step),
+  };
 }

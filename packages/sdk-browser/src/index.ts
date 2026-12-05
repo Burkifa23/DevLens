@@ -6,7 +6,12 @@
 import { formatTraceparent, newSpanId, newTraceId, type Span } from "@devlenshq/shared";
 import { createExporter, type BrowserExporter } from "./exporter.ts";
 
-export { createExporter, type BrowserExporter, type Exporter, type ExporterOptions } from "./exporter.ts";
+export {
+  createExporter,
+  type BrowserExporter,
+  type Exporter,
+  type ExporterOptions,
+} from "./exporter.ts";
 
 /** Options for {@link init}. */
 export interface InitOptions {
@@ -26,7 +31,14 @@ export interface InitOptions {
 type FetchFn = typeof window.fetch;
 
 /** A span that has started but not ended yet. Browser spans are always `kind: "browser"`. */
-type ActiveSpan = { traceId: string; id: string; parentSpanId?: string; name: string; startTime: string; started: number };
+type ActiveSpan = {
+  traceId: string;
+  id: string;
+  parentSpanId?: string;
+  name: string;
+  startTime: string;
+  started: number;
+};
 
 let exporter: BrowserExporter | undefined;
 let traceOrigins = new Set<string>();
@@ -55,9 +67,13 @@ export function init(opts: InitOptions): void {
   // Always the *current* exporter, so a re-initialised SDK still sends at most one batch.
   window.addEventListener("pagehide", () => safely(() => exporter?.sendOnPageHide()));
   window.addEventListener("error", (event) =>
-    safely(() => recordUncaught(event.error instanceof Error ? event.error.message : event.message)),
+    safely(() =>
+      recordUncaught(event.error instanceof Error ? event.error.message : event.message),
+    ),
   );
-  window.addEventListener("unhandledrejection", (event) => safely(() => recordUncaught(messageOf(event.reason))));
+  window.addEventListener("unhandledrejection", (event) =>
+    safely(() => recordUncaught(messageOf(event.reason))),
+  );
 }
 
 /**
@@ -150,7 +166,10 @@ async function fetchAsChild(
     // 4xx/5xx are flagged as unsuccessful, but the response is not an exception:
     // no errorMessage is invented, and fetch still resolves.
     if (!res.ok) onFailure();
-    endSpan(running, { status: res.ok ? "ok" : "error", attributes: { ...attributes, httpStatus: res.status } });
+    endSpan(running, {
+      status: res.ok ? "ok" : "error",
+      attributes: { ...attributes, httpStatus: res.status },
+    });
   });
   return res;
 }

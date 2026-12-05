@@ -67,28 +67,49 @@ export default async function TraceListPage({
   if (filters.grouped) return <GroupedView project={project} filters={filters} userId={userId} />;
   const traces = await listTraces(project.id, { ...filters, limit: PAGE_SIZE });
   // "What broke" for the failed rows, in one more query (OK rows need nothing).
-  const verdicts = Object.fromEntries(await traceVerdicts(project.id, traces.filter((t) => t.hasError).map((t) => t.traceId)));
+  const verdicts = Object.fromEntries(
+    await traceVerdicts(
+      project.id,
+      traces.filter((t) => t.hasError).map((t) => t.traceId),
+    ),
+  );
   const filtered = filters.onlyErrors || filters.q !== "" || filters.before !== undefined;
   // A full page means there may be older traces; an empty "Older" page then just shows the empty state.
   const last = traces.at(-1);
-  const olderHref = traces.length === PAGE_SIZE && last ? listHref(project.id, { ...filters, before: last.startTime }) : null;
+  const olderHref =
+    traces.length === PAGE_SIZE && last
+      ? listHref(project.id, { ...filters, before: last.startTime })
+      : null;
 
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-4 py-10">
       <ListTop project={project} filters={filters} filtered={filtered} userId={userId} />
 
       {traces.length === 0 ? (
-        <EmptyState projectId={project.id} publicKey={project.publicKey} dashboardUrl={await requestOrigin()} filtered={filtered} />
+        <EmptyState
+          projectId={project.id}
+          publicKey={project.publicKey}
+          dashboardUrl={await requestOrigin()}
+          filtered={filtered}
+        />
       ) : (
         // Keyed by URL: Next 16 keeps client state across search-param navigations, so without
         // this, "Older", "Newest" or "Clear" would highlight (and announce) every row as new.
-        <TraceTable key={listHref(project.id, filters)} projectId={project.id} traces={traces} verdicts={verdicts} />
+        <TraceTable
+          key={listHref(project.id, filters)}
+          projectId={project.id}
+          traces={traces}
+          verdicts={verdicts}
+        />
       )}
 
       {(olderHref || filters.before) && (
         <nav aria-label="Pagination" className="flex gap-4 text-sm">
           {filters.before && (
-            <Link href={listHref(project.id, { ...filters, before: undefined })} className="underline underline-offset-4">
+            <Link
+              href={listHref(project.id, { ...filters, before: undefined })}
+              className="underline underline-offset-4"
+            >
               Newest
             </Link>
           )}
@@ -119,7 +140,11 @@ function EmptyState({
     return (
       <div className="grid gap-6">
         <EmptyLanes />
-        <FirstTraceChecklist projectId={projectId} publicKey={publicKey} dashboardUrl={dashboardUrl} />
+        <FirstTraceChecklist
+          projectId={projectId}
+          publicKey={publicKey}
+          dashboardUrl={dashboardUrl}
+        />
       </div>
     );
   return (
@@ -130,14 +155,28 @@ function EmptyState({
 }
 
 /** The list's three views: every trace, failed traces, or failures grouped by what broke. */
-const VIEWS: Array<{ key: "all" | "failed" | "grouped"; label: string; filters: Pick<Filters, "onlyErrors" | "grouped"> }> = [
+const VIEWS: Array<{
+  key: "all" | "failed" | "grouped";
+  label: string;
+  filters: Pick<Filters, "onlyErrors" | "grouped">;
+}> = [
   { key: "all", label: "All", filters: { onlyErrors: false, grouped: false } },
   { key: "failed", label: "Failed only", filters: { onlyErrors: true, grouped: false } },
   { key: "grouped", label: "By failure", filters: { onlyErrors: false, grouped: true } },
 ];
 
 /** Breadcrumb, title, live updates, settings link, the view switch and search: shared by every view. */
-function ListTop({ project, filters, filtered, userId }: { project: { id: string; name: string }; filters: Filters; filtered: boolean; userId: string }) {
+function ListTop({
+  project,
+  filters,
+  filtered,
+  userId,
+}: {
+  project: { id: string; name: string };
+  filters: Filters;
+  filtered: boolean;
+  userId: string;
+}) {
   return (
     <>
       <VerifyEmailBanner userId={userId} />
@@ -153,71 +192,92 @@ function ListTop({ project, filters, filtered, userId }: { project: { id: string
         <div className="flex flex-wrap items-center gap-2">
           {/* "Older" pages never gain new rows, so only the first page refreshes itself. */}
           <LiveRefresh firstPage={!filters.before} />
-          <Link href={`/projects/${project.id}/settings`} className={buttonVariants({ variant: "outline" })}>
+          <Link
+            href={`/projects/${project.id}/settings`}
+            className={buttonVariants({ variant: "outline" })}
+          >
             Keys &amp; settings
           </Link>
         </div>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
-      {/* One click, no Apply: each option is a link to the filtered URL (search text kept). */}
-      <nav aria-label="Status filter" className="inline-flex rounded-lg border p-0.5 text-sm">
-        {VIEWS.map((view) => {
-          const current = view.key === (filters.grouped ? "grouped" : filters.onlyErrors ? "failed" : "all");
-          return (
-            <Link
-              key={view.key}
-              href={listHref(project.id, { ...filters, ...view.filters, before: undefined })}
-              aria-current={current ? "page" : undefined}
-              className={
-                current
-                  ? "rounded-md bg-primary px-3 py-1 text-primary-foreground no-underline max-sm:py-2.5"
-                  : "rounded-md px-3 py-1 no-underline hover:bg-muted max-sm:py-2.5"
-              }
-            >
-              {view.label}
-            </Link>
-          );
-        })}
-      </nav>
-      {!filters.grouped && (
-      <form method="get" action={`/projects/${project.id}`} className="flex flex-wrap items-center gap-3" role="search">
-        {filters.onlyErrors && <input type="hidden" name="errors" value="1" />}
-        <label htmlFor="trace-search" className="sr-only">
-          Search span names
-        </label>
-        <Input
-          id="trace-search"
-          type="search"
-          name="q"
-          defaultValue={filters.q}
-          placeholder="Search span names, e.g. DemoUser.create"
-          maxLength={200}
-          className="w-full sm:w-80"
-        />
-        <button type="submit" className={buttonVariants({ variant: "outline" })}>
-          Search
-        </button>
-        {filtered && (
-          <Link href={`/projects/${project.id}`} className="text-sm underline underline-offset-4">
-            Clear
-          </Link>
+        {/* One click, no Apply: each option is a link to the filtered URL (search text kept). */}
+        <nav aria-label="Status filter" className="inline-flex rounded-lg border p-0.5 text-sm">
+          {VIEWS.map((view) => {
+            const current =
+              view.key === (filters.grouped ? "grouped" : filters.onlyErrors ? "failed" : "all");
+            return (
+              <Link
+                key={view.key}
+                href={listHref(project.id, { ...filters, ...view.filters, before: undefined })}
+                aria-current={current ? "page" : undefined}
+                className={
+                  current
+                    ? "rounded-md bg-primary px-3 py-1 text-primary-foreground no-underline max-sm:py-2.5"
+                    : "rounded-md px-3 py-1 no-underline hover:bg-muted max-sm:py-2.5"
+                }
+              >
+                {view.label}
+              </Link>
+            );
+          })}
+        </nav>
+        {!filters.grouped && (
+          <form
+            method="get"
+            action={`/projects/${project.id}`}
+            className="flex flex-wrap items-center gap-3"
+            role="search"
+          >
+            {filters.onlyErrors && <input type="hidden" name="errors" value="1" />}
+            <label htmlFor="trace-search" className="sr-only">
+              Search span names
+            </label>
+            <Input
+              id="trace-search"
+              type="search"
+              name="q"
+              defaultValue={filters.q}
+              placeholder="Search span names, e.g. DemoUser.create"
+              maxLength={200}
+              className="w-full sm:w-80"
+            />
+            <button type="submit" className={buttonVariants({ variant: "outline" })}>
+              Search
+            </button>
+            {filtered && (
+              <Link
+                href={`/projects/${project.id}`}
+                className="text-sm underline underline-offset-4"
+              >
+                Clear
+              </Link>
+            )}
+          </form>
         )}
-      </form>
-      )}
       </div>
-
     </>
   );
 }
 
 /** The "By failure" view: recent failures grouped by root cause and code (`listFailureGroups`). */
-async function GroupedView({ project, filters, userId }: { project: { id: string; name: string }; filters: Filters; userId: string }) {
+async function GroupedView({
+  project,
+  filters,
+  userId,
+}: {
+  project: { id: string; name: string };
+  filters: Filters;
+  userId: string;
+}) {
   const groups = await listFailureGroups(project.id);
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-4 py-10">
       <ListTop project={project} filters={filters} filtered={false} userId={userId} />
-      <p className="text-sm text-muted-foreground">The latest 100 failed traces, grouped by what broke, most recent first.</p>
+      <p className="text-sm text-muted-foreground">
+        The latest 100 failed traces, grouped by what broke, most recent first.
+      </p>
       <FailureGroups projectId={project.id} groups={groups} />
     </main>
   );

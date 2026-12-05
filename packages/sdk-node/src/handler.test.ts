@@ -1,7 +1,12 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, expect, test } from "vitest";
-import { formatTraceparent, IngestBatchSchema, type IngestBatch, type Span } from "@devlenshq/shared";
+import {
+  formatTraceparent,
+  IngestBatchSchema,
+  type IngestBatch,
+  type Span,
+} from "@devlenshq/shared";
 import { flush } from "./context.ts";
 import { configure, span, withDevLens } from "./index.ts";
 
@@ -32,7 +37,13 @@ const req = (headers: Record<string, string> = {}) =>
   new Request("http://localhost:3001/api/register?email=a@b.co#x", { method: "POST", headers });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-beforeEach(() => configure({ endpoint: "http://ingest.test/api/ingest", secretKey: "sk_test", fetch: fakeFetch() }));
+beforeEach(() =>
+  configure({
+    endpoint: "http://ingest.test/api/ingest",
+    secretKey: "sk_test",
+    fetch: fakeFetch(),
+  }),
+);
 
 test("continues the incoming trace and nests spans", async () => {
   const h = withDevLens("POST /api/register", async () => {
@@ -42,7 +53,13 @@ test("continues the incoming trace and nests spans", async () => {
   await h(req({ traceparent: formatTraceparent(T, P) }), {});
   await flushed();
   const [svc, http] = sent();
-  expect(http).toMatchObject({ traceId: T, parentSpanId: P, kind: "http", status: "ok", name: "POST /api/register" });
+  expect(http).toMatchObject({
+    traceId: T,
+    parentSpanId: P,
+    kind: "http",
+    status: "ok",
+    name: "POST /api/register",
+  });
   expect(http!.attributes).toEqual({ method: "POST", path: "/api/register", httpStatus: 201 });
   expect(svc).toMatchObject({ traceId: T, parentSpanId: http!.id, kind: "function" });
 });
@@ -50,7 +67,10 @@ test("continues the incoming trace and nests spans", async () => {
 test.each([undefined, "garbage", "00-" + "0".repeat(32) + "-" + P + "-01"])(
   "starts a fresh trace for traceparent %s",
   async (header) => {
-    await withDevLens("r", async () => new Response())(req(header ? { traceparent: header } : {}), {});
+    await withDevLens("r", async () => new Response())(
+      req(header ? { traceparent: header } : {}),
+      {},
+    );
     await flushed();
     expect(sent()).toHaveLength(1);
     expect(sent()[0]!.traceId).toMatch(/^[0-9a-f]{32}$/);
@@ -109,7 +129,11 @@ test("a function error handled as 409 keeps the function span as error and the h
   expect((await h(req(), {})).status).toBe(409);
   await flushed();
   const [fn, http] = sent();
-  expect(fn).toMatchObject({ kind: "function", status: "error", errorMessage: "Unique constraint failed on the fields: (`email`)" });
+  expect(fn).toMatchObject({
+    kind: "function",
+    status: "error",
+    errorMessage: "Unique constraint failed on the fields: (`email`)",
+  });
   expect(http).toMatchObject({ kind: "http", status: "ok", attributes: { httpStatus: 409 } });
   expect(http!.errorMessage).toBeUndefined();
 });
@@ -160,13 +184,21 @@ test("a span outside any request starts its own trace", async () => {
 });
 
 test("ingest failure never surfaces to the app", async () => {
-  configure({ endpoint: "http://x", secretKey: "sk_x", fetch: () => Promise.reject(new Error("down")) });
+  configure({
+    endpoint: "http://x",
+    secretKey: "sk_x",
+    fetch: () => Promise.reject(new Error("down")),
+  });
   expect((await withDevLens("r", async () => new Response("ok"))(req(), {})).status).toBe(200);
   expect(await span("s", async () => 42)).toBe(42);
 });
 
 test("the wrapper does not wait for a hanging exporter", async () => {
-  configure({ endpoint: "http://x", secretKey: "sk_x", fetch: () => new Promise<Response>(() => {}) });
+  configure({
+    endpoint: "http://x",
+    secretKey: "sk_x",
+    fetch: () => new Promise<Response>(() => {}),
+  });
   const started = Date.now();
   const res = await withDevLens("r", async () => new Response("ok"))(req(), {});
   expect(res.status).toBe(200);
@@ -203,7 +235,10 @@ test("a capture failure returns the identical response and value", async () => {
 });
 
 test("exporter requests carry no trace header and create no spans of their own", async () => {
-  await withDevLens("r", async () => new Response())(req({ traceparent: formatTraceparent(T, P) }), {});
+  await withDevLens("r", async () => new Response())(
+    req({ traceparent: formatTraceparent(T, P) }),
+    {},
+  );
   await flushed();
   await flushed();
   expect(sent()).toHaveLength(1);

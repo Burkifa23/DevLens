@@ -20,8 +20,14 @@ export { FORGOT_PASSWORD_ANSWER } from "@/lib/account-email-copy";
  * 3 (or 20) emails in the last 15 minutes. A send that fails still counts as "sent" to the
  * caller: the user can ask again, and sign-up must never fail because of email.
  */
-export async function sendVerification(userId: string, ip: string): Promise<"sent" | "limited" | "already-verified"> {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, emailVerifiedAt: true } });
+export async function sendVerification(
+  userId: string,
+  ip: string,
+): Promise<"sent" | "limited" | "already-verified"> {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { email: true, emailVerifiedAt: true },
+  });
   if (user.emailVerifiedAt) return "already-verified";
   if (!emailAllowed(user.email, ip)) return "limited";
   const token = await issueToken(userId, "verify_email");
@@ -46,7 +52,10 @@ export async function confirmEmail(token: string): Promise<boolean> {
 export async function requestPasswordReset(rawEmail: string, ip: string): Promise<void> {
   const parsed = z.email().safeParse(rawEmail.trim().toLowerCase());
   if (!parsed.success) return;
-  const user = await prisma.user.findUnique({ where: { email: parsed.data }, select: { id: true, email: true } });
+  const user = await prisma.user.findUnique({
+    where: { email: parsed.data },
+    select: { id: true, email: true },
+  });
   if (!user || !emailAllowed(user.email, ip)) return;
   const token = await issueToken(user.id, "reset_password");
   await sendEmail(resetEmail(user.email, appUrl(`/reset-password?token=${token}`)));
@@ -58,7 +67,10 @@ export async function requestPasswordReset(rawEmail: string, ip: string): Promis
  * email reached its owner); `sessionVersion` goes up, which logs out every session, including any
  * held by whoever knew the old password; and any other reset links are deleted.
  */
-export async function resetPassword(token: string, password: string): Promise<"done" | "invalid-token" | { error: string }> {
+export async function resetPassword(
+  token: string,
+  password: string,
+): Promise<"done" | "invalid-token" | { error: string }> {
   const parsed = PasswordSchema.safeParse(password);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid password" };
   const found = await consumeToken(token, "reset_password");

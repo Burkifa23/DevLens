@@ -12,9 +12,17 @@ import { verdictOf } from "@/lib/verdict";
  * twice; the second request fails on a unique constraint.
  */
 const FIXTURES = [
-  { name: "python", message: "UNIQUE constraint failed: users.email", file: "services/registration.py" },
+  {
+    name: "python",
+    message: "UNIQUE constraint failed: users.email",
+    file: "services/registration.py",
+  },
   { name: "node", message: "UNIQUE constraint failed: users.email", file: "src/register.cjs" },
-  { name: "java", message: "Unique index or primary key violation", file: "RegistrationService.java" },
+  {
+    name: "java",
+    message: "Unique index or primary key violation",
+    file: "RegistrationService.java",
+  },
 ];
 
 for (const fixture of FIXTURES) {

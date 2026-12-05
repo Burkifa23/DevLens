@@ -18,7 +18,10 @@ import { prisma } from "@/lib/db";
  * is treated as signed out: failing closed, never open.
  */
 export const sessionIsCurrent = cache(async (userId: string, version: number): Promise<boolean> => {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { sessionVersion: true } });
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { sessionVersion: true },
+  });
   return user !== null && user.sessionVersion === version;
 });
 

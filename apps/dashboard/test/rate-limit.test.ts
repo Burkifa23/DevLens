@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { AGENT_REQUESTS_PER_MINUTE, allowAgentRequest, allowSpans, SPANS_PER_MINUTE, trackedProjects } from "@/lib/rate-limit";
+import {
+  AGENT_REQUESTS_PER_MINUTE,
+  allowAgentRequest,
+  allowSpans,
+  SPANS_PER_MINUTE,
+  trackedProjects,
+} from "@/lib/rate-limit";
 
 const T0 = 1_000_000;
 
@@ -31,7 +37,8 @@ test("idle projects are forgotten, so the map cannot grow forever", () => {
 });
 
 test("agent requests: 60 per project per minute, then a Retry-After", () => {
-  for (let i = 0; i < AGENT_REQUESTS_PER_MINUTE; i++) expect(allowAgentRequest("a1", T0 + i)).toEqual({ ok: true });
+  for (let i = 0; i < AGENT_REQUESTS_PER_MINUTE; i++)
+    expect(allowAgentRequest("a1", T0 + i)).toEqual({ ok: true });
   expect(allowAgentRequest("a1", T0 + 15_000)).toEqual({ ok: false, retryAfterSeconds: 45 });
   expect(allowAgentRequest("a2", T0 + 15_000)).toEqual({ ok: true }); // other projects are unaffected
   expect(allowAgentRequest("a1", T0 + 60_000)).toEqual({ ok: true }); // new window

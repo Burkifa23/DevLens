@@ -19,7 +19,9 @@ export const state = JSON.parse(readFileSync("e2e/.state.json", "utf8")) as {
 
 /** Resolves when the browser SDK delivers spans (it flushes about 2 s after an action). */
 export const spansDelivered = (page: Page) =>
-  page.waitForResponse((r) => r.url() === `${state.dashboard}/api/ingest` && r.request().method() === "POST");
+  page.waitForResponse(
+    (r) => r.url() === `${state.dashboard}/api/ingest` && r.request().method() === "POST",
+  );
 
 /** Registers on the demo app and waits until the outcome is shown and the spans are sent. */
 export async function registerOnDemo(page: Page, email: string) {
@@ -47,6 +49,10 @@ export async function openDuplicateRegistrationTrace(page: Page, email: string) 
   await loginToDashboard(page);
   await page.goto(`${state.dashboard}/projects/${state.projectId}?errors=1`);
   // Server spans arrive in the background too; the live list (Task 14) picks the trace up.
-  await page.getByRole("table").getByRole("link", { name: /Submit registration/ }).first().click({ timeout: 20_000 });
+  await page
+    .getByRole("table")
+    .getByRole("link", { name: /Submit registration/ })
+    .first()
+    .click({ timeout: 20_000 });
   await expect(page.getByTestId("span-node-error")).toContainText("DemoUser.create");
 }

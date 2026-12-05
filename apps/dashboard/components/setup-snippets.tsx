@@ -4,10 +4,13 @@ import { ConnectBackend } from "@/components/connect-backend";
 
 // The snippet text and the code block moved to lib/snippets.ts and components/code-block.tsx (so the
 // "Connect a backend" picker can use them without an import cycle); re-exported for existing imports.
-export { BROWSER_INIT_SNIPPET, envSnippet, INSTALL_SNIPPET, NODE_INIT_SNIPPET } from "@/lib/snippets";
+export {
+  BROWSER_INIT_SNIPPET,
+  envSnippet,
+  INSTALL_SNIPPET,
+  NODE_INIT_SNIPPET,
+} from "@/lib/snippets";
 export { CodeBlock };
-
-
 
 /**
  * Shown on a new project's trace list instead of a bare "No traces yet": connect the app (the

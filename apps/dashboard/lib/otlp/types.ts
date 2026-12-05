@@ -35,4 +35,6 @@ export type OtlpSpan = {
 };
 
 /** An OTLP `ExportTraceServiceRequest`: spans grouped by the resource (service) that produced them. */
-export type OtlpTracesRequest = { resourceSpans: { resource: OtlpAttributes; spans: OtlpSpan[] }[] };
+export type OtlpTracesRequest = {
+  resourceSpans: { resource: OtlpAttributes; spans: OtlpSpan[] }[];
+};

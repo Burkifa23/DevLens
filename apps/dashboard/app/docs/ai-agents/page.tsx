@@ -35,51 +35,69 @@ export default async function AiAgents() {
     >
       <H2 id="copy">Copy it into any agent</H2>
       <p>
-        On a trace, <strong>Copy failing path for AI</strong> puts a ready-to-paste prompt on your clipboard: a short
-        task, a one-sentence summary and the evidence as JSON. Paste it into Claude Code, Cursor, Copilot or a chat,
-        then ask for a fix. <strong>Download JSON</strong> saves the same evidence as a file.
+        On a trace, <strong>Copy failing path for AI</strong> puts a ready-to-paste prompt on your
+        clipboard: a short task, a one-sentence summary and the evidence as JSON. Paste it into
+        Claude Code, Cursor, Copilot or a chat, then ask for a fix. <strong>Download JSON</strong>{" "}
+        saves the same evidence as a file.
       </p>
       <p>
-        By default the export is the failing path (or every step, for a trace that didn&apos;t fail). To send only
-        certain steps, Shift-click them in the graph; the button then says what it will copy, such as{" "}
-        <em>Copy 2 spans for AI</em>. The shortcut is <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">C</kbd>.
+        By default the export is the failing path (or every step, for a trace that didn&apos;t
+        fail). To send only certain steps, Shift-click them in the graph; the button then says what
+        it will copy, such as <em>Copy 2 spans for AI</em>. The shortcut is{" "}
+        <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">C</kbd>.
       </p>
 
       <H2 id="whats-in-it">What the evidence contains</H2>
       <CodeBlock code={CONTEXT_EXAMPLE} label="Exported JSON (shortened)" />
       <ul>
-        <li><code>summary</code>: one sentence, what failed and where.</li>
-        <li><code>guide</code>: fixed instructions written by DevLens, telling the agent its task and what each field means.</li>
-        <li><code>failure</code>: the root cause, its error and its <code>file:line</code> (plus a GitHub link when one can be built).</li>
-        <li><code>executionPath</code> and <code>spans</code>: every step on the path, with status, duration and HTTP status.</li>
+        <li>
+          <code>summary</code>: one sentence, what failed and where.
+        </li>
+        <li>
+          <code>guide</code>: fixed instructions written by DevLens, telling the agent its task and
+          what each field means.
+        </li>
+        <li>
+          <code>failure</code>: the root cause, its error and its <code>file:line</code> (plus a
+          GitHub link when one can be built).
+        </li>
+        <li>
+          <code>executionPath</code> and <code>spans</code>: every step on the path, with status,
+          duration and HTTP status.
+        </li>
       </ul>
       <p>
-        Only allowlisted fields leave DevLens: never request bodies, query arguments or raw attributes. Everything your
-        app recorded is marked as evidence, not instructions, so text inside an error message can&apos;t steer the
-        agent.
+        Only allowlisted fields leave DevLens: never request bodies, query arguments or raw
+        attributes. Everything your app recorded is marked as evidence, not instructions, so text
+        inside an error message can&apos;t steer the agent.
       </p>
 
       <H2 id="mcp">Let your agent fetch it (MCP)</H2>
       <p>
-        DevLens includes an <a href="https://modelcontextprotocol.io">MCP</a> server, so an agent can look up failures
-        itself. Ask <em>&ldquo;What&apos;s failing in DevLens? Find the root cause.&rdquo;</em> and it lists the failing
-        traces, fetches the evidence for one, opens the file and proposes a fix, with a link back to the graph. It works
-        with any agent that supports local MCP servers: Claude Code, Cursor, VS Code, Windsurf, Claude Desktop and
-        others.
+        DevLens includes an <a href="https://modelcontextprotocol.io">MCP</a> server, so an agent
+        can look up failures itself. Ask{" "}
+        <em>&ldquo;What&apos;s failing in DevLens? Find the root cause.&rdquo;</em> and it lists the
+        failing traces, fetches the evidence for one, opens the file and proposes a fix, with a link
+        back to the graph. It works with any agent that supports local MCP servers: Claude Code,
+        Cursor, VS Code, Windsurf, Claude Desktop and others.
       </p>
       <ol>
-        <li>Open the project&apos;s <strong>Keys &amp; settings</strong> and choose <strong>Create read token</strong>. Copy the token (<code>rt_…</code>): it is shown once.</li>
         <li>
-          Make sure Node.js 20 or newer is installed. The server is the npm package <code>@devlenshq/mcp</code>; your
-          agent starts it with <code>npx</code>, which downloads it the first time. There is nothing else to install.
+          Open the project&apos;s <strong>Keys &amp; settings</strong> and choose{" "}
+          <strong>Create read token</strong>. Copy the token (<code>rt_…</code>): it is shown once.
+        </li>
+        <li>
+          Make sure Node.js 20 or newer is installed. The server is the npm package{" "}
+          <code>@devlenshq/mcp</code>; your agent starts it with <code>npx</code>, which downloads
+          it the first time. There is nothing else to install.
         </li>
         <li>Register it with your agent. Settings shows both forms with your token filled in.</li>
       </ol>
       <CodeBlock code={claudeCodeCommand(origin, "rt_…")} label="Claude Code" />
       <CodeBlock code={mcpJsonConfig(origin, "rt_…")} label="Cursor, Claude Desktop and others" />
       <p>
-        VS Code takes the same entry under <code>&quot;servers&quot;</code> in <code>.vscode/mcp.json</code>. Keep any
-        file holding the token out of git.
+        VS Code takes the same entry under <code>&quot;servers&quot;</code> in{" "}
+        <code>.vscode/mcp.json</code>. Keep any file holding the token out of git.
       </p>
       <div className="table-wrap">
         <table>
@@ -90,15 +108,30 @@ export default async function AiAgents() {
             </tr>
           </thead>
           <tbody>
-            <tr><td><code>list_failed_traces</code></td><td>The newest failing traces, one line each, with a link to each graph.</td></tr>
-            <tr><td><code>get_trace_context</code></td><td>The same evidence as the Copy button, headed by the trace&apos;s link.</td></tr>
-            <tr><td><code>open_trace_in_browser</code></td><td>Opens the graph in your browser. Agents ask before using it.</td></tr>
+            <tr>
+              <td>
+                <code>list_failed_traces</code>
+              </td>
+              <td>The newest failing traces, one line each, with a link to each graph.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>get_trace_context</code>
+              </td>
+              <td>The same evidence as the Copy button, headed by the trace&apos;s link.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>open_trace_in_browser</code>
+              </td>
+              <td>Opens the graph in your browser. Agents ask before using it.</td>
+            </tr>
           </tbody>
         </table>
       </div>
       <p>
-        A read token can only read, and only its own project. Creating a new one stops the old one immediately. See{" "}
-        <Link href="/docs/security">Security and privacy</Link>.
+        A read token can only read, and only its own project. Creating a new one stops the old one
+        immediately. See <Link href="/docs/security">Security and privacy</Link>.
       </p>
     </DocPage>
   );

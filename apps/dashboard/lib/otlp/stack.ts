@@ -37,7 +37,13 @@ const PATTERNS: Array<(line: string) => Frame | null> = [
 ];
 
 /** Runs `re` on `line` and builds a Frame from the given capture groups. */
-function match(line: string, re: RegExp, fileGroup: number, lineGroup: number, methodGroup?: number): Frame | null {
+function match(
+  line: string,
+  re: RegExp,
+  fileGroup: number,
+  lineGroup: number,
+  methodGroup?: number,
+): Frame | null {
   const m = re.exec(line);
   if (!m) return null;
   const n = Number(m[lineGroup]);
@@ -104,9 +110,14 @@ function isSafe(file: string): boolean {
  * - Only the first 64 KiB / 500 lines are read, and lines over 1000 characters are skipped, so the
  *   work is bounded whatever an exporter sends.
  */
-export function sourceFromStacktrace(stacktrace: string, repoRoot?: string): { file: string; line: number } | undefined {
+export function sourceFromStacktrace(
+  stacktrace: string,
+  repoRoot?: string,
+): { file: string; line: number } | undefined {
   const lines = stacktrace.slice(0, MAX_STACK_CHARS).split(/\r?\n/, MAX_STACK_LINES);
-  const python = lines.some((l) => /^Traceback \(most recent call last\):/.test(l) || /^\s*File ".+", line \d+/.test(l));
+  const python = lines.some(
+    (l) => /^Traceback \(most recent call last\):/.test(l) || /^\s*File ".+", line \d+/.test(l),
+  );
   const candidates: Array<{ file: string; line: number }> = [];
   for (const line of lines) {
     if (line.length > MAX_LINE_CHARS) continue;

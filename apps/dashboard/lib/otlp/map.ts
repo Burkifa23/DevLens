@@ -12,7 +12,8 @@ function attr(attrs: OtlpAttributes, ...keys: string[]): OtlpValue | undefined {
   return undefined;
 }
 
-const str = (v: OtlpValue | undefined): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
+const str = (v: OtlpValue | undefined): string | undefined =>
+  typeof v === "string" && v.length > 0 ? v : undefined;
 const int = (v: OtlpValue | undefined): number | undefined => {
   const n = typeof v === "string" ? Number(v) : v;
   return typeof n === "number" && Number.isInteger(n) ? n : undefined;
@@ -31,7 +32,8 @@ function kindOf(span: OtlpSpan): Span["kind"] {
 /** The statements DevLens reads an operation and a table from; anything else (PRAGMA, CALL, …) gives neither. */
 const DML = /^\s*(SELECT|INSERT|UPDATE|DELETE)\b/i;
 /** The table after INSERT INTO / UPDATE / DELETE FROM / FROM, unquoted, schema dropped: `"public"."accounts"` → accounts. */
-const TABLE = /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|FROM)\s+((?:[`"[]?\w+[`"\]]?\.)*[`"[]?\w+[`"\]]?)/i;
+const TABLE =
+  /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|FROM)\s+((?:[`"[]?\w+[`"\]]?\.)*[`"[]?\w+[`"\]]?)/i;
 
 /**
  * Only the table name and the operation keyword are read from a statement; the statement itself
@@ -41,7 +43,10 @@ const TABLE = /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|FROM)\s+((?:[`"[]?\w+[`"\
 function fromStatement(statement: string | undefined): { model?: string; operation?: string } {
   const dml = statement ? DML.exec(statement) : null;
   if (!statement || !dml) return {};
-  const table = TABLE.exec(statement)?.[1]?.split(".").pop()?.replace(/[`"[\]]/g, "");
+  const table = TABLE.exec(statement)?.[1]
+    ?.split(".")
+    .pop()
+    ?.replace(/[`"[\]]/g, "");
   return { operation: dml[1]!.toUpperCase(), ...(table && { model: table }) };
 }
 
@@ -55,7 +60,8 @@ function attributesOf(span: OtlpSpan, commitSha: string | undefined): Span["attr
   const parsed = fromStatement(str(attr(a, "db.query.text", "db.statement")));
   const model = str(attr(a, "db.collection.name", "db.sql.table")) ?? parsed.model;
   // Some instrumentations put more than the keyword here (SQLAlchemy: "INSERT app.db").
-  const operation = str(attr(a, "db.operation.name", "db.operation"))?.split(/\s+/)[0] ?? parsed.operation;
+  const operation =
+    str(attr(a, "db.operation.name", "db.operation"))?.split(/\s+/)[0] ?? parsed.operation;
   if (method) out.method = method.slice(0, 2000);
   if (path) out.path = pathOnly(path).slice(0, 2000);
   if (httpStatus !== undefined) out.httpStatus = httpStatus;
@@ -92,7 +98,9 @@ function hideSqlValues(message: string | undefined, database: boolean): string |
       // Postgres quotes a rejected value after a colon (invalid input syntax for type integer: "abc");
       // a quoted name after a word (constraint "users_email_key") is kept, and so is quoted SQL text
       // (H2's "… VALUES ( '…' )"), whose values the line above already hid.
-      .replace(/(:\s*)"((?:[^"\\]|\\.)*)"/g, (whole, colon: string, inner: string) => (inner.includes("'") ? whole : `${colon}"…"`))
+      .replace(/(:\s*)"((?:[^"\\]|\\.)*)"/g, (whole, colon: string, inner: string) =>
+        inner.includes("'") ? whole : `${colon}"…"`,
+      )
   );
 }
 
@@ -119,7 +127,9 @@ function sourceOf(span: OtlpSpan, repoRoot: string | undefined): Span["source"] 
     const located = sourceFromStacktrace(`  File "${file}", line ${line}, in f`, repoRoot);
     if (located) return located;
   }
-  const stack = str(span.events.find((e) => e.name === "exception")?.attributes["exception.stacktrace"]);
+  const stack = str(
+    span.events.find((e) => e.name === "exception")?.attributes["exception.stacktrace"],
+  );
   return stack ? sourceFromStacktrace(stack, repoRoot) : undefined;
 }
 
@@ -134,7 +144,11 @@ const MAX_INT = 2_147_483_647;
 const isoOfNanos = (nanos: bigint): string => new Date(Number(nanos / NS_PER_MS)).toISOString();
 
 /** Converts one OTLP span, or returns null when it can't be mapped without guessing. */
-function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string | undefined): Span | null {
+function mapSpan(
+  span: OtlpSpan,
+  repoRoot: string | undefined,
+  commitSha: string | undefined,
+): Span | null {
   let start: bigint;
   let end: bigint;
   try {
@@ -149,11 +163,17 @@ function mapSpan(span: OtlpSpan, repoRoot: string | undefined, commitSha: string
   if (start / NS_PER_MS > MAX_DATE_MS || (end - start) / NS_PER_MS > BigInt(MAX_INT)) return null;
 
   const failed = span.status.code === STATUS_CODE_ERROR;
-  const errorMessage = failed ? hideSqlValues(errorMessageOf(span), kindOf(span) === "database")?.slice(0, 8000) : undefined;
-  let source = failed || span.attributes["code.file.path"] !== undefined || span.attributes["code.filepath"] !== undefined
-    ? sourceOf(span, repoRoot)
+  const errorMessage = failed
+    ? hideSqlValues(errorMessageOf(span), kindOf(span) === "database")?.slice(0, 8000)
     : undefined;
-  const parent = span.parentSpanId && !/^0+$/.test(span.parentSpanId) ? span.parentSpanId : undefined;
+  let source =
+    failed ||
+    span.attributes["code.file.path"] !== undefined ||
+    span.attributes["code.filepath"] !== undefined
+      ? sourceOf(span, repoRoot)
+      : undefined;
+  const parent =
+    span.parentSpanId && !/^0+$/.test(span.parentSpanId) ? span.parentSpanId : undefined;
   // A path too long to store loses the source, not the whole span.
   if (source && source.file.length > 500) source = undefined;
   const kind = kindOf(span);

@@ -58,7 +58,10 @@ export function allowAgentRequest(
     agentWindows.set(projectId, entry);
   }
   if (entry.count >= AGENT_REQUESTS_PER_MINUTE) {
-    return { ok: false, retryAfterSeconds: Math.ceil((entry.windowStart + WINDOW_MS - now) / 1000) };
+    return {
+      ok: false,
+      retryAfterSeconds: Math.ceil((entry.windowStart + WINDOW_MS - now) / 1000),
+    };
   }
   entry.count += 1;
   return { ok: true };

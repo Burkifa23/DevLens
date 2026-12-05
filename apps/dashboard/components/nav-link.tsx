@@ -11,10 +11,22 @@ import { cn } from "cn";
  * readers say "current page") plus a filled background, the same treatment the docs sidebar
  * gives the open page. Client-side only because it needs the current path.
  */
-export function NavLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+export function NavLink({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className?: string;
+  children: ReactNode;
+}) {
   const current = isCurrent(usePathname(), href);
   return (
-    <Link href={href} aria-current={current ? "page" : undefined} className={cn(className, current && "bg-muted text-foreground")}>
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={cn(className, current && "bg-muted text-foreground")}
+    >
       {children}
     </Link>
   );

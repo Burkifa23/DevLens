@@ -19,13 +19,17 @@ function emailsTo(to: string): Array<{ to: string; text: string }> {
   } catch {
     return []; // no email sent yet: the folder doesn't exist
   }
-  return files.map((f) => JSON.parse(readFileSync(path.join(OUTBOX, f), "utf8"))).filter((e) => e.to === to);
+  return files
+    .map((f) => JSON.parse(readFileSync(path.join(OUTBOX, f), "utf8")))
+    .filter((e) => e.to === to);
 }
 
 /** The link in the newest email to `to`, waiting for it to arrive. */
 async function linkFor(to: string, count = 1): Promise<string> {
   await expect.poll(() => emailsTo(to).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(count);
-  return emailsTo(to).at(-1)!.text.match(/http\S+token=\S+/)![0];
+  return emailsTo(to)
+    .at(-1)!
+    .text.match(/http\S+token=\S+/)![0];
 }
 
 async function signUp(page: Page, email: string, password = "first-password-1") {
@@ -54,7 +58,10 @@ test("sign up, confirm the email from the link, and the banner goes", async ({ p
   await expect(page.getByText("Confirm your email")).toHaveCount(0);
 });
 
-test("forgot password: the link sets a new password, ends old sessions, and works once", async ({ page, browser }) => {
+test("forgot password: the link sets a new password, ends old sessions, and works once", async ({
+  page,
+  browser,
+}) => {
   const email = `reset-${Date.now()}@devlens.test`;
   await signUp(page, email); // context A stays logged in with the old password
 
@@ -89,7 +96,9 @@ test("forgot password: the link sets a new password, ends old sessions, and work
   await other.close();
 });
 
-test("forgot password answers the same for an unknown address, and sends nothing", async ({ page }) => {
+test("forgot password answers the same for an unknown address, and sends nothing", async ({
+  page,
+}) => {
   const email = `nobody-${Date.now()}@devlens.test`;
   await page.goto(`${state.dashboard}/forgot-password`);
   await page.waitForLoadState("networkidle");

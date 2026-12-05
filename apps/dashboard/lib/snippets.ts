@@ -6,7 +6,11 @@
  * the page knows it, so the endpoint can be pasted as it is. Used by the settings page and the first-trace checklist,
  * so the two can never drift apart.
  */
-export function envSnippet(publicKey: string, dashboardUrl = "<dashboard URL>", secretKey?: string): string {
+export function envSnippet(
+  publicKey: string,
+  dashboardUrl = "<dashboard URL>",
+  secretKey?: string,
+): string {
   return [
     `NEXT_PUBLIC_DEVLENS_ENDPOINT="${dashboardUrl}/api/ingest"`,
     `NEXT_PUBLIC_DEVLENS_KEY="${publicKey}"`,

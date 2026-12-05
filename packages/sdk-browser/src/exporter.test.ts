@@ -33,7 +33,13 @@ function fakeIngest(...statuses: number[]) {
     return new Response(null, { status });
   });
   const batches = () => bodies.map((b) => JSON.parse(b) as IngestBatch);
-  return { fetch: fetch as unknown as typeof globalThis.fetch, calls: fetch, bodies, inits, batches };
+  return {
+    fetch: fetch as unknown as typeof globalThis.fetch,
+    calls: fetch,
+    bodies,
+    inits,
+    batches,
+  };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -58,7 +64,10 @@ test("sanitizes on enqueue", async () => {
   const ex = createExporter({ endpoint, key: "sk_x", fetch: ingest.fetch });
   ex.push({ ...mk(), errorMessage: "dup a@b.co", attributes: { password: "p", httpStatus: 409 } });
   await ex.flush();
-  expect(ingest.batches()[0]!.spans[0]).toMatchObject({ errorMessage: "dup [email]", attributes: { httpStatus: 409 } });
+  expect(ingest.batches()[0]!.spans[0]).toMatchObject({
+    errorMessage: "dup [email]",
+    attributes: { httpStatus: 409 },
+  });
   expect(ingest.bodies[0]).not.toContain("a@b.co");
 });
 
@@ -97,7 +106,8 @@ test("each request is at most 100 spans and 48 KiB including the envelope", asyn
   const counts = ingest.batches().map((b) => b.spans.length);
   expect(counts.reduce((a, b) => a + b, 0)).toBe(270);
   expect(Math.max(...counts)).toBeLessThanOrEqual(100);
-  for (const body of ingest.bodies) expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(48 * 1024);
+  for (const body of ingest.bodies)
+    expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(48 * 1024);
 });
 
 test("flush handles only the current batch", async () => {
@@ -156,7 +166,11 @@ test.each([
     if (bodies.length === 1 && first === "network") throw new TypeError("fetch failed");
     return new Response(null, { status: bodies.length === 1 ? (first as number) : 202 });
   });
-  const ex = createExporter({ endpoint, key: "sk_x", fetch: fetch as unknown as typeof globalThis.fetch });
+  const ex = createExporter({
+    endpoint,
+    key: "sk_x",
+    fetch: fetch as unknown as typeof globalThis.fetch,
+  });
   ex.push(mk());
   const done = ex.flush();
   await vi.advanceTimersByTimeAsync(999);
@@ -247,7 +261,9 @@ test("push never throws, even for a span that cannot be serialized", () => {
 /** jsdom's Blob has no .text(); FileReader works but settles on a (fake) timer. */
 async function readBlob(blob: Blob): Promise<string> {
   const reader = new FileReader();
-  const text = new Promise<string>((resolve) => (reader.onload = () => resolve(String(reader.result))));
+  const text = new Promise<string>(
+    (resolve) => (reader.onload = () => resolve(String(reader.result))),
+  );
   reader.readAsText(blob);
   await vi.advanceTimersByTimeAsync(1);
   return text;
@@ -287,7 +303,11 @@ test("when the beacon is refused, pagehide falls back to one keepalive fetch and
   const fetch = vi.fn(async () => {
     throw new TypeError("network");
   });
-  const ex = createExporter({ endpoint, key: "pk_x", fetch: fetch as unknown as typeof globalThis.fetch });
+  const ex = createExporter({
+    endpoint,
+    key: "pk_x",
+    fetch: fetch as unknown as typeof globalThis.fetch,
+  });
   stubBeacon(false);
   ex.push(mk());
   ex.sendOnPageHide();

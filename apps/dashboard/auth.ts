@@ -12,8 +12,9 @@ export class LoginRateLimited extends CredentialsSignin {
 }
 
 /** GitHub login is offered only when its OAuth app is configured (AUTH_GITHUB_ID / AUTH_GITHUB_SECRET). */
-export const githubLoginEnabled = Boolean(process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET);
-
+export const githubLoginEnabled = Boolean(
+  process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET,
+);
 
 /**
  * Auth.js setup for the dashboard.
@@ -68,8 +69,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const dbUser = await findOrCreateGitHubUser(user.email);
         return { ...token, sub: dbUser.id, email: dbUser.email, sv: dbUser.sessionVersion };
       }
-      if (user) return { ...token, sub: user.id, sv: (user as { sessionVersion?: number }).sessionVersion ?? 0 };
-      if (!token.sub || !(await sessionIsCurrent(token.sub, typeof token.sv === "number" ? token.sv : -1))) return null;
+      if (user)
+        return {
+          ...token,
+          sub: user.id,
+          sv: (user as { sessionVersion?: number }).sessionVersion ?? 0,
+        };
+      if (
+        !token.sub ||
+        !(await sessionIsCurrent(token.sub, typeof token.sv === "number" ? token.sv : -1))
+      )
+        return null;
       return token;
     },
     /** Exposes the user id (stored as the JWT `sub`) on `session.user.id`. */

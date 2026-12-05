@@ -22,6 +22,16 @@ The platform's mock quiz had 14 multiple-choice questions, each with four option
   - "What is the value of … in the focus section?" (a literal: a constant, a header name, a status code)
   - "How does `stripUrl` transform its input?"
 - **The answer must be checkable from the window alone.** The surrounding file may help, but don't ask about something the window doesn't show. The platform offers a "View full file" link, so the agent may quote other lines of the same file when explaining an answer.
+- **Snippets aren't only TypeScript.** In the mock, one snippet was the first 15 lines of `index.html`, and the question was the value of `<html lang>`. Any file in the submission can be picked: markup, config and metadata files too. For DevLens, include:
+  - `package.json` files: scripts, `engines`, `packageManager`, `exports` vs `publishConfig`, `bin`, `files`;
+  - `tsconfig*.json` (what `strict` or `noUncheckedIndexedAccess` does);
+  - `schema.prisma` (models, `@unique`, `@@id`, indexes) and the migration SQL;
+  - `.github/workflows/ci.yml` (the order of the steps; why there's a Postgres service);
+  - `.env.example` (which variable is for what; why there are two database URLs);
+  - `next.config.ts`, `prisma.config.ts`, `playwright.config.ts`, `docker-compose.yml`, `pnpm-workspace.yaml`;
+  - layouts and pages (`app/layout.tsx`: `lang="en"`, metadata; `app/robots.ts`, `app/sitemap.ts`).
+
+  The README's *Config and metadata files* table says what each one is for.
 - **Wrong options must be plausible**: the right kind of answer, wrong for this code, for example a neighbouring status code or the opposite reason. In the mock, the one question missed hinged on a condition at the far end of a long line, so ask about details anywhere on a line, not only at its start.
 
 ### 2. Brief questions
@@ -34,6 +44,15 @@ These are general questions "based on the brief", answered from the README's [Pr
 - the maintainability benefit of the project's layout;
 - the overall structure of the submission;
 - what the folder layout says about navigation (for example, separate pages vs one page with client-side routing).
+
+Brief questions can also be **inferred from which files exist**: the mock asked what "multiple HTML entry points" said about navigation. For DevLens, practise reading the layout:
+- `pnpm-workspace.yaml` plus `apps/` and `packages/` mean a monorepo.
+- `app/` folders with `page.tsx` files mean Next.js App Router file-based routing: each folder is a route, and `[projectId]` is a dynamic segment.
+- `app/api/**/route.ts` files mean the backend lives in the same Next.js app (route handlers), not in a separate server.
+- `prisma/` with `migrations/` means a relational database with a versioned schema.
+- `.github/workflows/ci.yml` means automated checks on every push.
+- `docker-compose.yml` is only for a local database; production is Railway and Neon.
+- `packages/*/LICENSE` and `publishConfig` mean the packages are published to npm.
 
 For DevLens, also ask about the design decisions in architecture.md §6 (security model) and §7 (why these choices). Examples: why a span table and no trace table, why the `traceparent` standard, why two keys, why not serverless, why the server builds the AI export, and why the IP comes from `X-Real-IP`.
 
@@ -48,8 +67,9 @@ For DevLens, also ask about the design decisions in architecture.md §6 (securit
 To pick a random window, list the candidate files and choose one, then a window. Shell example:
 
 ```sh
-f=$(git ls-files 'apps/*.ts' 'apps/*.tsx' 'packages/*.ts' \
-  | grep -v -E 'test|\.d\.ts|generated|components/ui/' | shuf -n 1)
+f=$(git ls-files 'apps/*' 'packages/*' '*.json' '*.yaml' '*.yml' '*.config.ts' \
+  | grep -E '\.(ts|tsx|json|prisma|sql|ya?ml)$' \
+  | grep -v -E 'test|\.d\.ts|generated|components/ui/|lock|otlp-proto' | shuf -n 1)
 n=$(wc -l < "$f"); w=$(( RANDOM % ((n + 14) / 15) )); s=$(( w * 15 + 1 ))
 echo "$f, lines $s–$(( s + 14 ))"; sed -n "${s},$(( s + 14 ))p" "$f"
 ```
@@ -72,7 +92,8 @@ Weight snippet questions towards these files: they hold the logic the viva is mo
 | AI export and agents | `apps/dashboard/lib/context.ts`, `app/api/projects/[projectId]/traces/[traceId]/context/route.ts`, `app/api/v1/traces/`, `packages/mcp/src/server.ts`, `client.ts` |
 | Accounts and security | `apps/dashboard/auth.ts`, `proxy.ts`, `lib/credentials.ts`, `lib/login-guard.ts`, `lib/session-version.ts`, `lib/github-login.ts`, `lib/email-tokens.ts`, `lib/account-email.ts`, `lib/email.ts` |
 | Demo app | `apps/demo-app/app/api/register/route.ts`, `services/registration.ts`, `services/report.ts`, `lib/devlens.ts`, `app/page.tsx` |
-| Data model | `apps/dashboard/prisma/schema.prisma` |
+| Data model | `apps/dashboard/prisma/schema.prisma`, `prisma/migrations/*/migration.sql`, `apps/demo-app/prisma/schema.prisma` |
+| Config and metadata | `package.json` (root, apps, packages), `pnpm-workspace.yaml`, `tsconfig.base.json`, `packages/*/tsconfig.build.json`, `apps/*/next.config.ts`, `apps/*/prisma.config.ts`, `.env.example`, `.github/workflows/ci.yml`, `docker-compose.yml`, `playwright.config.ts` |
 | Public pages and SEO | `apps/dashboard/app/page.tsx`, `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` |
 
 ## Calibration examples

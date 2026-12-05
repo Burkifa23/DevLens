@@ -16,11 +16,15 @@ function jsonInPrompt(markdown: string): unknown {
   return JSON.parse(fences[0]![2]!);
 }
 
-// The Windows clipboard turns "\n" into "\r\n"; normalise so the text compares the same on every OS.
+// The Windows clipboard turns "\n" into "\r\n"; normalise so the text compares the same on every
+// OS.
 const clipboard = async (page: Page) =>
   (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
 
-/** Clicks Copy (labelled with what it copies), checks which context URL it requested, and returns the clipboard text. */
+/**
+ * Clicks Copy (labelled with what it copies), checks which context URL it requested, and returns
+ * the clipboard text.
+ */
 async function copy(page: Page, spans?: string) {
   const request = page.waitForRequest((r) => r.url().includes("/context?"));
   await page

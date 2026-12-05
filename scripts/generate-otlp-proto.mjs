@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Regenerates apps/dashboard/lib/otlp/otlp-proto.json, the protobuf descriptor the OTLP endpoint
- * decodes requests with (OpenTelemetry ingest, Task 3). Run with `node scripts/generate-otlp-proto.mjs`.
+ * decodes requests with (OpenTelemetry ingest, Task 3). Run with `node
+ * scripts/generate-otlp-proto.mjs`.
  *
  * It downloads the four .proto files the trace export needs from open-telemetry/opentelemetry-proto
  * at a pinned tag, loads them with protobufjs, and writes the result as JSON. The JSON is

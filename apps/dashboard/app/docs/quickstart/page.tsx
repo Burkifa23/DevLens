@@ -16,7 +16,10 @@ const COMMIT_SNIPPET = `configure({
   commitSha: process.env.RENDER_GIT_COMMIT, // or VERCEL_GIT_COMMIT_SHA, or your CI's commit
 });`;
 
-/** The same span helper the instrumented demo app uses: wrap a service call to see it as its own step. */
+/**
+ * The same span helper the instrumented demo app uses: wrap a service call to see it as its own
+ * step.
+ */
 const SPAN_SNIPPET = `import { span } from "@devlenshq/sdk-node";
 
 // Inside a route wrapped with withDevLens:

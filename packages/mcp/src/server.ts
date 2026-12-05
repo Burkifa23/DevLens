@@ -1,7 +1,8 @@
 /**
  * The DevLens MCP server (Task 13): two read-only tools an AI coding agent can call.
  *
- * - `list_failed_traces`: the project's newest failing traces, one line each, with a dashboard link.
+ * - `list_failed_traces`: the project's newest failing traces, one line each, with a dashboard
+ *   link.
  * - `get_trace_context`: one trace's AI context, by default the same Markdown prompt that
  *   "Copy context for AI" gives a person, headed by the trace's dashboard link.
  * - `open_trace_in_browser`: opens that trace's graph in the user's browser, only when asked.
@@ -117,7 +118,8 @@ export function createServer(
           .regex(/^[0-9a-f]{32}$/)
           .describe("32-hex trace id"),
       },
-      // Not read-only: it starts the user's browser. Nothing in DevLens changes, and repeating it is harmless.
+      // Not read-only: it starts the user's browser. Nothing in DevLens changes, and repeating it
+      // is harmless.
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,

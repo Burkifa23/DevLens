@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-/** The new-password form on /reset-password. `action` is the reset action bound to the link's token. */
+/**
+ * The new-password form on /reset-password. `action` is the reset action bound to the link's token.
+ */
 export function ResetForm({
   action,
 }: {

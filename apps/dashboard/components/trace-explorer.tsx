@@ -59,7 +59,10 @@ const AFTER_DRAW_MS = 200;
 /** Where the guide's "Single-key shortcuts" switch is remembered, per browser ("off" = off). */
 const SHORTCUTS_STORAGE_KEY = "devlens:shortcuts";
 
-/** The saved shortcuts switch: on unless this browser turned it off (or on the server, or with storage blocked). */
+/**
+ * The saved shortcuts switch: on unless this browser turned it off (or on the server, or with
+ * storage blocked).
+ */
 function readShortcutsPref(): boolean {
   try {
     return typeof window === "undefined" || localStorage.getItem(SHORTCUTS_STORAGE_KEY) !== "off";
@@ -185,7 +188,9 @@ function FollowStep({
   return null;
 }
 
-/** The look of one option in the toolbar's segmented controls; 44 px tall on phones (touch target). */
+/**
+ * The look of one option in the toolbar's segmented controls; 44 px tall on phones (touch target).
+ */
 const SEGMENT =
   "rounded-md px-3 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:min-h-11 max-sm:px-4";
 
@@ -354,7 +359,9 @@ export function TraceExplorer({
     return () => clearTimeout(timer);
   }, [autoplay, steps.length, drawPlan.totalMs]);
 
-  /** Stops Replay, including the landing page's loop: any interaction hands control to the visitor. */
+  /**
+   * Stops Replay, including the landing page's loop: any interaction hands control to the visitor.
+   */
   function stopReplay() {
     interacted.current = true;
     setPlaying(false);
@@ -394,7 +401,8 @@ export function TraceExplorer({
   );
 
   const pickedSet = useMemo(() => new Set(picked), [picked]);
-  // The evidence line under each walk-through step: kind, duration, status or error code, file:line.
+  // The evidence line under each walk-through step: kind, duration, status or error code,
+  // file:line.
   const stepFacts = useMemo(
     () =>
       Object.fromEntries(
@@ -460,8 +468,8 @@ export function TraceExplorer({
 
   /**
    * Arrow keys on a node: move focus to the neighbouring node in the lane layout and pan so it
-   * is in view (`showNode`). The pan is ours (instantly, at the current zoom) because the browser's own
-   * scroll-into-view can't move a React Flow viewport, and the node could end up off-screen.
+   * is in view (`showNode`). The pan is ours (instantly, at the current zoom) because the browser's
+   * own scroll-into-view can't move a React Flow viewport, and the node could end up off-screen.
    */
   function move(fromId: string, key: ArrowKey) {
     const to = neighbour(flow.nodes, fromId, key);
@@ -603,7 +611,8 @@ export function TraceExplorer({
           : !target || target === document.body || target === document.documentElement
             ? "page"
             : "elsewhere";
-      // The landing page's explorer (autoplay) is one section of a longer page: keys only inside it.
+      // The landing page's explorer (autoplay) is one section of a longer page: keys only inside
+      // it.
       if (!shortcutInScope({ focus, pageWide: !autoplay, enabled: shortcutsOnRef.current })) return;
       e.preventDefault();
       onShortcut.current(action);
@@ -616,7 +625,8 @@ export function TraceExplorer({
     <div ref={rootRef} className="grid gap-4">
       {/* Row 1: the job to be done. Copy is the one filled button on the page; Download is quieter. */}
       {demo && autoplay ? null : demo ? (
-        // On /demo, a reminder of what an account adds. The landing page has its own calls to action.
+        // On /demo, a reminder of what an account adds. The landing page has its own calls to
+        // action.
         <p className="min-h-5 text-sm text-muted-foreground">
           <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">
             Sign up
@@ -792,8 +802,9 @@ export function TraceExplorer({
               id="panel-graph"
               role="tabpanel"
               aria-labelledby="tab-graph"
-              // 28rem: the three lanes at the minimum zoom, with room around them. The landing page on a
-              // phone: just the lanes (408 px at three-quarter size), no empty grid above them.
+              // 28rem: the three lanes at the minimum zoom, with room around them. The landing page
+              // on a phone: just the lanes (408 px at three-quarter size), no empty grid above
+              // them.
               className={cn(
                 "relative overflow-hidden rounded-lg border [color-scheme:light_dark]",
                 story && narrow ? "h-[20rem]" : "h-[28rem]",
@@ -808,7 +819,8 @@ export function TraceExplorer({
                   aria-expanded={helpOpen}
                   aria-controls="graph-guide"
                   onClick={() => setHelpOpen((open) => !open)}
-                  // Icon-only on phones, where the canvas is narrow and the label would cover a card.
+                  // Icon-only on phones, where the canvas is narrow and the label would cover a
+                  // card.
                   className="absolute top-2 right-2 z-10 bg-background/90 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
                 >
                   <CircleHelp aria-hidden />{" "}
@@ -858,7 +870,8 @@ export function TraceExplorer({
                   // handler exists. The node's own <button> handles clicks (and keyboard), so
                   // this empty handler only keeps pointer events switched on.
                   onNodeClick={() => {}}
-                  // The attribution badge is allowed off for this non-commercial project (MIT licence).
+                  // The attribution badge is allowed off for this non-commercial project (MIT
+                  // licence).
                   proOptions={{ hideAttribution: true }}
                   onInit={(instance) => {
                     flowRef.current = instance;
@@ -870,9 +883,9 @@ export function TraceExplorer({
                   {!story && <Controls showInteractive={false} />}
                   {flow.nodes.length >= 12 && (
                     <MiniMap
-                      // Hidden on phones, where it would cover most of the graph. Top right, because the
-                      // failure usually ends bottom right (last column, Database lane) and browser spans
-                      // come first, so the top-right corner is the emptiest.
+                      // Hidden on phones, where it would cover most of the graph. Top right,
+                      // because the failure usually ends bottom right (last column, Database lane)
+                      // and browser spans come first, so the top-right corner is the emptiest.
                       position="top-right"
                       // Small: the lane canvas is short, and a big minimap would hide nodes.
                       style={{ width: 120, height: 80 }}
@@ -921,7 +934,8 @@ export function TraceExplorer({
             onIndex={goToStep}
             replay={{ playing, onToggle: replay }}
             sourceLinks={sourceLinks}
-            // The story ends on what to do next: hand it to your agent (or, in the demo, sign up to).
+            // The story ends on what to do next: hand it to your agent (or, in the demo, sign up
+            // to).
             endAction={
               demo ? (
                 <Link href="/signup" className={buttonVariants({ size: "sm" })}>

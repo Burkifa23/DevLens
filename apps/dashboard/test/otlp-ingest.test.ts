@@ -12,7 +12,8 @@ let pk: string;
 let sk: string;
 let projectId: string;
 
-// A fresh project per test (setup.ts empties the database), so the per-project rate limit starts at zero.
+// A fresh project per test (setup.ts empties the database), so the per-project rate limit starts at
+// zero.
 beforeEach(async () => {
   const owner = await prisma.user.create({
     data: { email: "owner@devlens.test", passwordHash: "x" },

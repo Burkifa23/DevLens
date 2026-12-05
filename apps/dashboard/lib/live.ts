@@ -27,13 +27,18 @@ export function newTraceIds(previous: string[] | null, current: string[]): Set<s
   return new Set(current.filter((id) => !seen.has(id)));
 }
 
-/** The two paces of the first draw: the landing page tells the story; the dashboard gets to the point. */
+/**
+ * The two paces of the first draw: the landing page tells the story; the dashboard gets to the
+ * point.
+ */
 const PACES = {
   hero: { stepMs: 200, budgetMs: 1000 },
   dashboard: { stepMs: 100, budgetMs: 500 },
 } as const;
 
-/** When each part of the graph appears during the first draw, in ms from the start (`propagation`). */
+/**
+ * When each part of the graph appears during the first draw, in ms from the start (`propagation`).
+ */
 export type Propagation = {
   /** When each span's card starts to appear. */
   appear: Map<string, number>;
@@ -42,7 +47,9 @@ export type Propagation = {
   /** How long a line takes to draw, and a card to fade in. */
   lineMs: number;
   fadeMs: number;
-  /** When each span on the failing path turns red: the root cause first, then back up to the click. */
+  /**
+   * When each span on the failing path turns red: the root cause first, then back up to the click.
+   */
   fail: Map<string, number>;
   /** The gap between two steps turning red (a failing line turns red halfway through it). */
   backMs: number;

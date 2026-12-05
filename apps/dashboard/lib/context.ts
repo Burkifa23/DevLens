@@ -278,7 +278,8 @@ export function sourceUrl(
   if (CONTROL_CHARS.test(file) || file.includes("\\") || file.includes(":")) return undefined;
 
   const segments = file.split("/");
-  // A leading "/" (absolute), "//", a trailing "/", "." and ".." (traversal) all produce a bad segment.
+  // A leading "/" (absolute), "//", a trailing "/", "." and ".." (traversal) all produce a bad
+  // segment.
   if (segments.some((s) => s === "" || s === "." || s === "..")) return undefined;
 
   const path = segments.map(encodeURIComponent).join("/");

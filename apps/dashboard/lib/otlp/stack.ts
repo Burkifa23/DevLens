@@ -7,7 +7,10 @@
  * that is in the app's own code, as a repository-relative path, or return nothing. Never guess.
  */
 
-/** One frame as read from a stack line: its file, its line number, and the function or method if shown. */
+/**
+ * One frame as read from a stack line: its file, its line number, and the function or method if
+ * shown.
+ */
 type Frame = { file: string; line: number; method?: string };
 
 /** The largest line number the database stores (Postgres `integer`). */
@@ -51,7 +54,10 @@ function match(
   return { file: m[fileGroup]!, line: n, method: methodGroup ? m[methodGroup] : undefined };
 }
 
-/** Paths of installed libraries and language runtimes in every supported language: never the app's code. */
+/**
+ * Paths of installed libraries and language runtimes in every supported language: never the app's
+ * code.
+ */
 const LIBRARY_PATH =
   /(^|[/\\])(site-packages|dist-packages|node_modules|vendor|gems|bundle|\.cargo|go\/src|go\/pkg|lib\/python[\d.]*|<frozen [^>]+>)([/\\]|$)|^node:|^internal\//;
 
@@ -72,7 +78,10 @@ function asPath(file: string): string {
   }
 }
 
-/** Makes `file` relative to `repoRoot` with "/" separators, or returns null when that isn't possible. */
+/**
+ * Makes `file` relative to `repoRoot` with "/" separators, or returns null when that isn't
+ * possible.
+ */
 function relative(file: string, repoRoot: string | undefined): string | null {
   const path = asPath(file).replaceAll("\\", "/");
   const absolute = path.startsWith("/") || /^[a-z]:\//i.test(path);

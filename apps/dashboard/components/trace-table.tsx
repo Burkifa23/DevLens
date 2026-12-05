@@ -36,7 +36,10 @@ function StatusBadge({ hasError }: { hasError: boolean }) {
   );
 }
 
-/** Where a failed trace broke, compactly: "DemoUser.create" plus its code chip. Nothing for OK traces. */
+/**
+ * Where a failed trace broke, compactly: "DemoUser.create" plus its code chip. Nothing for OK
+ * traces.
+ */
 function WhatBroke({ verdict }: { verdict: Verdict | undefined }) {
   if (!verdict) return null;
   return (

@@ -46,7 +46,9 @@ function redact(text: string): string {
     .slice(0, MAX_STRING);
 }
 
-/** Keeps only the path of a URL: no origin, userinfo, query string or fragment (where tokens hide). */
+/**
+ * Keeps only the path of a URL: no origin, userinfo, query string or fragment (where tokens hide).
+ */
 function stripUrl(value: string): string {
   try {
     return new URL(value).pathname; // absolute URL, e.g. https://user:pw@host/a?b

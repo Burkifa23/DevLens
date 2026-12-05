@@ -104,7 +104,8 @@ export function ConnectBackend({
               : "3. Start your app"}
           </h3>
           {steps.files ? (
-            // One block per file, each with its own Copy, so nothing gets pasted into the wrong file.
+            // One block per file, each with its own Copy, so nothing gets pasted into the wrong
+            // file.
             <ul className="grid min-w-0 gap-4">
               {steps.files.map((f) => (
                 <li key={f.path} className="grid min-w-0 gap-1.5">

@@ -5,8 +5,8 @@ import { Wordmark } from "@/components/wordmark";
 
 /**
  * The header on public pages (the landing page, /demo and /docs): the wordmark on the left; on the
- * right "Docs", then "Log in" and "Sign up" for visitors, or "Projects" and "Log out" once signed in.
- * Signed-in pages use `AppHeader` instead; both put the brand in the same place, and both mark
+ * right "Docs", then "Log in" and "Sign up" for visitors, or "Projects" and "Log out" once signed
+ * in. Signed-in pages use `AppHeader` instead; both put the brand in the same place, and both mark
  * the section you are in (`NavLink`).
  */
 export async function SiteHeader() {

@@ -6,7 +6,10 @@ import { allowSpans } from "@/lib/rate-limit";
 /** The largest request body either ingest endpoint reads: 1 MiB. */
 export const MAX_BODY_BYTES = 1024 * 1024;
 
-/** JSON response; `corsOrigin` is echoed back only once the request's Origin has been verified for this project. */
+/**
+ * JSON response; `corsOrigin` is echoed back only once the request's Origin has been verified for
+ * this project.
+ */
 function reply(status: number, body: unknown, corsOrigin?: string): Response {
   const headers = new Headers({ "content-type": "application/json" });
   if (corsOrigin) {
@@ -45,7 +48,10 @@ export async function readBodyBytes(req: Request, max: number): Promise<Uint8Arr
   return Buffer.concat(chunks);
 }
 
-/** Finds the project a key belongs to: public keys are stored as-is, secret keys only as their SHA-256 hash. */
+/**
+ * Finds the project a key belongs to: public keys are stored as-is, secret keys only as their
+ * SHA-256 hash.
+ */
 export async function findProjectByKey(
   key: string,
 ): Promise<{ projectId: string; source: IngestSource; allowedOrigins: string[] } | null> {

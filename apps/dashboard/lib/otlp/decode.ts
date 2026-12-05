@@ -66,7 +66,9 @@ function id(v: unknown, bytes: 16 | 8): string {
 const nanos = (v: unknown): string =>
   typeof v === "string" || typeof v === "number" ? String(v) : "0";
 
-/** An OTLP AnyValue flattened: string, boolean, number (int64 beyond 2^53 stays a string), or null. */
+/**
+ * An OTLP AnyValue flattened: string, boolean, number (int64 beyond 2^53 stays a string), or null.
+ */
 function anyValue(v: unknown): OtlpValue {
   if (!isObject(v)) return null;
   if (typeof v.stringValue === "string") return v.stringValue;

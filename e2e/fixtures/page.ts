@@ -15,7 +15,9 @@ init({
 });
 
 Object.assign(window, {
-  /** Runs one tracked fetch; resolves to the HTTP status, or "network-error" if it never completed. */
+  /**
+   * Runs one tracked fetch; resolves to the HTTP status, or "network-error" if it never completed.
+   */
   call: async (name: string, url: string, requestInit?: RequestInit) => {
     try {
       return (await track(name, (f) => f(url, requestInit))).status;

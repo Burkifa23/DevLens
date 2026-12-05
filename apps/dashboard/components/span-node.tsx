@@ -9,7 +9,9 @@ import { statusChip } from "@/lib/span-labels";
 import type { SpanNodeData } from "@/lib/trace-graph";
 import { cn } from "cn";
 
-/** The React Flow node type this component renders (registered as `nodeTypes={{ span: SpanNode }}`). */
+/**
+ * The React Flow node type this component renders (registered as `nodeTypes={{ span: SpanNode }}`).
+ */
 export type SpanFlowNode = Node<SpanNodeData, "span">;
 
 /** The keys that move focus between nodes (see `neighbour` in lib/trace-graph.ts). */
@@ -105,7 +107,8 @@ export function focusSpanNode(id: string): void {
 
 /**
  * A span in the trace graph, as a card:
- * - top row: kind icon, name, and a status chip (`statusChip`: HTTP status, Prisma code or "error");
+ * - top row: kind icon, name, and a status chip (`statusChip`: HTTP status, Prisma code or
+ *   "error");
  * - a `file:line` chip, only when the span recorded a source location;
  * - a timing bar showing when the span ran within the whole trace.
  *
@@ -226,7 +229,8 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
               className={cn(
                 "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-xs leading-none",
                 // On the slab the code chip is solid red: the one place red sits on the root cause.
-                // White on the light-mode red, near-black on the brighter dark-mode red: ≥4.5:1 in both.
+                // White on the light-mode red, near-black on the brighter dark-mode red: ≥4.5:1 in
+                // both.
                 rootCause
                   ? "bg-status-error text-white dark:text-background"
                   : failed

@@ -26,7 +26,10 @@ export function GitHubButton() {
   );
 }
 
-/** What an error from the GitHub round trip means, in words (Auth.js sends `?error=` back to /login). */
+/**
+ * What an error from the GitHub round trip means, in words (Auth.js sends `?error=` back to
+ * /login).
+ */
 export const LOGIN_ERRORS: Record<string, string> = {
   AccessDenied:
     "GitHub login needs a verified primary email on your GitHub account. Verify it on GitHub, then try again.",

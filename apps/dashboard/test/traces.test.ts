@@ -125,7 +125,8 @@ test("summarizes and filters traces", async () => {
 });
 
 test("rootName is the parentless span, even when a child starts in the same millisecond", async () => {
-  // Browser roots and their first fetch usually share a millisecond; the child's id sorts first here.
+  // Browser roots and their first fetch usually share a millisecond; the child's id sorts first
+  // here.
   const traceId = "c".repeat(32);
   const tied: Fixture = {
     id: traceId,
@@ -188,7 +189,8 @@ test("failedTraceCounts counts failed traces per project since a time", async ()
 });
 
 test("adjacentFailures finds the next newer and older failed trace, skipping OK ones", async () => {
-  // Three failures 10 s apart with an OK trace between the first two, plus another project's failure.
+  // Three failures 10 s apart with an OK trace between the first two, plus another project's
+  // failure.
   const first = chain("c".repeat(32), 10_000, [
     { name: "First", kind: "browser", status: "error", durationMs: 5 },
   ]);

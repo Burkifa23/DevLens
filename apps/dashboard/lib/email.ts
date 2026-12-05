@@ -5,7 +5,8 @@ import path from "node:path";
 /**
  * Sending DevLens's account emails (confirm your email, reset your password).
  *
- * - With `RESEND_API_KEY`: one HTTP request to Resend's API (no SDK: it would only wrap this fetch).
+ * - With `RESEND_API_KEY`: one HTTP request to Resend's API (no SDK: it would only wrap this
+ *   fetch).
  * - Without it, with `EMAIL_OUTBOX_DIR` (local dev and e2e): the email is written there as JSON, so
  *   tests can open the link and nothing depends on the network.
  * - With neither: one warning, and nothing is sent.
@@ -119,7 +120,10 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** A plain, monochrome email: a few sentences, one button-like link, the link written out. No images or tracking. */
+/**
+ * A plain, monochrome email: a few sentences, one button-like link, the link written out. No images
+ * or tracking.
+ */
 function build(
   to: string,
   subject: string,

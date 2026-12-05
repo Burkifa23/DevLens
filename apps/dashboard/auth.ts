@@ -11,7 +11,10 @@ export class LoginRateLimited extends CredentialsSignin {
   code = "rate_limited";
 }
 
-/** GitHub login is offered only when its OAuth app is configured (AUTH_GITHUB_ID / AUTH_GITHUB_SECRET). */
+/**
+ * GitHub login is offered only when its OAuth app is configured (AUTH_GITHUB_ID /
+ * AUTH_GITHUB_SECRET).
+ */
 export const githubLoginEnabled = Boolean(
   process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET,
 );
@@ -40,7 +43,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     Credentials({
       credentials: { email: {}, password: {} },
-      /** The user when email + password match; null (one generic error) otherwise; throws when rate-limited. */
+      /**
+       * The user when email + password match; null (one generic error) otherwise; throws when
+       * rate-limited.
+       */
       async authorize(raw, request) {
         const result = await verifyCredentials(raw, clientIp(request?.headers));
         if (result === "rate-limited") throw new LoginRateLimited();

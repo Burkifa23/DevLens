@@ -6,7 +6,10 @@ import { SHORTCUTS } from "@/lib/shortcuts";
 
 export const metadata: Metadata = docMetadata("/docs/reading-a-trace");
 
-/** /docs/reading-a-trace: the trace list, the verdict, the graph's marks, the walk-through, the timeline. */
+/**
+ * /docs/reading-a-trace: the trace list, the verdict, the graph's marks, the walk-through, the
+ * timeline.
+ */
 export default function ReadingATrace() {
   return (
     <DocPage

@@ -133,7 +133,9 @@ function buildTree(spans: StoredSpan[]): TraceTree {
   return { depths, roots, children };
 }
 
-/** Pre-order (parent before children, children by start time) walk; stops descending at `stopAt`. */
+/**
+ * Pre-order (parent before children, children by start time) walk; stops descending at `stopAt`.
+ */
 function walk(tree: TraceTree, visit: (span: StoredSpan) => void, stopAt?: Set<string>): void {
   const stack = [...tree.roots].reverse();
   const seen = new Set<string>(); // defensive: duplicate ids must not be visited twice

@@ -21,7 +21,9 @@ const headersOf = (c: Call) =>
   new Headers(c.init?.headers ?? (c.input instanceof Request ? c.input.headers : undefined));
 const lastRequestHeaders = () => headersOf(appCalls.at(-1)!);
 
-/** Lets the exporter's 2 s timer fire, then returns every span the fake ingest endpoint received. */
+/**
+ * Lets the exporter's 2 s timer fire, then returns every span the fake ingest endpoint received.
+ */
 async function flushedSpans(): Promise<Span[]> {
   await vi.advanceTimersByTimeAsync(2000);
   return ingestCalls.flatMap((c) => (JSON.parse(String(c.init!.body)) as IngestBatch).spans);

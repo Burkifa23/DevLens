@@ -25,7 +25,10 @@ export function hashKey(key: string): string {
   return createHash("sha256").update(key).digest("hex");
 }
 
-/** Turns typed origins into a clean list: `new URL(o).origin` each, blanks skipped, duplicates removed. */
+/**
+ * Turns typed origins into a clean list: `new URL(o).origin` each, blanks skipped, duplicates
+ * removed.
+ */
 function normalizeOrigins(origins: string[]): string[] {
   const result = new Set<string>();
   for (const raw of origins) {
@@ -71,7 +74,8 @@ export async function createProject(
   if (repo && !GITHUB_REPO.test(repo)) throw new ProjectInputError("Invalid repository URL");
 
   const secretKey = `sk_${randomBytes(16).toString("hex")}`;
-  // ponytail: a key collision (2^-96 or less) would fail the unique index and surface as an error; no retry loop.
+  // ponytail: a key collision (2^-96 or less) would fail the unique index and surface as an error;
+  // no retry loop.
   const project = await prisma.project.create({
     data: {
       ownerId,

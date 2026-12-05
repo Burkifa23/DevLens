@@ -45,7 +45,9 @@ export function ReadTokenCard({
     });
   }
 
-  /** Clears the token's hash: the current token stops working at once (a leak, or no agent needed). */
+  /**
+   * Clears the token's hash: the current token stops working at once (a leak, or no agent needed).
+   */
   function revoke() {
     setBusy("revoke");
     startTransition(async () => {

@@ -4,8 +4,8 @@ import { cn } from "cn";
 /**
  * The DevLens mark: a lens whose inside is a tiny trace graph. Three strokes step down from the
  * Browser lane to the Server lane to the Database lane, in those lanes' colours, ending in a dot
- * where the path stops, which is the explorer's picture of a request in miniature. It reuses the kind
- * tokens, so it follows light and dark mode, and it is decorative (`aria-hidden`): the text
+ * where the path stops, which is the explorer's picture of a request in miniature. It reuses the
+ * kind tokens, so it follows light and dark mode, and it is decorative (`aria-hidden`): the text
  * "DevLens" beside it carries the name.
  */
 export function LensMark({ className }: { className?: string }) {
@@ -21,7 +21,9 @@ export function LensMark({ className }: { className?: string }) {
   );
 }
 
-/** The mark and the name, linking home. Used in every page header so the brand sits in one place. */
+/**
+ * The mark and the name, linking home. Used in every page header so the brand sits in one place.
+ */
 export function Wordmark({ className }: { className?: string }) {
   return (
     <Link

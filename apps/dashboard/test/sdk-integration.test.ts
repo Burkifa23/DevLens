@@ -23,7 +23,8 @@ const INGEST = "http://localhost:3000/api/ingest";
 let pk: string;
 let sk: string;
 
-// setup.ts empties the database before each test; a fresh project also gives a fresh rate-limit window.
+// setup.ts empties the database before each test; a fresh project also gives a fresh rate-limit
+// window.
 beforeEach(async () => {
   const owner = await prisma.user.create({
     data: { email: "owner@devlens.test", passwordHash: "x" },
@@ -35,7 +36,9 @@ beforeEach(async () => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** An SDK's fetch, delivered to the real ingest handler. A browser adds the Origin header itself. */
+/**
+ * An SDK's fetch, delivered to the real ingest handler. A browser adds the Origin header itself.
+ */
 function toIngest(origin?: string): typeof fetch {
   return (async (input: RequestInfo | URL, reqInit?: RequestInit) => {
     const headers = new Headers(reqInit?.headers);
@@ -78,7 +81,8 @@ test("browser → server → Prisma: a duplicate registration is stored as one l
     }
   });
 
-  // The page is the demo app; its same-origin fetch reaches the wrapped route, ingest goes to handleIngest.
+  // The page is the demo app; its same-origin fetch reaches the wrapped route, ingest goes to
+  // handleIngest.
   vi.stubGlobal("location", new URL(APP_ORIGIN + "/"));
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, reqInit?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), APP_ORIGIN);
@@ -147,10 +151,12 @@ test("browser → server → Prisma: a duplicate registration is stored as one l
     attributes: { model: "User", operation: "create" },
   });
   expect(dbSpan.errorMessage).toMatch(/^P2002: Unique constraint failed/);
-  // The same Prisma error passing through span() must not store Prisma's code excerpt or absolute paths.
+  // The same Prisma error passing through span() must not store Prisma's code excerpt or absolute
+  // paths.
   expect(fn.errorMessage).toBe(dbSpan.errorMessage);
 
-  // Source locations (Amy's question): function span = where span() is called; database span = from Prisma's error stack.
+  // Source locations (Amy's question): function span = where span() is called; database span = from
+  // Prisma's error stack.
   const fixture = "apps/dashboard/test/fixtures/sdk-demo-service.ts";
   expect({ file: fn.sourceFile, line: fn.sourceLine }).toEqual({
     file: fixture,

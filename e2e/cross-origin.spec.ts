@@ -24,7 +24,9 @@ const apiLog = async (request: APIRequestContext, pathname: string) =>
     (e) => e.path === pathname,
   );
 
-/** Runs `call(name, url, init)` on the fixture page and waits for its spans to reach the dashboard. */
+/**
+ * Runs `call(name, url, init)` on the fixture page and waits for its spans to reach the dashboard.
+ */
 async function call(page: Page, name: string, url: string, init?: RequestInit) {
   await page.goto(state.fixtureApp);
   const delivered = spansDelivered(page);

@@ -1,6 +1,6 @@
 /**
- * The first two checks of every agent API route (Task 12): who is calling, and are they over the limit.
- * Server-only.
+ * The first two checks of every agent API route (Task 12): who is calling, and are they over the
+ * limit. Server-only.
  */
 import { noStoreJson } from "./context-query";
 import { allowAgentRequest } from "./rate-limit";

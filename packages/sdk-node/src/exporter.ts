@@ -10,13 +10,18 @@ export interface ExporterOptions {
   fetch?: typeof fetch;
 }
 
-/** A bounded span queue that delivers batches to the ingest endpoint. See {@link createExporter}. */
+/**
+ * A bounded span queue that delivers batches to the ingest endpoint. See {@link createExporter}.
+ */
 export interface Exporter {
   /** Sanitizes, serializes and queues one span. Never throws; drops the span if a limit is hit. */
   push(span: Span): void;
   /** Sends at most one batch (with at most one retry). Resolves within ~5 s and never rejects. */
   flush(): Promise<void>;
-  /** How many spans were dropped (limits, oversize, rejected or failed batches). Local diagnostics only. */
+  /**
+   * How many spans were dropped (limits, oversize, rejected or failed batches). Local diagnostics
+   * only.
+   */
   readonly droppedCount: number;
 }
 
@@ -161,7 +166,8 @@ export function createExporter(opts: ExporterOptions): Exporter {
       let outcome = await attempt(body);
       if (outcome === "retry") {
         // unref'd: if only this wait is left, the process may exit and the batch is lost, which the
-        // delivery policy allows (process exit can lose spans); it must never hold the process open.
+        // delivery policy allows (process exit can lose spans); it must never hold the process
+        // open.
         await new Promise((resolve) =>
           (setTimeout(resolve, RETRY_DELAY_MS) as { unref?: () => void }).unref?.(),
         );

@@ -178,7 +178,9 @@ export async function listFailureGroups(projectId: string, scan = 200): Promise<
   return [...groups.values()].sort((a, b) => b.lastSeen.getTime() - a.lastSeen.getTime());
 }
 
-/** When each project last received a trace (its latest span start); projects with none are absent. */
+/**
+ * When each project last received a trace (its latest span start); projects with none are absent.
+ */
 export async function lastTraceTimes(projectIds: string[]): Promise<Map<string, Date>> {
   if (projectIds.length === 0) return new Map();
   const rows = await prisma.span.groupBy({

@@ -6,7 +6,10 @@
 import { expect, test, type Browser } from "@playwright/test";
 import { state } from "./helpers";
 
-/** Signs up a fresh account in a new browser (its own cookies), so these tests never lock the shared e2e user. */
+/**
+ * Signs up a fresh account in a new browser (its own cookies), so these tests never lock the shared
+ * e2e user.
+ */
 async function freshAccount(browser: Browser, email: string, password: string) {
   const page = await (await browser.newContext()).newPage();
   await page.goto(`${state.dashboard}/signup`);

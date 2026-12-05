@@ -44,7 +44,9 @@ export const DOCS: readonly DocPage[] = [
   },
 ];
 
-/** The pages before and after `href` in reading order (null at either end, or for an unknown page). */
+/**
+ * The pages before and after `href` in reading order (null at either end, or for an unknown page).
+ */
 export function docNeighbours(href: string): { prev: DocPage | null; next: DocPage | null } {
   const i = DOCS.findIndex((d) => d.href === href);
   if (i === -1) return { prev: null, next: null };

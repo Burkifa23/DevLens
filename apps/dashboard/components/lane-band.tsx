@@ -13,7 +13,9 @@ export const LANE_LABEL: Record<Lane, string> = {
   database: "Database",
 };
 
-/** The React Flow node type for a lane background (registered as `nodeTypes={{ lane: LaneBand }}`). */
+/**
+ * The React Flow node type for a lane background (registered as `nodeTypes={{ lane: LaneBand }}`).
+ */
 export type LaneFlowNode = Node<{ lane: Lane }, "lane">;
 
 /**

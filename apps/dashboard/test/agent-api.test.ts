@@ -25,7 +25,10 @@ async function seedSpans(projectId: string, spans: StoredSpan[]) {
   });
 }
 
-/** Project A (failing registration trace + an ok trace) and project B (a different failing trace), each with a token. */
+/**
+ * Project A (failing registration trace + an ok trace) and project B (a different failing trace),
+ * each with a token.
+ */
 async function setup() {
   const owner = (await prisma.user.create({ data: { email: "a@test.dev", passwordHash: "x" } })).id;
   const { project: a } = await createProject(owner, "A", [], REPO);

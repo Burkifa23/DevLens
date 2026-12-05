@@ -28,7 +28,10 @@ const PUBLIC_PAGES = [
 
 const hex = (bytes: number) => randomBytes(bytes).toString("hex");
 
-/** Sends one failed trace (browser → server → database) with long, real-looking names, and returns its id. */
+/**
+ * Sends one failed trace (browser → server → database) with long, real-looking names, and returns
+ * its id.
+ */
 async function seedFailedTrace(page: Page): Promise<string> {
   const traceId = hex(16);
   const [root, http, db] = [hex(8), hex(8), hex(8)];

@@ -45,7 +45,9 @@ export type ConnectSteps = {
   browser?: { install: string; code: string };
 };
 
-/** The keys and address to fill in. The secret key is known only right after creating the project. */
+/**
+ * The keys and address to fill in. The secret key is known only right after creating the project.
+ */
 export type ConnectKeys = { origin: string; publicKey: string; secretKey?: string };
 
 const SECRET_PLACEHOLDER = "<your sk_ secret key>";
@@ -90,7 +92,10 @@ const res = await track("Submit registration", (fetch) => fetch("/api/register",
   };
 }
 
-/** The install, environment and run steps for `backend`, with the dashboard address and keys filled in. */
+/**
+ * The install, environment and run steps for `backend`, with the dashboard address and keys filled
+ * in.
+ */
 export function connectSteps(backend: BackendId, keys: ConnectKeys): ConnectSteps {
   const steps = otelSteps(backend, keys);
   return backend === "nextjs" ? steps : { ...steps, browser: browserStep(keys) };
@@ -182,7 +187,8 @@ export type LandingStep = {
  * the full list is in the dashboard and the docs.
  */
 export function landingSteps(backend: BackendId, origin: string): LandingStep[] {
-  // The same placeholder for every stack: the visitor has no keys yet (Keys & settings, after sign-up).
+  // The same placeholder for every stack: the visitor has no keys yet (Keys & settings, after
+  // sign-up).
   const steps = otelSteps(backend, {
     origin,
     publicKey: "<your pk_ public key>",

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { CodeBlock } from "@/components/code-block";
 import { ConnectBackend } from "@/components/connect-backend";
 
-// The snippet text and the code block moved to lib/snippets.ts and components/code-block.tsx (so the
-// "Connect a backend" picker can use them without an import cycle); re-exported for existing imports.
+// The snippet text and the code block moved to lib/snippets.ts and components/code-block.tsx (so
+// the "Connect a backend" picker can use them without an import cycle); re-exported for existing
+// imports.
 export {
   BROWSER_INIT_SNIPPET,
   envSnippet,
@@ -14,8 +15,9 @@ export { CodeBlock };
 
 /**
  * Shown on a new project's trace list instead of a bare "No traces yet": connect the app (the
- * "Connect a backend" picker, for Next.js or any OpenTelemetry language), then use it. The page around it keeps refreshing itself (`LiveRefresh`),
- * so step 3 needs no button: the list replaces the checklist as soon as a trace arrives.
+ * "Connect a backend" picker, for Next.js or any OpenTelemetry language), then use it. The page
+ * around it keeps refreshing itself (`LiveRefresh`), so step 3 needs no button: the list replaces
+ * the checklist as soon as a trace arrives.
  */
 export function FirstTraceChecklist({
   projectId,

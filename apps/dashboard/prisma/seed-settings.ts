@@ -1,6 +1,7 @@
 /**
  * Where the seeded "Demo" project expects its spans from, and which repository its source links
- * point at (Tasks 7 and 11). Read from the environment so the same seed works locally and in production:
+ * point at (Tasks 7 and 11). Read from the environment so the same seed works locally and in
+ * production:
  *
  * - `DEMO_ORIGIN`: the demo app's origin(s), comma-separated. Default `http://localhost:3001`.
  *   In production, the deployed demo's URL; otherwise the dashboard rejects every browser span.

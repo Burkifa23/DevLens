@@ -91,7 +91,8 @@ export function init(opts: InitOptions): void {
  * with what it throws, and the supplied `fetch` resolves/rejects as `fetch`
  * does. The root is `error` if `fn` throws or any of its requests failed.
  *
- * @example await track("Submit registration", (fetch) => fetch("/api/register", { method: "POST", body }))
+ * @example await track("Submit registration", (fetch) => fetch("/api/register", { method: "POST",
+ * body }))
  */
 export async function track<T>(name: string, fn: (fetch: FetchFn) => Promise<T>): Promise<T> {
   let root: ActiveSpan | undefined;

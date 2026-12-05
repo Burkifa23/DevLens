@@ -39,7 +39,8 @@ for (const fixture of FIXTURES) {
       .map((s) => ({ ...s, ingestSource: "server-secret" }));
     expect(trace.some((s) => s.kind === "http")).toBe(true);
 
-    // The verdict the trace page would show: broke at the database step, with the app's file somewhere on the path.
+    // The verdict the trace page would show: broke at the database step, with the app's file
+    // somewhere on the path.
     const verdict = verdictOf(trace)!;
     expect(verdict.name).toBe(failedDb!.name);
     expect(trace.some((s) => s.source?.file === fixture.file)).toBe(true);

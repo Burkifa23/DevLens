@@ -35,7 +35,10 @@ export async function sendVerification(
   return "sent";
 }
 
-/** Uses a confirm link: marks the link's own user as having proved their address. False if the link is invalid, expired or used. */
+/**
+ * Uses a confirm link: marks the link's own user as having proved their address. False if the link
+ * is invalid, expired or used.
+ */
 export async function confirmEmail(token: string): Promise<boolean> {
   const found = await consumeToken(token, "verify_email");
   if (!found) return false;

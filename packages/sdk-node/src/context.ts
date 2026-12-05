@@ -21,7 +21,9 @@ export interface DevLensConfig {
   secretKey: string;
   /** Folder that source paths are made relative to. Defaults to `process.cwd()`. */
   repoRoot?: string;
-  /** Deployed commit; added to every span so the dashboard can link to the exact source on GitHub. */
+  /**
+   * Deployed commit; added to every span so the dashboard can link to the exact source on GitHub.
+   */
   commitSha?: string;
   /** Injected for tests; defaults to the global `fetch`. */
   fetch?: typeof fetch;

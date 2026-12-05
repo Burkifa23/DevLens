@@ -28,7 +28,8 @@ export function CopyButton({
       await navigator.clipboard.writeText(value);
       setState("copied");
     } catch {
-      // Clipboard blocked (permissions, an insecure page): say so, so the text can be selected by hand.
+      // Clipboard blocked (permissions, an insecure page): say so, so the text can be selected by
+      // hand.
       setState("failed");
       onFailed?.(); // e.g. unfold the text, so it can be selected by hand
     }

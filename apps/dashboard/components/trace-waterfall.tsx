@@ -27,7 +27,9 @@ export function TraceWaterfall({
   spans: StoredSpan[];
   selected: Set<string>;
   onSelect: (id: string, additive: boolean) => void;
-  /** In Walk-through mode: each step's number and the current step, so the timeline follows along. */
+  /**
+   * In Walk-through mode: each step's number and the current step, so the timeline follows along.
+   */
   walk?: { currentId: string | null; stepOf: Map<string, number> } | null;
 }) {
   const rows = useMemo(() => toWaterfall(spans), [spans]);

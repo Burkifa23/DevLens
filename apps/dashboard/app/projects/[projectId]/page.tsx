@@ -74,7 +74,8 @@ export default async function TraceListPage({
     ),
   );
   const filtered = filters.onlyErrors || filters.q !== "" || filters.before !== undefined;
-  // A full page means there may be older traces; an empty "Older" page then just shows the empty state.
+  // A full page means there may be older traces; an empty "Older" page then just shows the empty
+  // state.
   const last = traces.at(-1);
   const olderHref =
     traces.length === PAGE_SIZE && last
@@ -124,7 +125,10 @@ export default async function TraceListPage({
   );
 }
 
-/** Shown when there are no rows: either nothing has been recorded yet, or nothing matches the filters. */
+/**
+ * Shown when there are no rows: either nothing has been recorded yet, or nothing matches the
+ * filters.
+ */
 function EmptyState({
   projectId,
   publicKey,
@@ -165,7 +169,9 @@ const VIEWS: Array<{
   { key: "grouped", label: "By failure", filters: { onlyErrors: false, grouped: true } },
 ];
 
-/** Breadcrumb, title, live updates, settings link, the view switch and search: shared by every view. */
+/**
+ * Breadcrumb, title, live updates, settings link, the view switch and search: shared by every view.
+ */
 function ListTop({
   project,
   filters,

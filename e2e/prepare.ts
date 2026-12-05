@@ -54,7 +54,8 @@ async function main() {
     "bcryptjs",
   ) as typeof import("bcryptjs");
 
-  // The dashboard writes account emails here instead of sending them (EMAIL_OUTBOX_DIR); start empty.
+  // The dashboard writes account emails here instead of sending them (EMAIL_OUTBOX_DIR); start
+  // empty.
   rmSync(path.join(__dirname, ".email-outbox"), { recursive: true, force: true });
   try {
     await prisma.$executeRaw`TRUNCATE TABLE "Span", "Project", "User" CASCADE`;

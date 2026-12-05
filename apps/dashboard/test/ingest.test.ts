@@ -159,7 +159,8 @@ test("CORS: allowed origin is echoed with Vary, never a wildcard", async () => {
   const ok = await handleIngest(post({ key: pk, spans: [browserSpan] }, ORIGIN));
   expect(ok.headers.get("access-control-allow-origin")).toBe(ORIGIN);
   expect(ok.headers.get("vary")).toBe("Origin");
-  // Errors after the origin was accepted still carry the header, so the browser SDK can read the status.
+  // Errors after the origin was accepted still carry the header, so the browser SDK can read the
+  // status.
   const wrongKind = await handleIngest(
     post({ key: pk, spans: [{ ...browserSpan, kind: "http" }] }, ORIGIN),
   );

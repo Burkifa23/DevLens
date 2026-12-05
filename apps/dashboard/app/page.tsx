@@ -45,9 +45,10 @@ const HOW_IT_WORKS = [
 /**
  * Home page. The hero says what DevLens does and shows it: the real explorer on a sample failing
  * trace (the same one as /demo), fully interactive, with its walk-through replaying on a loop
- * until the visitor clicks anything or presses Stop (never under reduced motion). Signed-out visitors get two paths side by side:
- * "Try the demo" (no account) and "Use it on your project" (sign up). Signed-in users get a
- * link to their projects instead. "Ask your agent" copies a setup request for an AI agent.
+ * until the visitor clicks anything or presses Stop (never under reduced motion). Signed-out
+ * visitors get two paths side by side: "Try the demo" (no account) and "Use it on your project"
+ * (sign up). Signed-in users get a link to their projects instead. "Ask your agent" copies a setup
+ * request for an AI agent.
  *
  * Below: how it works, the real setup for each stack (Connect your stack), and the MCP server
  * that lets an agent fetch failures itself (Hand it to your agent).
@@ -129,7 +130,10 @@ export default async function Home() {
   );
 }
 
-/** Frontends and databases, listed under the stack picker (which covers the backends). Names are text; logos are decorative. */
+/**
+ * Frontends and databases, listed under the stack picker (which covers the backends). Names are
+ * text; logos are decorative.
+ */
 const ALSO_WORKS_WITH: Array<{
   layer: string;
   items: Array<{ slug: StackSlug; name: string }>;

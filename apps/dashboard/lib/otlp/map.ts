@@ -6,7 +6,10 @@ import type { OtlpAttributes, OtlpSpan, OtlpTracesRequest, OtlpValue } from "@/l
 const SPAN_KIND_SERVER = 2;
 const STATUS_CODE_ERROR = 2;
 
-/** The first of `keys` present in `attrs`: semantic conventions renamed attributes over time, so both names are read. */
+/**
+ * The first of `keys` present in `attrs`: semantic conventions renamed attributes over time, so
+ * both names are read.
+ */
 function attr(attrs: OtlpAttributes, ...keys: string[]): OtlpValue | undefined {
   for (const key of keys) if (attrs[key] !== undefined && attrs[key] !== null) return attrs[key];
   return undefined;
@@ -22,16 +25,25 @@ const int = (v: OtlpValue | undefined): number | undefined => {
 /** A URL path without query string or fragment (the sanitizer strips them again on the way in). */
 const pathOnly = (path: string): string => path.split(/[?#]/)[0]!;
 
-/** The DevLens kind: database if it names a database system, http if it names an HTTP method, else function. Never browser. */
+/**
+ * The DevLens kind: database if it names a database system, http if it names an HTTP method, else
+ * function. Never browser.
+ */
 function kindOf(span: OtlpSpan): Span["kind"] {
   if (attr(span.attributes, "db.system.name", "db.system") !== undefined) return "database";
   if (attr(span.attributes, "http.request.method", "http.method") !== undefined) return "http";
   return "function";
 }
 
-/** The statements DevLens reads an operation and a table from; anything else (PRAGMA, CALL, …) gives neither. */
+/**
+ * The statements DevLens reads an operation and a table from; anything else (PRAGMA, CALL, …) gives
+ * neither.
+ */
 const DML = /^\s*(SELECT|INSERT|UPDATE|DELETE)\b/i;
-/** The table after INSERT INTO / UPDATE / DELETE FROM / FROM, unquoted, schema dropped: `"public"."accounts"` → accounts. */
+/**
+ * The table after INSERT INTO / UPDATE / DELETE FROM / FROM, unquoted, schema dropped:
+ * `"public"."accounts"` → accounts.
+ */
 const TABLE =
   /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|FROM)\s+((?:[`"[]?\w+[`"\]]?\.)*[`"[]?\w+[`"\]]?)/i;
 
@@ -82,29 +94,36 @@ const firstLine = (text: string | undefined): string | undefined =>
 /** The longest error message stored (the span schema's limit). */
 const MAX_MESSAGE = 8000;
 
-/** Messages that are SQL errors, whose quoted parts are values (H2: VALUES ( 'a@b.c' ), MySQL: Duplicate entry 'a@b.c'). */
+/**
+ * Messages that are SQL errors, whose quoted parts are values (H2: VALUES ( 'a@b.c' ), MySQL:
+ * Duplicate entry 'a@b.c').
+ */
 const SQL_ERROR = /\b(SQL|VALUES|Duplicate entry|constraint)\b/i;
 
 /**
  * Hides single-quoted literals ('a@b.c' → '…') in a database span's message, or in any message
- * that reads like a SQL error, and double-quoted ones right after a colon (Postgres's style). Some drivers put the submitted value in the first line, which
- * `firstLine` keeps. Other messages keep their quotes ("KeyError: 'email'" names a key, not a value).
+ * that reads like a SQL error, and double-quoted ones right after a colon (Postgres's style). Some
+ * drivers put the submitted value in the first line, which `firstLine` keeps. Other messages keep
+ * their quotes ("KeyError: 'email'" names a key, not a value).
  */
 function hideSqlValues(message: string | undefined, database: boolean): string | undefined {
   if (!message || !(database || SQL_ERROR.test(message))) return message;
   return (
     message
       .replace(/'(?:[^'\\]|\\.|'')*'/g, "'…'")
-      // Postgres quotes a rejected value after a colon (invalid input syntax for type integer: "abc");
-      // a quoted name after a word (constraint "users_email_key") is kept, and so is quoted SQL text
-      // (H2's "… VALUES ( '…' )"), whose values the line above already hid.
+      // Postgres quotes a rejected value after a colon (invalid input syntax for type integer:
+      // "abc"); a quoted name after a word (constraint "users_email_key") is kept, and so is quoted
+      // SQL text (H2's "… VALUES ( '…' )"), whose values the line above already hid.
       .replace(/(:\s*)"((?:[^"\\]|\\.)*)"/g, (whole, colon: string, inner: string) =>
         inner.includes("'") ? whole : `${colon}"…"`,
       )
   );
 }
 
-/** "Type: message" from the first exception event, else the status message (first lines only), else nothing. */
+/**
+ * "Type: message" from the first exception event, else the status message (first lines only), else
+ * nothing.
+ */
 function errorMessageOf(span: OtlpSpan): string | undefined {
   // Cut to the stored maximum *before* any regex runs, so the work is bounded.
   const capped = (v: OtlpValue | undefined) => str(v)?.slice(0, MAX_MESSAGE);
@@ -118,7 +137,10 @@ function errorMessageOf(span: OtlpSpan): string | undefined {
   return firstLine(capped(span.status.message));
 }
 
-/** `code.file.path`/`code.line.number` (or the older `code.filepath`/`code.lineno`), else the exception's stack trace. */
+/**
+ * `code.file.path`/`code.line.number` (or the older `code.filepath`/`code.lineno`), else the
+ * exception's stack trace.
+ */
 function sourceOf(span: OtlpSpan, repoRoot: string | undefined): Span["source"] {
   const file = str(attr(span.attributes, "code.file.path", "code.filepath"));
   const line = int(attr(span.attributes, "code.line.number", "code.lineno"));
@@ -133,14 +155,22 @@ function sourceOf(span: OtlpSpan, repoRoot: string | undefined): Span["source"] 
   return stack ? sourceFromStacktrace(stack, repoRoot) : undefined;
 }
 
-/** Nanoseconds per millisecond, and zero, as BigInt (the dashboard targets ES2017, so no `1n` literals). */
+/**
+ * Nanoseconds per millisecond, and zero, as BigInt (the dashboard targets ES2017, so no `1n`
+ * literals).
+ */
 const NS_PER_MS = BigInt(1_000_000);
 const ZERO = BigInt(0);
-/** Limits that keep a span storable: JS Date's range, and Postgres `integer` for the duration and line. */
+/**
+ * Limits that keep a span storable: JS Date's range, and Postgres `integer` for the duration and
+ * line.
+ */
 const MAX_DATE_MS = BigInt(8_640_000_000_000_000);
 const MAX_INT = 2_147_483_647;
 
-/** ISO time of a nanosecond timestamp, at millisecond precision (exact: BigInt, no float rounding). */
+/**
+ * ISO time of a nanosecond timestamp, at millisecond precision (exact: BigInt, no float rounding).
+ */
 const isoOfNanos = (nanos: bigint): string => new Date(Number(nanos / NS_PER_MS)).toISOString();
 
 /** Converts one OTLP span, or returns null when it can't be mapped without guessing. */

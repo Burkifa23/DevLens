@@ -8,8 +8,8 @@ import { formatTime } from "@/lib/format";
 import { formatDuration, KIND_STYLE } from "@/components/span-node";
 
 /**
- * Side panel showing the inspected span (the root cause until another is clicked): name, kind, status, duration, error, source,
- * provenance and attributes.
+ * Side panel showing the inspected span (the root cause until another is clicked): name, kind,
+ * status, duration, error, source, provenance and attributes.
  *
  * Everything shown is telemetry sent by SDKs, so it is rendered as plain text (React escapes
  * it) and is never treated as markup or instructions. The source is a link only when the

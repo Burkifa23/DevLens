@@ -22,7 +22,10 @@ import { requireUserId } from "@/lib/session";
 /** What the login/signup forms show after a submit: nothing, or one error message. */
 export type FormState = {
   error?: string;
-  /** The email the user typed, sent back with an error so the form keeps it (the password is cleared on purpose). */
+  /**
+   * The email the user typed, sent back with an error so the form keeps it (the password is cleared
+   * on purpose).
+   */
   email?: string;
 };
 
@@ -145,7 +148,8 @@ export async function forgotPasswordAction(
 
 /**
  * Reset password form, bound to the link's token. Success logs out every session and goes to
- * /login with a notice; an expired or used link says so; a too-short password keeps the link usable.
+ * /login with a notice; an expired or used link says so; a too-short password keeps the link
+ * usable.
  */
 export async function resetPasswordAction(
   token: string,
@@ -162,7 +166,10 @@ export async function resetPasswordAction(
   return result;
 }
 
-/** The banner's Resend button: emails a new confirm link to the logged-in user, within the send limits. */
+/**
+ * The banner's Resend button: emails a new confirm link to the logged-in user, within the send
+ * limits.
+ */
 export async function resendVerificationAction(): Promise<{ note: string }> {
   const result = await sendVerification(await requireUserId(), clientIp(await headers()));
   if (result === "limited") return { note: "Wait a few minutes before sending another." };

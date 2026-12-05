@@ -59,7 +59,8 @@ export async function handleOtlpIngest(req: Request): Promise<Response> {
   let bytes: Uint8Array = received;
   if (encoding === "gzip") {
     try {
-      // The 1 MiB limit applies after decompression too, so a small "zip bomb" can't expand in memory.
+      // The 1 MiB limit applies after decompression too, so a small "zip bomb" can't expand in
+      // memory.
       bytes = gunzipSync(received, { maxOutputLength: MAX_BODY_BYTES });
     } catch (err) {
       if (err instanceof RangeError)

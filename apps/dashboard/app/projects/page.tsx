@@ -79,7 +79,10 @@ export default async function ProjectsPage() {
   );
 }
 
-/** "3 failed in 24 h" as a red chip (the same chip as "Failed" in the trace list), or a quiet "No failures in 24 h". */
+/**
+ * "3 failed in 24 h" as a red chip (the same chip as "Failed" in the trace list), or a quiet "No
+ * failures in 24 h".
+ */
 function FailedRecently({ count }: { count: number }) {
   return count > 0 ? (
     <span className="rounded-md bg-status-error/15 px-1.5 py-0.5 text-xs font-medium text-status-error">

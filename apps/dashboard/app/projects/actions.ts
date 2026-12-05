@@ -10,10 +10,15 @@ import {
 import { createReadToken, revokeReadToken } from "@/lib/read-token";
 import { requireUserId } from "@/lib/session";
 
-/** What the create-project form shows: an error, or the new keys (the secret one only this once). */
+/**
+ * What the create-project form shows: an error, or the new keys (the secret one only this once).
+ */
 export type CreateProjectState = {
   error?: string;
-  /** What the user typed, sent back with an error so React's post-submit form reset doesn't erase it. */
+  /**
+   * What the user typed, sent back with an error so React's post-submit form reset doesn't erase
+   * it.
+   */
   values?: { name: string; origins: string; repoUrl: string };
   created?: { id: string; name: string; publicKey: string; secretKey: string };
 };

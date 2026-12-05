@@ -40,7 +40,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ traceId:
   );
   // Where this trace lives in the dashboard, so the agent can link the user to the graph. A header,
   // not a body field, so the body stays identical to the dashboard's own export. A path, not a URL:
-  // behind a proxy this server can't be sure of its public address; the MCP server prefixes DEVLENS_URL.
+  // behind a proxy this server can't be sure of its public address; the MCP server prefixes
+  // DEVLENS_URL.
   res.headers.set("X-DevLens-Trace-Path", `/projects/${auth.projectId}/traces/${traceId}`);
   return res;
 }

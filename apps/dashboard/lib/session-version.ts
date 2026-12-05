@@ -8,7 +8,8 @@ import { prisma } from "@/lib/db";
  */
 
 /**
- * Whether a session cookie for `userId` carrying `version` is still valid (false for a deleted user).
+ * Whether a session cookie for `userId` carrying `version` is still valid (false for a deleted
+ * user).
  *
  * Wrapped in React's `cache`, so one page render asks the database once however many times it
  * calls `auth()` (`requireUserId`, the page, the header). The proxy (`proxy.ts`) runs before the

@@ -91,7 +91,8 @@ describe("frames in bundled code are mapped back through their source maps", () 
     mkdirSync(chunks, { recursive: true });
     const load = createRequire(import.meta.url);
 
-    // Generated line 3 -> services/registration.ts line 14 (VLQ "AAaA": line +13). Lines 1-2 are unmapped glue.
+    // Generated line 3 -> services/registration.ts line 14 (VLQ "AAaA": line +13). Lines 1-2 are
+    // unmapped glue.
     chunk = path.join(chunks, "[root-of-the-server]__abc._.js");
     writeFileSync(
       chunk,
@@ -140,8 +141,8 @@ describe("frames in bundled code are mapped back through their source maps", () 
 
   test("hot-reloaded modules (sourceURL ending in ?id=) use their own map, not the chunk file's", () => {
     setRepoRoot(root);
-    // Turbopack's dev runtime evals each updated module with `//# sourceURL=<chunk URL>?<module id>`
-    // and that module's own inline map. Generated line 1 -> line 20 (VLQ "AAmBA": line +19).
+    // Turbopack's dev runtime evals each updated module with `//# sourceURL=<chunk URL>?<module
+    // id>` and that module's own inline map. Generated line 1 -> line 20 (VLQ "AAmBA": line +19).
     const sourceURL = `${pathToFileURL(chunk).href}?id=7`;
     const original = pathToFileURL(path.join(root, "apps/demo/services/registration.ts")).href;
     (0, eval)(

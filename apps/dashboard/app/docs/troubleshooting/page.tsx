@@ -5,7 +5,9 @@ import { DocPage, H2 } from "@/components/doc-page";
 
 export const metadata: Metadata = docMetadata("/docs/troubleshooting");
 
-/** /docs/troubleshooting: the problems people actually hit, each with how to check and how to fix. */
+/**
+ * /docs/troubleshooting: the problems people actually hit, each with how to check and how to fix.
+ */
 export default function Troubleshooting() {
   return (
     <DocPage

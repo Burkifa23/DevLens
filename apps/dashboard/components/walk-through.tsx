@@ -73,7 +73,10 @@ export function WalkThrough({
   endAction?: React.ReactNode;
   /** Replay (plays the steps by itself) or Stop while it plays: owned by the explorer. */
   replay?: { playing: boolean; onToggle: () => void };
-  /** Span id → a line of recorded evidence for that step ("Database · 113 ms · P2002 · registration.ts:14"). */
+  /**
+   * Span id → a line of recorded evidence for that step ("Database · 113 ms · P2002 ·
+   * registration.ts:14").
+   */
   facts?: Record<string, string>;
 }) {
   const step = steps[index];

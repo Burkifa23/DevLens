@@ -79,7 +79,8 @@ test("preserves server-derived provenance and does not mutate input", () => {
 });
 
 // A name the schema rejects would make ingest refuse the whole batch (up to 100 spans of other
-// traces too), so the sanitizer, which both SDKs run before sending, must always leave a valid name.
+// traces too), so the sanitizer, which both SDKs run before sending, must always leave a valid
+// name.
 test("names are cut to the schema's 200 characters, so one long fetch URL can't sink a batch", () => {
   const clean = sanitizeSpan({ ...validSpan, name: "fetch GET /" + "x".repeat(250) });
   expect(clean.name).toHaveLength(200);

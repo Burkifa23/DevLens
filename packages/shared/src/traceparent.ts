@@ -11,7 +11,8 @@
 function randomHex(bytes: number): string {
   const buf = crypto.getRandomValues(new Uint8Array(bytes));
   return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
-  // ponytail: an all-zero result (invalid per W3C) has probability 2^-64 or less; not worth a retry loop.
+  // ponytail: an all-zero result (invalid per W3C) has probability 2^-64 or less; not worth a retry
+  // loop.
 }
 
 /** New 32-hex-char trace id (16 random bytes). */

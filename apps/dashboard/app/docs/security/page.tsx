@@ -4,7 +4,10 @@ import { DocPage, H2 } from "@/components/doc-page";
 
 export const metadata: Metadata = docMetadata("/docs/security");
 
-/** /docs/security: the three credentials, what is stored and never stored, limits, and honest caveats. */
+/**
+ * /docs/security: the three credentials, what is stored and never stored, limits, and honest
+ * caveats.
+ */
 export default function Security() {
   return (
     <DocPage

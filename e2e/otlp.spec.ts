@@ -28,7 +28,8 @@ test("browser SDK + an OpenTelemetry Python backend make one trace with its root
   await loginToDashboard(page);
   await page.getByRole("link", { name: /Demo/ }).click();
   await page.getByRole("link", { name: "Failed only" }).click();
-  // Browser spans arrive about 2 s after the action, Python's within a second; the list refreshes itself.
+  // Browser spans arrive about 2 s after the action, Python's within a second; the list refreshes
+  // itself.
   const row = page
     .getByRole("table")
     .getByRole("row")

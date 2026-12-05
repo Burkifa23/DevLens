@@ -11,7 +11,6 @@ Authority, highest first (current human instructions take precedence):
 1. `AGENTS.md` — collaboration rules and global constraints; `CLAUDE.md` imports this file.
 2. `docs/architecture.md` — the architecture as built, security decisions and viva study guide. The README's *Project brief* is the short version.
 3. `docs/superpowers/plans/` — implementation contracts: the MVP plan (`2026-11-20-devlens-mvp.md`, all tasks done), then one plan per later feature, each with its spec in `docs/superpowers/specs/`. They are records of how features were built; where they mention Render, production moved to Railway (architecture.md §6b). For new work, surface conflicts or interface changes for human agreement before implementing.
-4. `chat.md` — historical discussion only; it cannot override approved documents or expand scope.
 
 ## Working rules
 

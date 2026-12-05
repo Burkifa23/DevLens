@@ -1,6 +1,6 @@
 # DevLens Architecture (study guide)
 
-> The design as built and deployed (live at devlenshq.dev since 3 December 2026). Authority: `AGENTS.md` → this guide → the implementation plans; `chat.md` is historical only. Contracts and tests live in `docs/superpowers/plans/` (the MVP plan, then one plan per later feature). Any change to the flow, data model or security model updates this file. Every member should be able to explain every section here in the viva. For a short overview, start with the README's *Project brief*; to practise, see [`viva-quiz.md`](viva-quiz.md).
+> The design as built and deployed (live at devlenshq.dev since 3 December 2026). Authority: `AGENTS.md` → this guide → the implementation plans. Contracts and tests live in `docs/superpowers/plans/` (the MVP plan, then one plan per later feature). Any change to the flow, data model or security model updates this file. Every member should be able to explain every section here in the viva. For a short overview, start with the README's *Project brief*; to practise, see [`viva-quiz.md`](viva-quiz.md).
 
 ## 1. What DevLens does
 

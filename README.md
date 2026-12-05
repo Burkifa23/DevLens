@@ -106,7 +106,6 @@ What each non-code file at the edges of the repository is for. JSON files can't 
 | `LICENSE`, `packages/*/LICENSE` | MIT licence, for the repository and each published package. |
 | `AGENTS.md`, `CLAUDE.md`, `apps/*/AGENTS.md` | Instructions for AI coding agents working in the repo (the apps' files are added by Next.js). |
 | `.claude/launch.json` | Launch settings an AI coding tool uses to start the apps locally (dev and production modes). |
-| `chat.md` | The original design discussion, kept as history; it is not a specification, and later decisions override it. |
 | `e2e/fixtures/` | Test-only apps for the end-to-end suite: a page and API on other origins, and a small Python Flask app instrumented with OpenTelemetry. |
 
 ## Local setup

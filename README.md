@@ -2,13 +2,54 @@
 
 DevLens follows a failure from the click to the database. It traces each request from the browser through your server to the database query, draws it as an interactive graph that points at the step that broke, and hands that evidence to your AI coding agent: copied as a Markdown prompt, downloaded as JSON, or fetched by the agent itself through the DevLens MCP server.
 
-- **Live:** [devlenshq.dev](https://devlenshq.dev) (dashboard) and [demo.devlenshq.dev](https://demo.devlenshq.dev) (the instrumented demo app), once deployed. Until then, run it locally (below).
+- **Live:** [devlenshq.dev](https://devlenshq.dev) (dashboard) and [demo.devlenshq.dev](https://demo.devlenshq.dev) (the instrumented demo app). To run it yourself, see Local setup below.
 - **Works with:**
   - Next.js through the DevLens SDKs;
   - any other backend (Python, Java/Kotlin, .NET, Node.js, PHP, Go, Ruby) through OpenTelemetry;
   - any web frontend through the browser SDK.
 - **Packages on npm:** [`@devlenshq/sdk-browser`](https://www.npmjs.com/package/@devlenshq/sdk-browser), [`@devlenshq/sdk-node`](https://www.npmjs.com/package/@devlenshq/sdk-node), [`@devlenshq/mcp`](https://www.npmjs.com/package/@devlenshq/mcp). MIT licensed.
-- **Design, security model and viva study guide:** [`docs/architecture.md`](docs/architecture.md). Implementation contracts: [`docs/superpowers/plans/2026-11-20-devlens-mvp.md`](docs/superpowers/plans/2026-11-20-devlens-mvp.md).
+- **Design, security model and viva study guide:** [`docs/architecture.md`](docs/architecture.md). Quiz yourself with an agent: [`docs/viva-quiz.md`](docs/viva-quiz.md). Implementation contracts: [`docs/superpowers/plans/2026-11-20-devlens-mvp.md`](docs/superpowers/plans/2026-11-20-devlens-mvp.md).
+
+## Project brief
+
+**What it is.** A full-stack web application plus three npm packages. A developer adds the DevLens SDKs to their own app. When a user action fails, DevLens shows the whole failing path in one interactive graph (browser → server → database), points at the step that broke with its `file:line`, and exports that evidence for an AI coding agent.
+
+**Technology stack.**
+- **Language:** TypeScript everywhere: SDKs, API and UI share one language and one `Span` type.
+- **Framework:** Next.js 16 (App Router, React 19 server components, server actions, route handlers), on Node.js 22.
+- **Database:** PostgreSQL 16 through Prisma 7 (Neon in production).
+- **UI:** Tailwind CSS 4, shadcn/ui on Base UI, and React Flow (`@xyflow/react`) for the graph.
+- **Auth:** Auth.js (next-auth v5) with email + password (bcrypt) and GitHub OAuth; signed JWT session cookies.
+- **Validation:** zod schemas at every trust boundary.
+- **Email:** Resend.
+- **Tests:** Vitest (unit and integration against a real Postgres) and Playwright (end to end), run by GitHub Actions on every push.
+
+**Architecture.**
+- A **pnpm monorepo** with two apps and four packages. The shared package is the contract: the span schema, the `traceparent` helpers and the sanitizer.
+- Two SDKs record spans in the instrumented app. The browser SDK uses the public key; the Node SDK uses the secret key.
+- The W3C `traceparent` header joins the browser's half of a trace to the server's half.
+- Both SDKs send spans to the dashboard's ingest API. The ingest API validates each request, checks the key and origin, rate-limits, sanitizes and stores.
+- The dashboard server derives traces from stored spans when you look at them (there is no Trace table). It draws them with React Flow and builds the AI export on the server.
+- The MCP server lets a coding agent fetch the same export itself with a read-only token.
+
+**Deployment.**
+- Two long-running Node services on Railway: the dashboard at devlenshq.dev and the demo app at demo.devlenshq.dev. They are not serverless, because the SDK sends spans after the response and a frozen function would lose them.
+- Each app has its own Postgres database on Neon. Migrations run as Railway's pre-deploy step.
+- DNS is on Cloudflare; email is sent by Resend; uptime is monitored on `/api/health`.
+- The SDKs and the MCP server are published to npm as `@devlenshq/*`.
+
+**Data persistence.**
+- Everything is stored server-side in PostgreSQL: users, emailed-link tokens, projects and spans. The browser keeps only two small UI flags: whether keyboard shortcuts are on (`localStorage`) and whether a trace's graph has already been drawn in this tab (`sessionStorage`).
+- Secrets are stored only as hashes: bcrypt for passwords, SHA-256 for secret keys, read tokens and emailed links.
+- Spans keep only allowlisted, sanitized fields; query arguments and request bodies are never stored.
+
+**Structure and maintainability.**
+- **One responsibility per package.** Shared types and rules live in `packages/shared`, so the SDKs and the dashboard can't drift apart.
+- **Pure logic is separate from pages.** Most logic sits in plain functions under `apps/dashboard/lib/` (graph building, AI context, ingest), which are unit-tested without a browser or React.
+- **Explained in place.** Every exported function has a doc comment saying what it does and why. Each folder has a README with *How it works*, *Key files* and *Viva questions*, and [`docs/architecture.md`](docs/architecture.md) records the design decisions.
+- **Checked on every push.** Prettier (100-character lines), ESLint, strict TypeScript and CI keep it consistent.
+
+**Studying for the viva:** [`docs/viva-quiz.md`](docs/viva-quiz.md) shows how to have your own AI agent quiz you on this codebase.
 
 ## Architecture
 

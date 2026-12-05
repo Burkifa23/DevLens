@@ -4,8 +4,8 @@
  *
  * 600/minute is a conservative demo default, not a measured production capacity.
  *
- * ponytail: in-memory, single instance only; move to Postgres/Redis if horizontally scaled.
- * (Two server instances would each allow 600, and a restart resets the counts.)
+ * Deliberate shortcut: in-memory, single instance only; move to Postgres/Redis if horizontally
+ * scaled. (Two server instances would each allow 600, and a restart resets the counts.)
  */
 export const SPANS_PER_MINUTE = 600;
 const WINDOW_MS = 60_000;
@@ -26,10 +26,12 @@ let lastSweep = 0;
 export function allowSpans(projectId: string, count: number, now: number = Date.now()): boolean {
   sweepIdle(now);
   let entry = windows.get(projectId);
+  // A fixed window: the first request after 60 s starts a fresh window with a count of zero.
   if (!entry || now - entry.windowStart >= WINDOW_MS) {
     entry = { windowStart: now, count: 0 };
     windows.set(projectId, entry);
   }
+  // The whole batch must fit; a refused batch isn't counted (see above).
   if (entry.count + count > SPANS_PER_MINUTE) return false;
   entry.count += count;
   return true;

@@ -31,7 +31,8 @@ test("settings: edit origins and the repo, and replace a lost secret key", async
   await expect(page.getByText("Invalid repository URL")).toBeVisible();
 
   await page.getByRole("button", { name: "Replace secret key" }).click();
-  await expect(page.getByText("will stop working immediately")).toBeVisible(); // says what happens first
+  // Says what happens first.
+  await expect(page.getByText("will stop working immediately")).toBeVisible();
   await page.getByRole("button", { name: "Replace the secret key" }).click();
   await expect(page.getByText(/sk_[0-9a-f]{32}/)).toBeVisible();
 });

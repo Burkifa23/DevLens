@@ -73,9 +73,10 @@ export async function createProject(
   const repo = repoUrl?.trim() || undefined;
   if (repo && !GITHUB_REPO.test(repo)) throw new ProjectInputError("Invalid repository URL");
 
+  // 16 random bytes = 128 bits from the OS's secure generator, written as 32 hex characters.
   const secretKey = `sk_${randomBytes(16).toString("hex")}`;
-  // ponytail: a key collision (2^-96 or less) would fail the unique index and surface as an error;
-  // no retry loop.
+  // Deliberate shortcut: a key collision (2^-96 or less) would fail the unique index and surface as
+  // an error; no retry loop.
   const project = await prisma.project.create({
     data: {
       ownerId,
@@ -134,6 +135,8 @@ export async function rotateSecretKey(userId: string, projectId: string): Promis
  * another user's project or spans by changing the id in the URL.
  */
 export function getOwnedProject(userId: string, projectId: string): Promise<Project | null> {
+  // Both conditions in one query: a project that doesn't exist and one owned by someone else give
+  // the same null, so the caller answers 404 for both and reveals nothing.
   return prisma.project.findFirst({ where: { id: projectId, ownerId: userId } });
 }
 

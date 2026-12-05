@@ -112,8 +112,10 @@ test("rejects unknown key, bad schema, oversize, flood", async () => {
   expect((await handleIngest(post({ key: sk, spans: [{ ...span, id: "xyz" }] }))).status).toBe(400);
   expect((await handleIngest(rawPost("x".repeat(5_000_000)))).status).toBe(413);
   expect((await handleIngest(post({ key: sk, spans: manySpans(500) }))).status).toBe(202);
-  expect((await handleIngest(post({ key: sk, spans: manySpans(200) }))).status).toBe(429); // 700 > 600/min
-  expect((await handleIngest(post({ key: sk, spans: manySpans(100) }))).status).toBe(202); // exactly 600
+  // 700 > 600/min.
+  expect((await handleIngest(post({ key: sk, spans: manySpans(200) }))).status).toBe(429);
+  // Exactly 600.
+  expect((await handleIngest(post({ key: sk, spans: manySpans(100) }))).status).toBe(202);
 });
 
 test("413 does not trust Content-Length: a streamed body is cut off at 1 MiB", async () => {

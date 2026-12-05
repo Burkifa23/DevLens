@@ -36,6 +36,7 @@ export const githubLoginEnabled = Boolean(
  * called from server actions; `handlers` serve `/api/auth/*`.
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  // Seconds: a session lasts 7 days, and its cookie is re-issued at most once a day while in use.
   session: { strategy: "jwt", maxAge: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
   pages: { signIn: "/login", error: "/login" },
   // Railway runs the app behind its own proxy, so trust its Host header.
@@ -59,6 +60,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     /** GitHub: allow the login only with a verified primary email, and remember it for `jwt`. */
     async signIn({ user, account }) {
       if (account?.provider !== "github") return true;
+      // The profile's public email may be missing or unverified, so ask GitHub for the account's
+      // email list and keep only a verified primary one.
       const emails = account.access_token ? await fetchGitHubEmails(account.access_token) : null;
       const email = emails ? pickVerifiedEmail(emails) : null;
       if (!email) return false; // shown on /login as "AccessDenied"
@@ -71,6 +74,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
      * current; if not (log out everywhere, or a deleted user), returning null ends the session.
      */
     async jwt({ token, user, account }) {
+      // `user` and `account` are only present at login; later requests only have the token.
       if (account?.provider === "github" && user?.email) {
         const dbUser = await findOrCreateGitHubUser(user.email);
         return { ...token, sub: dbUser.id, email: dbUser.email, sv: dbUser.sessionVersion };
@@ -81,6 +85,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           sub: user.id,
           sv: (user as { sessionVersion?: number }).sessionVersion ?? 0,
         };
+      // Every later request: an old sessionVersion means "Log out everywhere" was used (or the user
+      // was deleted), and returning null ends this session.
       if (
         !token.sub ||
         !(await sessionIsCurrent(token.sub, typeof token.sv === "number" ? token.sv : -1))

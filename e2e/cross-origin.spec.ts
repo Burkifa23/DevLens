@@ -84,7 +84,8 @@ test("a preflight that refuses traceparent is a browser-only network failure, no
 }) => {
   expect(await call(page, "Call denied API", `${state.fixtureApi}/deny`)).toBe("network-error");
   const hits = await apiLog(request, "/deny");
-  expect(hits.map((h) => h.method)).toEqual(["OPTIONS"]); // blocked by the browser, and no retry without the header
+  // Blocked by the browser, and no retry without the header.
+  expect(hits.map((h) => h.method)).toEqual(["OPTIONS"]);
 
   await loginToDashboard(page);
   await page.goto(
@@ -96,7 +97,8 @@ test("a preflight that refuses traceparent is a browser-only network failure, no
     .click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/traces\//);
   await expect(page.getByRole("main")).toContainText("Failed");
-  await expect(page.getByTestId("span-node")).toHaveCount(1); // only the root: the fetch span is the failure
+  // Only the root: the fetch span is the failure.
+  await expect(page.getByTestId("span-node")).toHaveCount(1);
   await expect(page.getByTestId("span-node-error")).toContainText("fetch GET");
 });
 

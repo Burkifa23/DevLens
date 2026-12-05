@@ -147,7 +147,8 @@ export function createExporter(opts: ExporterOptions): BrowserExporter {
         body,
         signal: controller.signal,
       });
-      request.catch(() => {}); // if the timeout wins the race, a late rejection must not go unhandled
+      // If the timeout wins the race, a late rejection must not go unhandled.
+      request.catch(() => {});
       const timedOut = new Promise<never>((_, reject) => {
         timeout = setTimeout(() => {
           controller.abort();

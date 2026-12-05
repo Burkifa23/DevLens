@@ -57,7 +57,8 @@ test("copy and download match the context endpoint, for the default export and a
   expect(jsonInPrompt(copied)).toEqual(expected);
   expect(await download(page)).toEqual(expected);
   expect(expected.failure.source).toContain("services/registration.ts");
-  expect(expected.spans.every((s: { ingestSource?: string }) => s.ingestSource)).toBe(true); // provenance kept
+  // Provenance kept.
+  expect(expected.spans.every((s: { ingestSource?: string }) => s.ingestSource)).toBe(true);
   expect(copied).not.toContain(email);
 
   // Clicking a span only inspects it: the export stays the failing path.

@@ -51,23 +51,31 @@ export async function listTraces(
   projectId: string,
   opts: ListTracesOptions,
 ): Promise<TraceSummary[]> {
+  // Clamped to 1–100 whatever the URL says, so one request can't ask for every row at once.
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
   const text = opts.q?.trim();
+  // "%text%" matches the text anywhere in a name; the user's own %, _ and \ are escaped first.
   const pattern = text ? `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
   const before = opts.before ?? null;
 
   return prisma.$queryRaw<TraceSummary[]>`
+    -- One row per trace: the spans are grouped by traceId and summarised.
     SELECT "traceId",
            -- Same rule as traceRoot (lib/trace-graph.ts): a parentless span first, then earliest.
-           (array_agg("name" ORDER BY "parentSpanId" IS NULL DESC, "startTime", "id"))[1] AS "rootName",
+           (array_agg("name"
+              ORDER BY "parentSpanId" IS NULL DESC, "startTime", "id"))[1] AS "rootName",
            min("startTime") AS "startTime",
+           -- From the first start to the last end (start + duration), in milliseconds.
            round(extract(epoch FROM max("startTime" + "durationMs" * interval '1 millisecond')
                                   - min("startTime")) * 1000)::int AS "durationMs",
            count(*)::int AS "spanCount",
+           -- bool_or: true if any span in the group failed, so one error marks the whole trace.
            bool_or("status" = 'error') AS "hasError"
     FROM "Span"
     WHERE "projectId" = ${projectId}
     GROUP BY "traceId"
+    -- HAVING filters whole traces (after grouping), not single spans. Each filter is off when its
+    -- parameter is false or NULL.
     HAVING (${opts.onlyErrors ?? false}::boolean = false OR bool_or("status" = 'error'))
        AND (${pattern}::text IS NULL OR bool_or("name" ILIKE ${pattern}::text))
        AND (${before}::timestamp IS NULL OR min("startTime") < ${before}::timestamp)
@@ -132,13 +140,18 @@ export async function adjacentFailures(
       HAVING bool_or("status" = 'error')
     ),
     this AS (
-      SELECT min("startTime") AS start FROM "Span" WHERE "projectId" = ${projectId} AND "traceId" = ${traceId}
+      SELECT min("startTime") AS start
+      FROM "Span"
+      WHERE "projectId" = ${projectId} AND "traceId" = ${traceId}
     )
+    -- Row comparison (start, traceId) breaks ties between traces that started at the same moment.
     (SELECT 'newer' AS direction, f."traceId" FROM failed f, this
-      WHERE (f.start, f."traceId") > (this.start, ${traceId}::text) ORDER BY f.start, f."traceId" LIMIT 1)
+      WHERE (f.start, f."traceId") > (this.start, ${traceId}::text)
+      ORDER BY f.start, f."traceId" LIMIT 1)
     UNION ALL
     (SELECT 'older' AS direction, f."traceId" FROM failed f, this
-      WHERE (f.start, f."traceId") < (this.start, ${traceId}::text) ORDER BY f.start DESC, f."traceId" DESC LIMIT 1)`;
+      WHERE (f.start, f."traceId") < (this.start, ${traceId}::text)
+      ORDER BY f.start DESC, f."traceId" DESC LIMIT 1)`;
   return {
     newer: rows.find((r) => r.direction === "newer")?.traceId ?? null,
     older: rows.find((r) => r.direction === "older")?.traceId ?? null,
@@ -164,16 +177,21 @@ export async function listFailureGroups(projectId: string, scan = 200): Promise<
   for (const trace of failed) {
     const verdict = verdicts.get(trace.traceId);
     if (!verdict) continue;
+    // NUL as the separator: span names don't contain it in practice, so a name and a badge can't
+    // run together into another group's key.
     const key = `${verdict.name}\u0000${verdict.badge ?? ""}`;
     const group = groups.get(key);
-    if (group) group.count += 1;
-    else
+    if (group) {
+      group.count += 1;
+    } else {
+      // The list is newest first, so the first trace seen for a group is its newest.
       groups.set(key, {
         ...verdict,
         count: 1,
         lastSeen: trace.startTime,
         newestTraceId: trace.traceId,
-      }); // list is newest first
+      });
+    }
   }
   return [...groups.values()].sort((a, b) => b.lastSeen.getTime() - a.lastSeen.getTime());
 }

@@ -9,10 +9,11 @@
 
 /** Random lowercase hex string of `bytes` bytes. Works in browsers and Node 19+. */
 function randomHex(bytes: number): string {
+  // crypto.getRandomValues, not Math.random: ids must be unpredictable and practically unique.
   const buf = crypto.getRandomValues(new Uint8Array(bytes));
   return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
-  // ponytail: an all-zero result (invalid per W3C) has probability 2^-64 or less; not worth a retry
-  // loop.
+  // Deliberate shortcut: an all-zero result (invalid per W3C) has probability 2^-64 or less; not
+  // worth a retry loop.
 }
 
 /** New 32-hex-char trace id (16 random bytes). */
@@ -43,6 +44,7 @@ const ALL_ZERO = /^0+$/;
 export function parseTraceparent(
   header: string | null,
 ): { traceId: string; parentSpanId: string } | null {
+  // `?.`: a request without the header gives undefined, so no match and a fresh trace.
   const match = header?.trim().match(TRACEPARENT);
   if (!match) return null;
   const [, traceId, parentSpanId] = match as [string, string, string];

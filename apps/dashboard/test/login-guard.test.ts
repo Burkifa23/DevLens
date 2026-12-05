@@ -103,7 +103,8 @@ test("IPv6: one connection's whole /64 network counts as one client", () => {
   expect(ip("2001:db8:1:2:aaaa::1")).toBe(ip("2001:db8:1:2:bbbb:cccc:dddd:9"));
   expect(ip("2001:db8:1:2::5")).toBe("2001:db8:1:2::/64");
   expect(ip("2001:db8::1")).toBe("2001:db8:0:0::/64"); // compressed forms expand first
-  expect(ip("2001:db8:1:3::1")).not.toBe(ip("2001:db8:1:2::1")); // another network is another client
+  // Another network is another client.
+  expect(ip("2001:db8:1:3::1")).not.toBe(ip("2001:db8:1:2::1"));
   expect(ip("::ffff:203.0.113.9")).toBe("203.0.113.9"); // IPv4 written as IPv6 is just IPv4
   expect(ip("fe80::1%en0")).toBe("fe80:0:0:0::/64"); // a zone id is dropped
   expect(ip("203.0.113.9")).toBe("203.0.113.9");

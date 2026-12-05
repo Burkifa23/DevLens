@@ -104,7 +104,8 @@ test("resetPassword sets the password, confirms the email, ends every session, a
   expect(await resetPassword(token, "short")).toEqual({
     error: "Password must be at least 10 characters",
   });
-  expect(await resetPassword(token, "a-new-password")).toBe("done"); // the short try didn't use it up
+  // The short try didn't use it up.
+  expect(await resetPassword(token, "a-new-password")).toBe("done");
   const u = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   expect(await bcrypt.compare("a-new-password", u.passwordHash!)).toBe(true);
   expect(u.emailVerifiedAt).not.toBeNull();

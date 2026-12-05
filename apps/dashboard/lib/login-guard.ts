@@ -39,6 +39,7 @@ export function trackedCounts(): number {
 
 function current(key: string, now: number) {
   const entry = failures.get(key);
+  // An ended window counts as no failures at all; the stale entry is dropped on the way.
   if (!entry || now - entry.windowStart >= LOGIN_WINDOW_MS) {
     failures.delete(key);
     return undefined;
@@ -124,15 +125,19 @@ export function networkKey(address: string): string {
   const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
   if (mapped) return mapped[1];
   if (!ip.includes(":")) return ip;
+  // "::" is shorthand for a run of all-zero groups: split on it to expand it below.
   const [head, tail, extra] = ip.toLowerCase().split("::");
   if (extra !== undefined) return ip; // more than one "::" isn't an IPv6 address
   const left = head ? head.split(":") : [];
   const right = tail ? tail.split(":") : [];
+  // Refill the zero groups that "::" stood for, so every valid address has exactly 8 groups.
   const groups =
     tail === undefined
       ? left
       : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
   if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return ip;
+  // The first 4 groups (64 bits) are the network. Leading zeros are dropped, so two spellings of
+  // the same network give the same key.
   return `${groups
     .slice(0, 4)
     .map((g) => g.replace(/^0+(?=.)/, ""))

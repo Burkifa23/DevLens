@@ -55,7 +55,8 @@ test("revoking sessions makes every earlier session version stale", async () => 
   await revokeSessions(u.id);
   expect(await sessionIsCurrent(u.id, 0)).toBe(false);
   expect(await sessionIsCurrent(u.id, 1)).toBe(true);
-  expect(await sessionIsCurrent("no-such-user", 0)).toBe(false); // a deleted user's cookie is dead too
+  // A deleted user's cookie is dead too.
+  expect(await sessionIsCurrent("no-such-user", 0)).toBe(false);
 });
 
 test("pickVerifiedEmail uses only a verified primary email from GitHub", () => {

@@ -65,7 +65,8 @@ const endpoint = process.env.NEXT_PUBLIC_DEVLENS_ENDPOINT;
 const secretKey = process.env.DEVLENS_SECRET_KEY; // server only, never NEXT_PUBLIC_
 // Telemetry must never break your app: without keys, record nothing and carry on.
 if (endpoint && secretKey) {
-  configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd()) }); // repo-relative source paths
+  // Repo-relative source paths.
+  configure({ endpoint, secretKey, repoRoot: path.resolve(process.cwd()) });
 }`,
   },
   {

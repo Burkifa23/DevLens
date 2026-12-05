@@ -28,6 +28,8 @@ function reply(status: number, body: unknown, corsOrigin?: string): Response {
  * (lib/otlp/ingest.ts) also receives protobuf; `/api/ingest` decodes them as text.
  */
 export async function readBodyBytes(req: Request, max: number): Promise<Uint8Array | null> {
+  // A quick early refusal when the client admits the body is too big. A missing header gives
+  // Number(null) = 0, so the real check is the byte count in the loop below.
   const declared = Number(req.headers.get("content-length"));
   if (declared > max) return null;
   if (!req.body) return new Uint8Array();
@@ -55,6 +57,8 @@ export async function readBodyBytes(req: Request, max: number): Promise<Uint8Arr
 export async function findProjectByKey(
   key: string,
 ): Promise<{ projectId: string; source: IngestSource; allowedOrigins: string[] } | null> {
+  // The prefix says which column to search. A public key is public anyway (it ships in browser
+  // code), so it is stored as-is; a secret key is looked up by its hash, never stored itself.
   if (key.startsWith("pk_")) {
     const p = await prisma.project.findUnique({
       where: { publicKey: key },
@@ -127,6 +131,7 @@ export async function handleIngest(req: Request): Promise<Response> {
   if (!parsed.success) return reply(400, { error: "Body does not match the span schema" });
   const { key, spans } = parsed.data;
 
+  // The first database query, made only after the cheap checks above passed.
   const project = await findProjectByKey(key);
   if (!project) return reply(401, { error: "Unknown key" });
 
@@ -138,6 +143,7 @@ export async function handleIngest(req: Request): Promise<Response> {
       return reply(403, { error: "Origin not allowed for this key" });
     }
     corsOrigin = origin;
+    // A public key is visible to anyone, so it may only claim what a browser can see.
     if (spans.some((s) => s.kind !== "browser")) {
       return reply(403, { error: "The public key may only send browser spans" }, corsOrigin);
     }
@@ -147,7 +153,10 @@ export async function handleIngest(req: Request): Promise<Response> {
     return reply(429, { error: "Rate limit exceeded (600 spans per minute)" }, corsOrigin);
   }
 
+  // Sanitized again here: the SDKs sanitize too, but the server can't trust any client to have.
   const rows = spans.map((s) => toRow(sanitizeSpan(s), project.projectId, project.source));
+  // One INSERT for the whole batch. skipDuplicates makes a re-sent batch (an SDK retry) harmless:
+  // spans already stored under the same (projectId, id) are ignored, not overwritten.
   const { count } = await prisma.span.createMany({ data: rows, skipDuplicates: true });
   return reply(202, { accepted: count }, corsOrigin);
 }

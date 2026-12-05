@@ -215,7 +215,8 @@ test("adjacentFailures finds the next newer and older failed trace, skipping OK 
   });
   expect(await adjacentFailures(projectId, third.id)).toEqual({ newer: null, older: second.id });
   expect(await adjacentFailures(projectId, ok.id)).toEqual({ newer: second.id, older: first.id });
-  expect(await adjacentFailures(otherProjectId, second.id)).toEqual({ newer: null, older: null }); // not its trace
+  // Not its trace.
+  expect(await adjacentFailures(otherProjectId, second.id)).toEqual({ newer: null, older: null });
 });
 
 test("listFailureGroups: one row per thing that broke, with a count, the latest time and the newest trace", async () => {

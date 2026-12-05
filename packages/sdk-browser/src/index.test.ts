@@ -308,5 +308,6 @@ test("a fetch to a very long URL still produces a batch the ingest schema accept
   const sent = ingestCalls.map((c) => JSON.parse(String(c.init!.body)) as IngestBatch);
   expect(sent.length).toBeGreaterThan(0);
   for (const body of sent) expect(IngestBatchSchema.safeParse(body).success).toBe(true);
-  expect(sent.flatMap((b) => b.spans)).toHaveLength(4); // both actions' root and fetch spans, nothing dropped
+  // Both actions' root and fetch spans, nothing dropped.
+  expect(sent.flatMap((b) => b.spans)).toHaveLength(4);
 });

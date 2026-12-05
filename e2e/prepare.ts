@@ -60,7 +60,8 @@ async function main() {
   try {
     await prisma.$executeRaw`TRUNCATE TABLE "Span", "Project", "User" CASCADE`;
     const user = await prisma.user.create({
-      data: { email: E2E.email, passwordHash: await bcrypt.hash(E2E.password, 4) }, // low cost: test-only account
+      // Low cost: test-only account.
+      data: { email: E2E.email, passwordHash: await bcrypt.hash(E2E.password, 4) },
     });
     const { project, secretKey } = await createProject(
       user.id,

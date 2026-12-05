@@ -67,7 +67,8 @@ function readShortcutsPref(): boolean {
   try {
     return typeof window === "undefined" || localStorage.getItem(SHORTCUTS_STORAGE_KEY) !== "off";
   } catch {
-    return true; // storage blocked (private mode, settings): shortcuts stay on, nothing is remembered
+    // Storage blocked (private mode, settings): shortcuts stay on, nothing is remembered.
+    return true;
   }
 }
 

@@ -107,6 +107,7 @@ export function spanDepths(spans: StoredSpan[]): Map<string, number> {
     }
     if (current && depths.has(current.id)) base = depths.get(current.id)!;
     // Otherwise the walk hit a root or a loop: the last span on the chain becomes the root.
+    // Number the chain from its top down: the top span gets base + 1, the next base + 2, and so on.
     for (let i = chain.length - 1; i >= 0; i--) depths.set(chain[i].id, base + (chain.length - i));
   }
   return depths;
@@ -137,6 +138,8 @@ function buildTree(spans: StoredSpan[]): TraceTree {
  * Pre-order (parent before children, children by start time) walk; stops descending at `stopAt`.
  */
 function walk(tree: TraceTree, visit: (span: StoredSpan) => void, stopAt?: Set<string>): void {
+  // An explicit stack instead of recursion: a very deep trace can't overflow the call stack.
+  // Pushed in reverse, so pop() takes the earliest root (and below, the earliest child) first.
   const stack = [...tree.roots].reverse();
   const seen = new Set<string>(); // defensive: duplicate ids must not be visited twice
   while (stack.length > 0) {
@@ -198,6 +201,7 @@ export function failurePath(spans: StoredSpan[]): StoredSpan[] {
   }
   if (!target) return [];
 
+  // Walk up from the failure through each parent to the root, then reverse into reading order.
   const byId = new Map(spans.map((s) => [s.id, s]));
   const path: StoredSpan[] = [];
   const visited = new Set<string>();

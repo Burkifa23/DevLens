@@ -86,7 +86,8 @@ test("OpenTelemetry stacks also get the browser step: the browser SDK with the p
   expect(steps.browser?.code).toContain(`endpoint: "${ORIGIN}/api/ingest"`);
   expect(steps.browser?.code).toContain(`publicKey: "${PK}"`);
   expect(steps.browser?.code).not.toContain(SK); // never the secret key in browser code
-  expect(connectSteps("nextjs", { origin: ORIGIN, publicKey: PK }).browser).toBeUndefined(); // already in its setup
+  // Already in its setup.
+  expect(connectSteps("nextjs", { origin: ORIGIN, publicKey: PK }).browser).toBeUndefined();
 });
 
 test("landing steps: three short steps per stack, pointed at this dashboard, never with a real key", () => {
@@ -157,7 +158,8 @@ test("long landing steps fold at a blank line, never mid-thought, and short ones
 
 test("the agent setup prompt carries the picker's exact steps for each stack, and never the real secret key", () => {
   for (const b of BACKENDS) {
-    const keys = { origin: ORIGIN, publicKey: PK, secretKey: SK }; // even right after creating the project
+    // Even right after creating the project.
+    const keys = { origin: ORIGIN, publicKey: PK, secretKey: SK };
     const prompt = agentSetupPromptFor(b.id, keys);
     const steps = connectSteps(b.id, { origin: ORIGIN, publicKey: PK });
     expect(prompt, b.id).toContain(b.label);

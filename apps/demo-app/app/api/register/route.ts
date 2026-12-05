@@ -21,6 +21,7 @@ function toInput(body: unknown): RegistrationInput | null {
  * through the `traceparent` header; `span` adds the `function` span.
  */
 export const POST = withDevLens("POST /api/register", async (req) => {
+  // A body that isn't JSON becomes null, so it gets a 400 below instead of an unhandled error.
   const input = toInput(await req.json().catch(() => null));
   if (!input) return Response.json({ error: "Email and name are required" }, { status: 400 });
   try {

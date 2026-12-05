@@ -40,7 +40,8 @@ test("agent requests: 60 per project per minute, then a Retry-After", () => {
   for (let i = 0; i < AGENT_REQUESTS_PER_MINUTE; i++)
     expect(allowAgentRequest("a1", T0 + i)).toEqual({ ok: true });
   expect(allowAgentRequest("a1", T0 + 15_000)).toEqual({ ok: false, retryAfterSeconds: 45 });
-  expect(allowAgentRequest("a2", T0 + 15_000)).toEqual({ ok: true }); // other projects are unaffected
+  // Other projects are unaffected.
+  expect(allowAgentRequest("a2", T0 + 15_000)).toEqual({ ok: true });
   expect(allowAgentRequest("a1", T0 + 60_000)).toEqual({ ok: true }); // new window
 });
 
@@ -53,7 +54,8 @@ test("agent requests have their own budget", () => {
 });
 
 test("idle agent-request windows are forgotten too", () => {
-  const start = T0 + 100 * 60_000; // later than every window above, so earlier tests' entries are swept
+  // Later than every window above, so earlier tests' entries are swept.
+  const start = T0 + 100 * 60_000;
   allowAgentRequest("idle-agent", start);
   allowSpans("idle-spans", 1, start);
   expect(trackedProjects()).toBeGreaterThanOrEqual(2);

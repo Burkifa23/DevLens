@@ -235,7 +235,8 @@ test("a retried batch whose first response was lost is stored once (original ids
     key: sk,
     fetch: (async (input: RequestInfo | URL, reqInit?: RequestInit) => {
       const res = await ingest(input, reqInit); // the spans really are stored…
-      return ++attempts === 1 ? new Response(null, { status: 503 }) : res; // …but the SDK sees a 503
+      // …but the SDK sees a 503.
+      return ++attempts === 1 ? new Response(null, { status: 503 }) : res;
     }) as typeof fetch,
   });
   ex.push(serverSpan());

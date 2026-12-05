@@ -160,7 +160,8 @@ describe("buildContext (edge cases)", () => {
     const [root, fetchSpan, http] = registrationTrace;
     const c = buildContext(registrationTrace, [http.id, root.id]);
     expect(c.executionPath).toEqual([root.name, http.name]);
-    expect(c.failure!.spanId).toBe(root.id); // http is ok; the deeper database error was not selected
+    // The http span is ok; the deeper database error was not selected.
+    expect(c.failure!.spanId).toBe(root.id);
     expect(c.evidence.totalDurationMs).toBe(120);
     expect(JSON.stringify(c)).not.toContain(fetchSpan.id);
     expect(buildContext(registrationTrace, [http.id]).failure).toBeNull();

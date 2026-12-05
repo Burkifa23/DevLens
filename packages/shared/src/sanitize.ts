@@ -87,11 +87,13 @@ function isSafeSourceFile(file: string): boolean {
 export function sanitizeSpan<T extends Span>(span: T): T {
   const attributes: Span["attributes"] = {};
   for (const [key, value] of Object.entries(span.attributes)) {
+    // Unknown keys are skipped, not copied: an allowlist can't leak a field nobody thought of.
     if (!ALLOWED_ATTRIBUTES.has(key)) continue;
     attributes[key] =
       typeof value === "string" ? redact(key === "path" ? stripUrl(value) : value) : value;
   }
 
+  // Pull out the fields that need checking; `rest` (ids, times, kind, status) is copied as is.
   const { source, errorMessage, ...rest } = span;
   const safeSource =
     source && Number.isInteger(source.line) && source.line > 0 && isSafeSourceFile(source.file)
@@ -100,9 +102,11 @@ export function sanitizeSpan<T extends Span>(span: T): T {
 
   return {
     ...rest,
+    // `|| EMPTY_NAME`: an empty name would fail the schema and sink the whole batch.
     name: cutText(redact(span.name), MAX_NAME) || EMPTY_NAME,
     attributes,
     ...(errorMessage !== undefined && { errorMessage: redact(errorMessage) }),
     ...(safeSource && { source: { file: safeSource.file, line: safeSource.line } }),
+    // The cast: the spread keeps T's extra fields (e.g. a stored span's ingestSource).
   } as T;
 }

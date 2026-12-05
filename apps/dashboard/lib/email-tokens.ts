@@ -32,6 +32,8 @@ export async function issueToken(
   now: Date = new Date(),
 ): Promise<string> {
   const token = randomBytes(32).toString("base64url");
+  // One transaction: the delete and the create succeed or fail together, so there is never a
+  // moment with two working links, or with none.
   await prisma.$transaction([
     prisma.emailToken.deleteMany({ where: { userId, purpose } }),
     prisma.emailToken.create({
@@ -49,6 +51,8 @@ export async function issueToken(
 /** The unexpired token row for this raw token and purpose, if there is one. */
 function findValid(token: string, purpose: EmailTokenPurpose, now: Date) {
   return prisma.emailToken.findFirst({
+    // Looked up by hash (the raw token is never stored); purpose stops a confirm link from being
+    // used as a reset link; `gt: now` means "expires later than now".
     where: { tokenHash: hashToken(token), purpose, expiresAt: { gt: now } },
     select: { id: true, userId: true, tokenHash: true },
   });

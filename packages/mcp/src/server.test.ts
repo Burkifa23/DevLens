@@ -48,7 +48,8 @@ describe("DevLens MCP server", () => {
     for (const name of ["get_trace_context", "list_failed_traces"]) {
       const tool = tools.find((t) => t.name === name)!;
       expect(tool.description).toMatch(/evidence/i);
-      expect(tool.description).toMatch(/link/i); // asks the agent to give the user the dashboard link
+      // Asks the agent to give the user the dashboard link.
+      expect(tool.description).toMatch(/link/i);
     }
   });
 

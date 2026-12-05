@@ -10,7 +10,8 @@ test("the demo explorer works signed out", async ({ page }) => {
   await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByTestId("span-node-error")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /for AI/ })).toHaveCount(0);
-  await expect(page.getByText(/to export a failure like this/)).toBeVisible(); // export swapped for a sign-up prompt
+  // Export swapped for a sign-up prompt.
+  await expect(page.getByText(/to export a failure like this/)).toBeVisible();
   await page.getByRole("radio", { name: "Walk through" }).click();
   await page.getByRole("button", { name: /^Step 5:/ }).click();
   await expect(page.getByTestId("walk-through")).toContainText("services/registration.ts:14");
@@ -70,7 +71,8 @@ test("the landing page ends with a next step and a footer", async ({ page }) => 
 test("arrow keys reach an off-screen node by panning the graph, not scrolling the canvas", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 600, height: 900 }); // narrower than the graph at its minimum zoom
+  // Narrower than the graph at its minimum zoom.
+  await page.setViewportSize({ width: 600, height: 900 });
   await page.goto(`${state.dashboard}/demo`);
   await page.waitForLoadState("networkidle");
   await page.getByRole("tab", { name: "Graph" }).click(); // narrow screens open on the Timeline
@@ -79,7 +81,8 @@ test("arrow keys reach an off-screen node by panning the graph, not scrolling th
   const target = page.getByTestId("span-node-error");
   await expect(target).toBeFocused();
   const canvas = page.locator(".react-flow");
-  expect(await canvas.evaluate((el) => el.scrollLeft + el.scrollTop)).toBe(0); // the drawing never shifts
+  // The drawing never shifts.
+  expect(await canvas.evaluate((el) => el.scrollLeft + el.scrollTop)).toBe(0);
   // Polled: the graph's first fit settles just after load, and the end state is what a user sees.
   await expect
     .poll(async () => {
@@ -93,7 +96,8 @@ test("the landing trace replays its walk-through on a loop until you stop it", a
   await page.goto(state.dashboard);
   const panel = page.getByTestId("walk-through");
   await expect(panel).toContainText("Step 2 of 5", { timeout: 10_000 }); // it plays by itself
-  await expect(panel).toContainText("Step 1 of 5", { timeout: 15_000 }); // and starts again after the root cause
+  // And starts again after the root cause.
+  await expect(panel).toContainText("Step 1 of 5", { timeout: 15_000 });
   // WCAG 2.2.2: moving content can be stopped, and then it stays put.
   await page.getByRole("button", { name: "Stop replay" }).click();
   const stoppedAt = await panel.getByText(/Step \d of 5/).textContent();
@@ -116,8 +120,10 @@ test("clicking the landing trace hands control to the visitor, and reduced motio
   const reduced = await browser.newPage({ reducedMotion: "reduce" });
   await reduced.goto(state.dashboard);
   await reduced.waitForTimeout(3_000);
-  await expect(reduced.getByTestId("walk-through")).toContainText("Step 1 of 5"); // the story, standing still
-  await expect(reduced.getByRole("button", { name: "Replay" })).toBeVisible(); // plays only when asked
+  // The story, standing still.
+  await expect(reduced.getByTestId("walk-through")).toContainText("Step 1 of 5");
+  // Plays only when asked.
+  await expect(reduced.getByRole("button", { name: "Replay" })).toBeVisible();
   await expect(reduced.getByTestId("span-node-error")).toBeVisible();
   await reduced.close();
 });
@@ -198,7 +204,8 @@ test("keyboard shortcuts step through the walk-through, and ? opens the guide", 
   page,
 }) => {
   await page.goto(`${state.dashboard}/demo`);
-  await page.waitForLoadState("networkidle"); // the shortcut listener exists only once React has hydrated
+  // The shortcut listener exists only once React has hydrated.
+  await page.waitForLoadState("networkidle");
   await page.keyboard.press("?");
   const guide = page.getByRole("region", { name: "How to read this graph" });
   await expect(guide).toContainText("The failing path");
@@ -264,7 +271,8 @@ test("the landing page shows each stack's setup right there, and links to the fu
   await expect(
     stacks.getByText("npm install @devlenshq/sdk-browser @devlenshq/sdk-node"),
   ).toBeVisible();
-  await stacks.getByText("Java / Kotlin", { exact: true }).click(); // the visible label, as a user would
+  // The visible label, as a user would.
+  await stacks.getByText("Java / Kotlin", { exact: true }).click();
   await expect(stacks.getByRole("radio", { name: "Java / Kotlin" })).toBeChecked();
   await expect(
     stacks.getByText("java -javaagent:opentelemetry-javaagent.jar -jar my-api.jar"),

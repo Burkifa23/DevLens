@@ -55,7 +55,8 @@ const HOW_IT_WORKS = [
  */
 export default async function Home() {
   const session = await auth();
-  const origin = await requestOrigin(); // for the copyable setup text only, never for links in emails
+  // For the copyable setup text only, never for links in emails.
+  const origin = await requestOrigin();
 
   return (
     <>

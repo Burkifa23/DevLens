@@ -41,12 +41,16 @@ export function instrumentPrisma<T extends PrismaClientLike>(client: T): T {
         async $allOperations({ model, operation, args, query }: QueryParams) {
           let active: ActiveSpan | undefined;
           try {
+            // The current request or function span (from AsyncLocalStorage) becomes the parent.
             active = startSpan(`${model}.${operation}`, "database", spanContext.getStore());
           } catch {
             active = undefined;
           }
+          // Capture failed: run the query untraced rather than break the app.
           if (!active) return query(args);
           const running = active;
+          // Only the model and operation: `args` holds user data (emails, passwords), so it's never
+          // kept.
           const attributes = { model, operation };
 
           let result: unknown;
@@ -61,6 +65,7 @@ export function instrumentPrisma<T extends PrismaClientLike>(client: T): T {
                 attributes,
               }),
             );
+            // Rethrown unchanged, so the app can still handle it (P2002 becomes a 409).
             throw err;
           }
           safely(() => endSpan(running, { status: "ok", attributes }));

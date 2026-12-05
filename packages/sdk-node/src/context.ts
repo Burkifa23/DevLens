@@ -60,12 +60,17 @@ export function startSpan(
   parent: SpanContext | undefined,
 ): ActiveSpan {
   return {
+    // A child shares its parent's trace id; only a root span starts a new trace.
     traceId: parent?.traceId ?? newTraceId(),
     id: newSpanId(),
+    // Spread only when there is a parent, so a root span has no parentSpanId field at all.
     ...(parent && { parentSpanId: parent.spanId }),
     name,
     kind,
     startTime: new Date().toISOString(),
+    // performance.now() is a monotonic clock: unlike Date, it can't jump if the system clock
+    // changes, so durations stay correct. The wall-clock startTime is only for display and
+    // ordering.
     started: performance.now(),
   };
 }
@@ -87,6 +92,8 @@ export interface SpanOutcome {
 /** Internal: finishes a span and queues it. Does nothing before `configure()`. */
 export function endSpan(active: ActiveSpan, outcome: SpanOutcome): void {
   if (!exporter) return;
+  // `started` is a local clock reading, meaningless to the dashboard, so it is left out of the
+  // span.
   const { started, ...ids } = active;
   exporter.push({
     ...ids,
@@ -100,6 +107,7 @@ export function endSpan(active: ActiveSpan, outcome: SpanOutcome): void {
 
 /** Internal: starts delivery in the background. Callers never await it. */
 export function scheduleFlush(): void {
+  // `void` marks the promise as deliberately not awaited; the exporter handles its own errors.
   void exporter?.flush();
 }
 
@@ -132,7 +140,7 @@ export function prismaMessage(err: unknown): string {
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean)
-      .at(-1) ?? "";
+      .at(-1) ?? ""; // the last non-empty line is the reason; the lines above can hold user data
   const code = (err as { code?: unknown } | null)?.code;
   return typeof code === "string" ? `${code}: ${reason}` : reason;
 }
@@ -164,6 +172,7 @@ export async function span<T>(name: string, fn: () => Promise<T>): Promise<T> {
   let source: Span["source"];
   try {
     active = startSpan(name, "function", spanContext.getStore());
+    // A fresh stack trace: its first frame outside the SDK is the line that called span().
     source = sourceFromStack(new Error().stack);
   } catch {
     active = undefined;

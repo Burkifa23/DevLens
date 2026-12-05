@@ -251,7 +251,8 @@ test("never rejects, even when fetch throws synchronously", async () => {
 
 test("push never throws, even for a span that cannot be serialized", () => {
   const ex = createExporter({ endpoint, key: "sk_x", fetch: fakeIngest(202).fetch });
-  const bad = { ...mk(), attributes: { method: 1n } } as unknown as Span; // BigInt cannot be JSON-serialized
+  // BigInt cannot be JSON-serialized.
+  const bad = { ...mk(), attributes: { method: 1n } } as unknown as Span;
   expect(() => ex.push(bad)).not.toThrow();
   expect(ex.droppedCount).toBe(1);
 });

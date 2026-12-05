@@ -24,7 +24,9 @@ test("token is returned once, rt_ + 32 hex, stored hashed", async () => {
 
 test("only the owner can create a token", async () => {
   expect(await createReadToken(userB, projectId)).toBeNull();
-  expect((await prisma.project.findUniqueOrThrow({ where: { id: projectId } })).readTokenHash).toBeNull();
+  expect(
+    (await prisma.project.findUniqueOrThrow({ where: { id: projectId } })).readTokenHash,
+  ).toBeNull();
 });
 
 test("rotation invalidates the old token", async () => {
@@ -39,8 +41,17 @@ test("rejects malformed and non-read credentials", async () => {
   const token = (await createReadToken(userA, projectId))!;
   const { secretKey, project } = await createProject(userA, "Other", []);
   for (const header of [
-    null, "", token, `bearer ${token}`, `Bearer  ${token}`, `Bearer ${token} `, `Basic ${token}`,
-    `Bearer ${secretKey}`, `Bearer ${project.publicKey}`, "Bearer rt_short", `Bearer ${token.toUpperCase()}`,
+    null,
+    "",
+    token,
+    `bearer ${token}`,
+    `Bearer  ${token}`,
+    `Bearer ${token} `,
+    `Basic ${token}`,
+    `Bearer ${secretKey}`,
+    `Bearer ${project.publicKey}`,
+    "Bearer rt_short",
+    `Bearer ${token.toUpperCase()}`,
   ]) {
     expect(await projectForReadToken(header)).toBeNull();
   }
@@ -52,5 +63,7 @@ test("revoking turns agent access off: the token stops working, only for the own
   expect(await projectForReadToken(`Bearer ${token}`)).toEqual({ id: projectId });
   expect(await revokeReadToken(userA, projectId)).toBe(true);
   expect(await projectForReadToken(`Bearer ${token}`)).toBeNull();
-  expect((await prisma.project.findUniqueOrThrow({ where: { id: projectId } })).readTokenHash).toBeNull();
+  expect(
+    (await prisma.project.findUniqueOrThrow({ where: { id: projectId } })).readTokenHash,
+  ).toBeNull();
 });

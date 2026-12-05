@@ -1,6 +1,6 @@
 # DevLens Architecture (study guide)
 
-> Approved design decisions; implementation is not yet present. Authority: `AGENTS.md` → this guide → the implementation plan; `chat.md` is historical only. Contracts and planned tests live in `docs/superpowers/plans/2026-11-20-devlens-mvp.md`. Each task updates this file if it changes the flow, data model or security model. Every member should be able to explain every section here in the viva.
+> The design as built and deployed (live at devlenshq.dev since 3 December 2026). Authority: `AGENTS.md` → this guide → the implementation plans; `chat.md` is historical only. Contracts and tests live in `docs/superpowers/plans/` (the MVP plan, then one plan per later feature). Any change to the flow, data model or security model updates this file. Every member should be able to explain every section here in the viva. For a short overview, start with the README's *Project brief*; to practise, see [`viva-quiz.md`](viva-quiz.md).
 
 ## 1. What DevLens does
 
@@ -8,22 +8,24 @@ A developer's app fails. Instead of reading scattered browser and server logs, t
 
 ### Coverage and responsibilities
 
-The graph shows captured runtime operations only: explicit `track` actions and their supplied fetch, wrapped request handlers, explicit `span` functions, instrumented Prisma operations, and standalone browser uncaught-error listeners. It does not discover every click, function, branch, query client or dependency; there is no static codebase graph. Missing instrumentation, dropped delivery, source maps and browser/server clock skew limit completeness and timing precision. A connected path is diagnostic evidence, not proof of root cause. Graphify, MCP and autonomous fixes remain out of scope.
+The graph shows captured runtime operations only: explicit `track` actions and their supplied fetch, wrapped request handlers, explicit `span` functions, instrumented Prisma operations, and standalone browser uncaught-error listeners. It does not discover every click, function, branch, query client or dependency; there is no static codebase graph. Missing instrumentation, dropped delivery, source maps and browser/server clock skew limit completeness and timing precision. A connected path is diagnostic evidence, not proof of root cause. A static codebase graph and autonomous fixes are out of scope; agent access through MCP was added later (§4, step 11).
 
 Each app owner must initialize the SDKs, choose safe static labels, wrap the relevant routes/functions/Prisma client, configure propagation origins and source maps, and verify coverage with the SDK and graph owners. Every member verifies their subsystem with its consumers before completion; Member 5 coordinates integration, CI and deployment. Members 1 and 4 jointly own span fixtures and how the graph interprets them.
 
 ## 2. The parts
 
 ```
-┌──────────────── demo-app (port 3001) ────────────────┐
-│ Browser: @devlenshq/sdk-browser  ── fetch + traceparent ─┼─► Next.js API: @devlenshq/sdk-node
-└───────────┬──────────────────────────────────────────┘           │ (http, function, database spans)
-            │ spans (public key)                                    │ spans (secret key)
-            ▼                                                       ▼
-┌──────────────────────── dashboard (port 3000) ───────────────────────────┐
-│ POST /api/ingest → validate → check key/origin → rate limit → sanitize → │
-│ PostgreSQL (Span table) → trace list → React Flow explorer → JSON export │
-└──────────────────────────────────────────────────────────────────────────┘
+┌──────────────── demo-app (port 3001) ─────────────────┐
+│ Browser: @devlenshq/sdk-browser ── fetch + traceparent ┼─► Next.js API: @devlenshq/sdk-node
+└───────────┬───────────────────────────────────────────┘          │ (http, function, database spans)
+            │ spans (public key)                                     │ spans (secret key)
+            ▼                                                        ▼
+┌──────────────────────── dashboard (port 3000) ──────────────────────────────┐
+│ POST /api/ingest  ─┐                                                         │
+│ POST /api/otlp/v1/traces (OpenTelemetry, any backend) ─┴─► validate → check  │
+│ key/origin → rate limit → sanitize → PostgreSQL (Span table) → trace list →  │
+│ React Flow explorer → AI export (copy, JSON, MCP)                            │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | Part | Role |
@@ -115,7 +117,7 @@ Traces are derived, never stored. The trace list (`listTraces`) computes each tr
 |---|---|---|
 | Dashboard, demo app | Two Railway services (long-running Node, Hobby plan) | Not serverless: spans are sent after the response, and a frozen function would drop them |
 | PostgreSQL | Neon (databases `devlens` and `demo`) | Pooled URL for the app, direct URL for migrations |
-| Uptime | Monitor on both `/api/health` + public status page | Evidence of production quality; Railway's health check only runs during a deploy |
+| Uptime | UptimeRobot HTTP monitors on both `/api/health` (503 when the database is down) | Evidence of production quality; Railway's health check only runs during a deploy |
 | CI | GitHub Actions | Typecheck, lint, unit and e2e tests on every push |
 
 **Migrations run before each deploy.** Railway runs `prisma migrate deploy` as the pre-deploy command, after the build and before the new version starts, and deploys every push to `main`. A failing migration stops the deploy, so the old version keeps running on the old schema. But if the migration succeeds and the new version then fails its health check, the old code keeps running against the new schema. Two rules keep that safe:
@@ -254,15 +256,26 @@ Outside apps install the SDKs from npm (`npm install @devlenshq/sdk-browser @dev
 | How does the trace list work without a Trace table? | One parameterized SQL query groups spans by `traceId`. "Failed only" and search are `HAVING` conditions on whole traces, not single spans; an index on `(projectId, startTime)` keeps it fast. |
 | Can a user see another user's traces by changing the URL? | No. The page checks the session, then `getOwnedProject` (someone else's project is a 404), and every trace query filters by that `projectId`. |
 | What if the browser's spans never arrive? | The server spans' parent is missing; the explorer shows them as an "orphan" root instead of failing. |
-| Why not full OpenTelemetry? | Its SDK is large; we only need the `traceparent` standard and a few span types. Upgrading later is possible because our format follows the same standard. |
+| Why not use the OpenTelemetry SDK in our own SDKs? | Its SDK is large; we only need the `traceparent` standard and four span kinds, so our SDKs stay small and easy to explain. Because we follow the same standard, the dashboard *also* accepts OpenTelemetry (`/api/otlp/v1/traces`), so backends in any language can send traces without our SDKs. |
 | How do you prove usefulness? | Usability test: students diagnose the seeded bug with logs vs DevLens; we record time and correctness. |
 | Why a graph *and* a timeline? | The graph shows *how* execution reached the failure; the timeline (waterfall, as in Grafana/Jaeger) shows *where the time went*. Both come from the same spans. |
+| Why a monorepo with a shared package? | The SDKs and the dashboard must agree on one span format. `packages/shared` holds the zod schema, the `traceparent` helpers and the sanitizer once, so a change to the contract is one edit, checked by TypeScript everywhere it is used. |
+| Why does the browser send spans as `text/plain`? | A `text/plain` POST is a CORS "simple request": no preflight round trip. The body is still JSON; the server parses it after the size check. |
+| Why sanitize with an allowlist, and twice? | An allowlist can't leak a field nobody thought of; a blocklist can. The SDKs sanitize before sending, and the server sanitizes again at ingest (a modified client could skip the first) and again on export. |
+| Why SHA-256 for keys but bcrypt for passwords? | A key is 128 random bits, so there is nothing to guess and a fast hash is enough. People choose weak passwords, so they need a deliberately slow hash (bcrypt, cost 12). |
+| Why does the server build the AI export, not the browser? | One builder means one place that checks ownership, sanitizes again, validates the selection and decides which source links are trusted. Copy and Download call the same endpoint. |
+| Why is the deepest error the "root cause"? | Errors bubble up (database → function → fetch → click), so the deepest failed span is closest to where the problem started. It is a place to start looking, not proof. |
+| Why long-running Node on Railway, not serverless? | The SDK sends spans after the response. A serverless function can be frozen as soon as it responds, so those spans would be lost. Railway's services also don't sleep, so there are no cold starts. |
+| Why does each app have its own database? | The demo app stands in for a customer's app. Separate databases (`devlens`, `demo`) keep DevLens's data and the monitored app's data apart, as they would be in real use. |
+| Why JWT sessions with a `sessionVersion`? | A signed cookie needs no session table, but a plain JWT can't be revoked. Storing a version number on the user, and checking it on each request, makes "Log out everywhere" work. |
+| Why take the client IP from `X-Real-IP`? | Railway's edge overwrites `X-Real-IP` with the address it saw, so a client can't fake it. A client can write its own `X-Forwarded-For` first entry and `CF-Connecting-IP`, so those would let an attacker dodge the login limits. |
+| Why are migrations additive only? | Railway migrates before switching to the new version. If the new version then fails, the old code keeps running on the new schema, so a migration must never remove what old code still uses ("expand, then contract"). |
 
 ## 8. How DevLens compares to existing tools
 
 | Tool | What it does | What we took from it | Why DevLens is still different |
 |---|---|---|---|
 | Google Code Wiki | AI-written wiki, diagrams and chat for a repo, updated on every merge | Every visual links back to the exact code; give AI curated context, not raw files | It explains what code *exists*; DevLens shows what *actually ran* and where it failed — measured, not generated |
-| Uptime monitors (UptimeRobot, Uptime Kuma) | Ping a URL, alert when it is down, public status page | `/api/health` endpoints and a status page for our own deployment | They only say "up or down", never *why* a request failed |
+| Uptime monitors (UptimeRobot, Uptime Kuma) | Ping a URL, alert when it is down, public status page | `/api/health` endpoints, watched by UptimeRobot in production | They only say "up or down", never *why* a request failed |
 | PostHog | Product analytics, session replay, error tracking for the frontend | Browser-safe public key pattern (same idea as our `pk_`); error grouping as a future feature | Its focus is user behaviour in the browser; it does not follow a click through the server to the database query |
 | Grafana (+ Tempo, Faro) | Dashboards; Tempo stores traces; Faro is a browser SDK that can link frontend to backend traces | The waterfall timeline view; using the W3C/OpenTelemetry trace standard | Closest competitor, but needs an observability stack to run and is built for ops teams. DevLens is one app, focused on the single failing path, and exports it for an AI agent |

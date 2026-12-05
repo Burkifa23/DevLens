@@ -25,7 +25,10 @@ export function hashKey(key: string): string {
   return createHash("sha256").update(key).digest("hex");
 }
 
-/** Turns typed origins into a clean list: `new URL(o).origin` each, blanks skipped, duplicates removed. */
+/**
+ * Turns typed origins into a clean list: `new URL(o).origin` each, blanks skipped, duplicates
+ * removed.
+ */
 function normalizeOrigins(origins: string[]): string[] {
   const result = new Set<string>();
   for (const raw of origins) {
@@ -38,7 +41,8 @@ function normalizeOrigins(origins: string[]): string[] {
       throw new ProjectInputError(`Invalid origin: ${text}`);
     }
     // Browsers only send Origin for http(s) pages; `javascript:` etc. have origin "null".
-    if (url.protocol !== "http:" && url.protocol !== "https:") throw new ProjectInputError(`Invalid origin: ${text}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:")
+      throw new ProjectInputError(`Invalid origin: ${text}`);
     result.add(url.origin); // drops path, query and trailing slash; lowercases the host
   }
   if (result.size > MAX_ORIGINS) throw new ProjectInputError(`At most ${MAX_ORIGINS} origins`);
@@ -64,12 +68,15 @@ export async function createProject(
 ): Promise<{ project: Project; secretKey: string }> {
   const cleanName = name.trim();
   if (!cleanName) throw new ProjectInputError("Project name is required");
-  if (cleanName.length > 100) throw new ProjectInputError("Project name must be at most 100 characters");
+  if (cleanName.length > 100)
+    throw new ProjectInputError("Project name must be at most 100 characters");
   const repo = repoUrl?.trim() || undefined;
   if (repo && !GITHUB_REPO.test(repo)) throw new ProjectInputError("Invalid repository URL");
 
+  // 16 random bytes = 128 bits from the OS's secure generator, written as 32 hex characters.
   const secretKey = `sk_${randomBytes(16).toString("hex")}`;
-  // ponytail: a key collision (2^-96 or less) would fail the unique index and surface as an error; no retry loop.
+  // Deliberate shortcut: a key collision (2^-96 or less) would fail the unique index and surface as
+  // an error; no retry loop.
   const project = await prisma.project.create({
     data: {
       ownerId,
@@ -99,7 +106,10 @@ export async function updateProjectSettings(
   if (repo && !GITHUB_REPO.test(repo)) throw new ProjectInputError("Invalid repository URL");
   const allowedOrigins = normalizeOrigins(input.allowedOrigins);
   if (!(await getOwnedProject(userId, projectId))) return null;
-  return prisma.project.update({ where: { id: projectId }, data: { allowedOrigins, repoUrl: repo } });
+  return prisma.project.update({
+    where: { id: projectId },
+    data: { allowedOrigins, repoUrl: repo },
+  });
 }
 
 /**
@@ -110,7 +120,10 @@ export async function updateProjectSettings(
 export async function rotateSecretKey(userId: string, projectId: string): Promise<string | null> {
   if (!(await getOwnedProject(userId, projectId))) return null;
   const secretKey = `sk_${randomBytes(16).toString("hex")}`;
-  await prisma.project.update({ where: { id: projectId }, data: { secretKeyHash: hashKey(secretKey) } });
+  await prisma.project.update({
+    where: { id: projectId },
+    data: { secretKeyHash: hashKey(secretKey) },
+  });
   return secretKey;
 }
 
@@ -122,6 +135,8 @@ export async function rotateSecretKey(userId: string, projectId: string): Promis
  * another user's project or spans by changing the id in the URL.
  */
 export function getOwnedProject(userId: string, projectId: string): Promise<Project | null> {
+  // Both conditions in one query: a project that doesn't exist and one owned by someone else give
+  // the same null, so the caller answers 404 for both and reveals nothing.
   return prisma.project.findFirst({ where: { id: projectId, ownerId: userId } });
 }
 
@@ -130,6 +145,13 @@ export function listProjects(ownerId: string) {
   return prisma.project.findMany({
     where: { ownerId },
     orderBy: { createdAt: "desc" },
-    select: { id: true, name: true, publicKey: true, allowedOrigins: true, repoUrl: true, createdAt: true },
+    select: {
+      id: true,
+      name: true,
+      publicKey: true,
+      allowedOrigins: true,
+      repoUrl: true,
+      createdAt: true,
+    },
   });
 }

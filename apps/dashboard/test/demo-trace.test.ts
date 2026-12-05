@@ -10,7 +10,10 @@ test("the demo trace is valid span data with one failing path to the database", 
     delete wire.ingestSource; // decided by the server, never part of a span on the wire
     expect(SpanSchema.safeParse(wire).success).toBe(true);
   }
-  expect(failurePath(demoTrace).at(-1)).toMatchObject({ kind: "database", name: "DemoUser.create" });
+  expect(failurePath(demoTrace).at(-1)).toMatchObject({
+    kind: "database",
+    name: "DemoUser.create",
+  });
   expect(explainSteps(demoTrace)).toHaveLength(5);
 });
 

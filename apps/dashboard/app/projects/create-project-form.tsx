@@ -18,7 +18,10 @@ import { createProjectAction, type CreateProjectState } from "./actions";
  * "Connect a backend" picker with that key already filled in.
  */
 export function CreateProjectForm() {
-  const [state, formAction, pending] = useActionState<CreateProjectState, FormData>(createProjectAction, {});
+  const [state, formAction, pending] = useActionState<CreateProjectState, FormData>(
+    createProjectAction,
+    {},
+  );
 
   return (
     <div className="grid gap-6">
@@ -27,7 +30,10 @@ export function CreateProjectForm() {
           <KeyRound aria-hidden />
           <AlertTitle>“{state.created.name}” created. Copy the secret key now.</AlertTitle>
           <AlertDescription className="grid w-full gap-3">
-            <p>It will not be shown again. Put it in your server&apos;s environment as DEVLENS_SECRET_KEY; never in browser code.</p>
+            <p>
+              It will not be shown again. Put it in your server&apos;s environment as
+              DEVLENS_SECRET_KEY; never in browser code.
+            </p>
             <div className="grid gap-1">
               <span className="text-xs font-medium">Secret key (server only)</span>
               <KeyField value={state.created.secretKey} label="Copy secret key" />
@@ -36,7 +42,10 @@ export function CreateProjectForm() {
               <span className="text-xs font-medium">Public key (safe in the browser)</span>
               <KeyField value={state.created.publicKey} label="Copy public key" />
             </div>
-            <Link href={`/projects/${state.created.id}/settings`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+            <Link
+              href={`/projects/${state.created.id}/settings`}
+              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
               Open project settings
             </Link>
           </AlertDescription>
@@ -45,9 +54,15 @@ export function CreateProjectForm() {
       {state.created && (
         // Now is the one moment the secret key is known, so the setup can include it.
         <section aria-labelledby="connect-new" className="grid gap-3">
-          <h3 id="connect-new" className="font-semibold">Connect a backend</h3>
+          <h3 id="connect-new" className="font-semibold">
+            Connect a backend
+          </h3>
           <ConnectBackend
-            keys={{ origin: window.location.origin, publicKey: state.created.publicKey, secretKey: state.created.secretKey }}
+            keys={{
+              origin: window.location.origin,
+              publicKey: state.created.publicKey,
+              secretKey: state.created.secretKey,
+            }}
           />
         </section>
       )}
@@ -55,7 +70,14 @@ export function CreateProjectForm() {
       <form action={formAction} className="grid gap-4">
         <div className="grid gap-2">
           <Label htmlFor="name">Project name</Label>
-          <Input id="name" name="name" autoComplete="off" required maxLength={100} defaultValue={state.values?.name} />
+          <Input
+            id="name"
+            name="name"
+            autoComplete="off"
+            required
+            maxLength={100}
+            defaultValue={state.values?.name}
+          />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="origins">Allowed origins</Label>
@@ -68,13 +90,20 @@ export function CreateProjectForm() {
           />
           <p id="origins-hint" className="text-sm text-muted-foreground">
             The addresses your app runs on, one per line, for example{" "}
-            <code className="font-mono text-xs">http://localhost:3000</code>. Only browsers on these sites can send spans
-            with the public key.
+            <code className="font-mono text-xs">http://localhost:3000</code>. Only browsers on these
+            sites can send spans with the public key.
           </p>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="repoUrl">GitHub repository (optional)</Label>
-          <Input id="repoUrl" name="repoUrl" type="url" placeholder="https://github.com/owner/repo" aria-describedby="repo-hint" defaultValue={state.values?.repoUrl} />
+          <Input
+            id="repoUrl"
+            name="repoUrl"
+            type="url"
+            placeholder="https://github.com/owner/repo"
+            aria-describedby="repo-hint"
+            defaultValue={state.values?.repoUrl}
+          />
           <p id="repo-hint" className="text-sm text-muted-foreground">
             Lets the explorer link a failing span to the exact line of code.
           </p>

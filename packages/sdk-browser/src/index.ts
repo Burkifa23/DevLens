@@ -6,7 +6,12 @@
 import { formatTraceparent, newSpanId, newTraceId, type Span } from "@devlenshq/shared";
 import { createExporter, type BrowserExporter } from "./exporter.ts";
 
-export { createExporter, type BrowserExporter, type Exporter, type ExporterOptions } from "./exporter.ts";
+export {
+  createExporter,
+  type BrowserExporter,
+  type Exporter,
+  type ExporterOptions,
+} from "./exporter.ts";
 
 /** Options for {@link init}. */
 export interface InitOptions {
@@ -26,7 +31,14 @@ export interface InitOptions {
 type FetchFn = typeof window.fetch;
 
 /** A span that has started but not ended yet. Browser spans are always `kind: "browser"`. */
-type ActiveSpan = { traceId: string; id: string; parentSpanId?: string; name: string; startTime: string; started: number };
+type ActiveSpan = {
+  traceId: string;
+  id: string;
+  parentSpanId?: string;
+  name: string;
+  startTime: string;
+  started: number;
+};
 
 let exporter: BrowserExporter | undefined;
 let traceOrigins = new Set<string>();
@@ -45,19 +57,26 @@ export function init(opts: InitOptions): void {
   traceOrigins = new Set();
   for (const origin of opts.traceOrigins ?? []) {
     try {
-      traceOrigins.add(new URL(origin).origin); // normalizes "https://API.test/" to "https://api.test"
+      // Normalizes "https://API.test/" to "https://api.test", so the comparison is exact.
+      traceOrigins.add(new URL(origin).origin);
     } catch {
       // An invalid entry approves nothing.
     }
   }
   if (listening || typeof window === "undefined") return;
-  listening = true; // init() may run again (e.g. React strict mode); never double-count errors or beacons
+  // init() may run again (e.g. React strict mode): never add the listeners twice, or every error
+  // and the final batch would be counted twice.
+  listening = true;
   // Always the *current* exporter, so a re-initialised SDK still sends at most one batch.
   window.addEventListener("pagehide", () => safely(() => exporter?.sendOnPageHide()));
   window.addEventListener("error", (event) =>
-    safely(() => recordUncaught(event.error instanceof Error ? event.error.message : event.message)),
+    safely(() =>
+      recordUncaught(event.error instanceof Error ? event.error.message : event.message),
+    ),
   );
-  window.addEventListener("unhandledrejection", (event) => safely(() => recordUncaught(messageOf(event.reason))));
+  window.addEventListener("unhandledrejection", (event) =>
+    safely(() => recordUncaught(messageOf(event.reason))),
+  );
 }
 
 /**
@@ -75,7 +94,10 @@ export function init(opts: InitOptions): void {
  * with what it throws, and the supplied `fetch` resolves/rejects as `fetch`
  * does. The root is `error` if `fn` throws or any of its requests failed.
  *
- * @example await track("Submit registration", (fetch) => fetch("/api/register", { method: "POST", body }))
+ * @example
+ * await track("Submit registration", (fetch) =>
+ *   fetch("/api/register", { method: "POST", body }),
+ * );
  */
 export async function track<T>(name: string, fn: (fetch: FetchFn) => Promise<T>): Promise<T> {
   let root: ActiveSpan | undefined;
@@ -88,6 +110,8 @@ export async function track<T>(name: string, fn: (fetch: FetchFn) => Promise<T>)
   if (!root) return fn((input, init) => globalThis.fetch(input, init));
   const running = root;
 
+  // The traced fetch is a closure over this action's root span: the context travels with the
+  // function itself, so two actions running at once can't mix up their spans.
   let childFailed = false;
   const tracedFetch: FetchFn = (input, init) =>
     fetchAsChild(running, input, init, () => {
@@ -118,6 +142,7 @@ async function fetchAsChild(
   let sendInit = init;
   try {
     const request = input instanceof Request ? input : undefined;
+    // Resolved against the page's address, so a relative "/api/register" gets an origin to check.
     const url = new URL(request ? request.url : String(input), location.href);
     const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
     attributes = { method, path: url.pathname };
@@ -126,6 +151,7 @@ async function fetchAsChild(
       // init.headers replace a Request's own headers in fetch, so start from
       // whichever fetch would have used, then add ours.
       const headers = new Headers(init?.headers ?? request?.headers);
+      // The header names this fetch span, so the server's http span becomes its child.
       headers.set("traceparent", formatTraceparent(child.traceId, child.id));
       sendInit = { ...init, headers };
     }
@@ -150,7 +176,10 @@ async function fetchAsChild(
     // 4xx/5xx are flagged as unsuccessful, but the response is not an exception:
     // no errorMessage is invented, and fetch still resolves.
     if (!res.ok) onFailure();
-    endSpan(running, { status: res.ok ? "ok" : "error", attributes: { ...attributes, httpStatus: res.status } });
+    endSpan(running, {
+      status: res.ok ? "ok" : "error",
+      attributes: { ...attributes, httpStatus: res.status },
+    });
   });
   return res;
 }
@@ -169,6 +198,7 @@ function shouldPropagate(url: URL, mode: RequestMode | undefined): boolean {
 
 function recordUncaught(message: string): void {
   if (!exporter) return;
+  // A root span of its own: the browser can't tell which action, if any, caused the error.
   endSpan(startSpan("uncaught error", undefined), { status: "error", errorMessage: message });
 }
 

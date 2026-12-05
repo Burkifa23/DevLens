@@ -1,3 +1,5 @@
+// Builds the MCP server into dist/ (`pnpm build`, run automatically before `pnpm pack`): the
+// command an agent runs with `npx -y @devlenshq/mcp`. No .d.ts files: it's a program, not a library.
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {

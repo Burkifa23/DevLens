@@ -18,13 +18,18 @@ function subscribeVisibility(onChange: () => void) {
  * rows merged in by React without losing scroll position or the search box's contents.
  *
  * Polls only when `shouldPoll` says so: tab visible, first page, not paused. A hidden tab sends
- * nothing, so the database can sleep when nobody's looking. On "Older" pages the toggle isn't shown.
+ * nothing, so the database can sleep when nobody's looking. On "Older" pages the toggle isn't
+ * shown.
  */
 export function LiveRefresh({ firstPage }: { firstPage: boolean }) {
   const router = useRouter();
   const [paused, setPaused] = useState(false);
   // The server render assumes visible; the browser value takes over after hydration.
-  const visible = useSyncExternalStore(subscribeVisibility, () => document.visibilityState === "visible", () => true);
+  const visible = useSyncExternalStore(
+    subscribeVisibility,
+    () => document.visibilityState === "visible",
+    () => true,
+  );
   const polling = shouldPoll({ visible, firstPage, paused });
 
   useEffect(() => {
@@ -36,8 +41,16 @@ export function LiveRefresh({ firstPage }: { firstPage: boolean }) {
 
   if (!firstPage) return null;
   return (
-    <Button type="button" variant="outline" aria-pressed={!paused} onClick={() => setPaused((p) => !p)}>
-      <span aria-hidden className={cn("size-2 rounded-full", paused ? "bg-muted-foreground" : "bg-status-ok")} />
+    <Button
+      type="button"
+      variant="outline"
+      aria-pressed={!paused}
+      onClick={() => setPaused((p) => !p)}
+    >
+      <span
+        aria-hidden
+        className={cn("size-2 rounded-full", paused ? "bg-muted-foreground" : "bg-status-ok")}
+      />
       {/* The state is in the words too, not only in the dot. */}
       {paused ? "Live updates paused" : "Live updates on"}
     </Button>

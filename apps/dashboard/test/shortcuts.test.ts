@@ -2,7 +2,14 @@ import { expect, test } from "vitest";
 import { shortcutAction, shortcutInScope, timeTicks } from "@/lib/shortcuts";
 
 const key = (k: string, extra: Partial<Parameters<typeof shortcutAction>[0]> = {}) =>
-  shortcutAction({ key: k, metaKey: false, ctrlKey: false, altKey: false, editable: false, ...extra });
+  shortcutAction({
+    key: k,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    editable: false,
+    ...extra,
+  });
 
 test("shortcutAction maps the explorer's single keys", () => {
   expect(key("j")).toBe("next");

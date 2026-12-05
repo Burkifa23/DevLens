@@ -28,7 +28,10 @@ export async function createReadToken(userId: string, projectId: string): Promis
   const project = await getOwnedProject(userId, projectId);
   if (!project) return null;
   const token = `rt_${randomBytes(16).toString("hex")}`;
-  await prisma.project.update({ where: { id: project.id }, data: { readTokenHash: hashKey(token) } });
+  await prisma.project.update({
+    where: { id: project.id },
+    data: { readTokenHash: hashKey(token) },
+  });
   return token;
 }
 
@@ -49,8 +52,13 @@ export async function revokeReadToken(userId: string, projectId: string): Promis
  * Only `Bearer rt_…` is accepted: secret and public keys are rejected even though they are
  * real credentials, because they were never meant for reading.
  */
-export async function projectForReadToken(authorization: string | null): Promise<{ id: string } | null> {
+export async function projectForReadToken(
+  authorization: string | null,
+): Promise<{ id: string } | null> {
   const token = authorization?.match(BEARER_READ_TOKEN)?.[1];
   if (!token) return null;
-  return prisma.project.findUnique({ where: { readTokenHash: hashKey(token) }, select: { id: true } });
+  return prisma.project.findUnique({
+    where: { readTokenHash: hashKey(token) },
+    select: { id: true },
+  });
 }

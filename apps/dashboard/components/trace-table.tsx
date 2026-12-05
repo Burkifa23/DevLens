@@ -36,7 +36,10 @@ function StatusBadge({ hasError }: { hasError: boolean }) {
   );
 }
 
-/** Where a failed trace broke, compactly: "DemoUser.create" plus its code chip. Nothing for OK traces. */
+/**
+ * Where a failed trace broke, compactly: "DemoUser.create" plus its code chip. Nothing for OK
+ * traces.
+ */
 function WhatBroke({ verdict }: { verdict: Verdict | undefined }) {
   if (!verdict) return null;
   return (
@@ -87,25 +90,43 @@ export function TraceTable({
       <table className="hidden w-full text-left text-sm md:table">
         <thead className="border-b text-muted-foreground">
           <tr>
-            <th scope="col" className="py-2 pr-4 font-medium">Status</th>
-            <th scope="col" className="py-2 pr-4 font-medium">Trace</th>
-            <th scope="col" className="py-2 pr-4 font-medium">What broke</th>
-            <th scope="col" className="py-2 pr-4 font-medium">Started</th>
-            <th scope="col" className="py-2 pr-4 text-right font-medium">Duration</th>
-            <th scope="col" className="py-2 text-right font-medium">Spans</th>
+            <th scope="col" className="py-2 pr-4 font-medium">
+              Status
+            </th>
+            <th scope="col" className="py-2 pr-4 font-medium">
+              Trace
+            </th>
+            <th scope="col" className="py-2 pr-4 font-medium">
+              What broke
+            </th>
+            <th scope="col" className="py-2 pr-4 font-medium">
+              Started
+            </th>
+            <th scope="col" className="py-2 pr-4 text-right font-medium">
+              Duration
+            </th>
+            <th scope="col" className="py-2 text-right font-medium">
+              Spans
+            </th>
           </tr>
         </thead>
         <tbody>
           {traces.map((t) => (
             <tr
               key={t.traceId}
-              className={cn("relative border-b last:border-0 hover:bg-muted/50", fresh.has(t.traceId) && "devlens-row-new")}
+              className={cn(
+                "relative border-b last:border-0 hover:bg-muted/50",
+                fresh.has(t.traceId) && "devlens-row-new",
+              )}
             >
               <td className="py-3 pr-4">
                 <StatusBadge hasError={t.hasError} />
               </td>
               <td className="py-3 pr-4">
-                <Link href={href(t)} className="font-medium no-underline after:absolute after:inset-0 after:rounded-[inherit] outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring">
+                <Link
+                  href={href(t)}
+                  className="font-medium no-underline after:absolute after:inset-0 after:rounded-[inherit] outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+                >
                   {t.rootName}
                 </Link>
               </td>
@@ -113,7 +134,11 @@ export function TraceTable({
                 <WhatBroke verdict={verdicts[t.traceId]} />
               </td>
               <td className="py-3 pr-4 text-muted-foreground">
-                <time dateTime={t.startTime.toISOString()} title={formatTime(t.startTime)} suppressHydrationWarning>
+                <time
+                  dateTime={t.startTime.toISOString()}
+                  title={formatTime(t.startTime)}
+                  suppressHydrationWarning
+                >
                   {formatRelative(t.startTime)}
                 </time>
               </td>
@@ -128,7 +153,10 @@ export function TraceTable({
         {traces.map((t) => (
           <li
             key={t.traceId}
-            className={cn("relative grid gap-1 rounded-lg border p-4 hover:bg-muted/50", fresh.has(t.traceId) && "devlens-row-new")}
+            className={cn(
+              "relative grid gap-1 rounded-lg border p-4 hover:bg-muted/50",
+              fresh.has(t.traceId) && "devlens-row-new",
+            )}
           >
             <div className="flex items-center justify-between gap-2">
               <StatusBadge hasError={t.hasError} />
@@ -136,13 +164,21 @@ export function TraceTable({
                 {formatDuration(t.durationMs)} · {t.spanCount} span{t.spanCount === 1 ? "" : "s"}
               </span>
             </div>
-            <Link href={href(t)} className="font-medium no-underline after:absolute after:inset-0 after:rounded-[inherit] outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring">
+            <Link
+              href={href(t)}
+              className="font-medium no-underline after:absolute after:inset-0 after:rounded-[inherit] outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+            >
               {t.rootName}
             </Link>
             <WhatBroke verdict={verdicts[t.traceId]} />
             {/* Relative for scanning; the exact UTC time is in the title. Server and browser render a
                 moment apart, so a minute boundary may differ: the warning is suppressed for that. */}
-            <time dateTime={t.startTime.toISOString()} title={formatTime(t.startTime)} className="text-sm text-muted-foreground" suppressHydrationWarning>
+            <time
+              dateTime={t.startTime.toISOString()}
+              title={formatTime(t.startTime)}
+              className="text-sm text-muted-foreground"
+              suppressHydrationWarning
+            >
               {formatRelative(t.startTime)}
             </time>
           </li>

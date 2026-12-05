@@ -7,4 +7,7 @@ import { z } from "zod";
 export const PasswordSchema = z
   .string()
   .min(10, "Password must be at least 10 characters")
-  .refine((p) => new TextEncoder().encode(p).length <= 72, "Password must be at most 72 characters");
+  .refine(
+    (p) => new TextEncoder().encode(p).length <= 72,
+    "Password must be at most 72 characters",
+  );

@@ -12,7 +12,10 @@ test("duplicate registration reads as five plain steps", () => {
     "The database rejected DemoUser.create with P2002 (a unique constraint failed). This is where it broke.",
   ]);
   expect(steps.map((s) => s.title)).toEqual(registrationTrace.map((s) => s.name));
-  expect(steps.at(-1)).toMatchObject({ rootCause: true, source: { file: "apps/demo-app/services/registration.ts", line: 14 } });
+  expect(steps.at(-1)).toMatchObject({
+    rootCause: true,
+    source: { file: "apps/demo-app/services/registration.ts", line: 14 },
+  });
   expect(steps.filter((s) => s.rootCause)).toHaveLength(1);
 });
 
@@ -20,7 +23,9 @@ test("no failure gives no steps", () => expect(explainSteps(okTrace)).toEqual([]
 
 test("an unknown Prisma code is shown as-is", () => {
   const t = registrationTrace.map((s, i) => (i === 4 ? { ...s, errorMessage: "P2999: odd" } : s));
-  expect(explainSteps(t).at(-1)!.text).toBe("The database rejected DemoUser.create with P2999. This is where it broke.");
+  expect(explainSteps(t).at(-1)!.text).toBe(
+    "The database rejected DemoUser.create with P2999. This is where it broke.",
+  );
 });
 
 test("a non-Prisma error quotes its message, or says only that it failed", () => {
@@ -29,13 +34,18 @@ test("a non-Prisma error quotes its message, or says only that it failed", () =>
     'The browser sent POST /api/register. It failed with "TypeError: Failed to fetch". This is where it broke.',
   ]);
   const silent = networkFailTrace.map((s, i) => (i === 1 ? { ...s, errorMessage: undefined } : s));
-  expect(explainSteps(silent).at(-1)!.text).toBe("The browser sent POST /api/register. It failed. This is where it broke.");
+  expect(explainSteps(silent).at(-1)!.text).toBe(
+    "The browser sent POST /api/register. It failed. This is where it broke.",
+  );
 });
 
 test("a thrown error in a function that is the root cause keeps its message", () => {
   const fnFails: typeof registrationTrace = [
     { ...registrationTrace[2], parentSpanId: undefined, status: "error" },
-    { ...registrationTrace[3], errorMessage: "TypeError: cannot read properties of undefined (reading 'email')" },
+    {
+      ...registrationTrace[3],
+      errorMessage: "TypeError: cannot read properties of undefined (reading 'email')",
+    },
   ];
   expect(explainSteps(fnFails).at(-1)!.text).toBe(
     `The server ran RegistrationService.registerUser, which failed. It failed with "TypeError: cannot read properties of undefined (reading 'email')". This is where it broke.`,

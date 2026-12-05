@@ -32,8 +32,12 @@ const SDK_SOURCE = /[\\/]sdk-node[\\/](?:src|dist)[\\/](?![^\\/]*\.test\.[cm]?[j
 function sourceMapOf(file: string): SourceMap | undefined {
   const query = file.indexOf("?");
   const candidates = file.startsWith("file://")
-    ? query < 0 ? [file, fileURLToPath(file)] : [file]
-    : query < 0 ? [file, pathToFileURL(file).href] : [pathToFileURL(file.slice(0, query)).href + file.slice(query)];
+    ? query < 0
+      ? [file, fileURLToPath(file)]
+      : [file]
+    : query < 0
+      ? [file, pathToFileURL(file).href]
+      : [pathToFileURL(file.slice(0, query)).href + file.slice(query)];
   for (const candidate of candidates) {
     const map = findSourceMap(candidate);
     if (map) return map;
@@ -51,7 +55,11 @@ function sourceMapOf(file: string): SourceMap | undefined {
  * but this position has no original source (bundler glue): such a frame is
  * skipped rather than reported as compiled output.
  */
-function originalPosition(file: string, line: number, column: number): { file: string; line: number } | null | undefined {
+function originalPosition(
+  file: string,
+  line: number,
+  column: number,
+): { file: string; line: number } | null | undefined {
   let map: SourceMap | undefined;
   try {
     map = sourceMapOf(file);
@@ -78,7 +86,9 @@ function originalPosition(file: string, line: number, column: number): { file: s
  * `undefined` when no such frame exists: DevLens never guesses a location,
  * and absolute paths would reveal the server's folder layout.
  */
-export function sourceFromStack(stack: string | undefined): { file: string; line: number } | undefined {
+export function sourceFromStack(
+  stack: string | undefined,
+): { file: string; line: number } | undefined {
   if (!stack) return undefined;
   const lib = pathLib(repoRoot);
   for (const raw of stack.split("\n")) {
@@ -103,7 +113,13 @@ export function sourceFromStack(stack: string | undefined): { file: string; line
     if (!lib.isAbsolute(file) || !(line > 0)) continue;
     const relative = lib.relative(repoRoot, file);
     // Outside the repo: "../x" or, on Windows, another drive (still absolute).
-    if (!relative || relative === ".." || relative.startsWith(`..${lib.sep}`) || lib.isAbsolute(relative)) continue;
+    if (
+      !relative ||
+      relative === ".." ||
+      relative.startsWith(`..${lib.sep}`) ||
+      lib.isAbsolute(relative)
+    )
+      continue;
     return { file: relative.split(lib.sep).join("/"), line };
   }
   return undefined;

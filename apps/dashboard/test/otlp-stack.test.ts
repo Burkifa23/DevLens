@@ -7,7 +7,10 @@ test("python: skips site-packages, returns the innermost app frame", () => {
   File "/srv/app/services/registration.py", line 42, in register_user
   File "/usr/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
 sqlalchemy.exc.IntegrityError: UNIQUE constraint failed: users.email`;
-  expect(sourceFromStacktrace(st, "/srv/app")).toEqual({ file: "services/registration.py", line: 42 });
+  expect(sourceFromStacktrace(st, "/srv/app")).toEqual({
+    file: "services/registration.py",
+    line: 42,
+  });
 });
 
 test("java: skips framework packages; frames carry only a file name, which is accepted", () => {
@@ -32,7 +35,10 @@ database/sql.(*DB).ExecContext(...)
 \t/usr/local/go/src/database/sql/sql.go:1676 +0x7c
 main.registerUser(...)
 \t/home/ci/app/internal/register.go:88 +0x1d`;
-  expect(sourceFromStacktrace(st, "/home/ci/app")).toEqual({ file: "internal/register.go", line: 88 });
+  expect(sourceFromStacktrace(st, "/home/ci/app")).toEqual({
+    file: "internal/register.go",
+    line: 88,
+  });
 });
 
 test("node: skips node_modules, returns the first app frame", () => {
@@ -63,7 +69,10 @@ test("absolute path outside repoRoot, or no repoRoot, is never returned", () => 
 });
 
 test("repoRoot with a trailing slash and Windows separators still work", () => {
-  expect(sourceFromStacktrace(`   at A.B() in C:\\src\\Acme\\Reg.cs:line 9`, "C:\\src\\")).toEqual({ file: "Acme/Reg.cs", line: 9 });
+  expect(sourceFromStacktrace(`   at A.B() in C:\\src\\Acme\\Reg.cs:line 9`, "C:\\src\\")).toEqual({
+    file: "Acme/Reg.cs",
+    line: 9,
+  });
 });
 
 test("garbage and empty input give undefined", () => {
@@ -77,7 +86,10 @@ test("pseudo-files in angle brackets (<string>, <sqlalchemy generated …>) are 
   File "<string>", line 2, in _flush
   File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
 sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) UNIQUE constraint failed: users.email`;
-  expect(sourceFromStacktrace(st, "/srv/app")).toEqual({ file: "services/registration.py", line: 3 });
+  expect(sourceFromStacktrace(st, "/srv/app")).toEqual({
+    file: "services/registration.py",
+    line: 3,
+  });
 });
 
 test("node ES modules: file:// URLs in frames are read as paths", () => {
@@ -87,11 +99,18 @@ test("node ES modules: file:// URLs in frames are read as paths", () => {
     at file:///srv/app/src/server.js:12:7`;
   expect(sourceFromStacktrace(st, "/srv/app")).toEqual({ file: "src/register.js", line: 9 });
   // Percent-encoded characters (a space in a folder name) are decoded.
-  expect(sourceFromStacktrace("    at f (file:///srv/my%20app/x.js:3:1)", "/srv/my app")).toEqual({ file: "x.js", line: 3 });
+  expect(sourceFromStacktrace("    at f (file:///srv/my%20app/x.js:3:1)", "/srv/my app")).toEqual({
+    file: "x.js",
+    line: 3,
+  });
 });
 
 test("a hostile 1 MiB single-line stack trace is handled quickly (no regex blow-up)", () => {
-  const lines = ["   at a" + "( in )".repeat(150_000), "    at " + "a (".repeat(300_000), "x".repeat(1_000_000)];
+  const lines = [
+    "   at a" + "( in )".repeat(150_000),
+    "    at " + "a (".repeat(300_000),
+    "x".repeat(1_000_000),
+  ];
   const started = performance.now();
   for (const l of lines) sourceFromStacktrace(l, "/srv/app");
   expect(performance.now() - started).toBeLessThan(200);

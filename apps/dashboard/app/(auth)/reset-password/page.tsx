@@ -12,7 +12,11 @@ export const metadata: Metadata = { title: "Reset password" };
  * (`peekToken`); submitting the form is what uses it, so mail scanners that open links can't
  * burn it. The expiry is checked again on submit.
  */
-export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
+export default async function ResetPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string | string[] }>;
+}) {
   const raw = (await searchParams).token;
   const token = Array.isArray(raw) ? raw[0] : raw;
   const valid = token ? await peekToken(token, "reset_password") : null;

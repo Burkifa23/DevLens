@@ -8,10 +8,16 @@ type Config = { endpoint: string; publicKey: string; approvedApi: string };
 const config = (window as unknown as { __DEVLENS__: Config }).__DEVLENS__;
 
 // Only the approved API origin may receive traceparent; any other origin must not.
-init({ endpoint: config.endpoint, publicKey: config.publicKey, traceOrigins: [config.approvedApi] });
+init({
+  endpoint: config.endpoint,
+  publicKey: config.publicKey,
+  traceOrigins: [config.approvedApi],
+});
 
 Object.assign(window, {
-  /** Runs one tracked fetch; resolves to the HTTP status, or "network-error" if it never completed. */
+  /**
+   * Runs one tracked fetch; resolves to the HTTP status, or "network-error" if it never completed.
+   */
   call: async (name: string, url: string, requestInit?: RequestInit) => {
     try {
       return (await track(name, (f) => f(url, requestInit))).status;
@@ -21,5 +27,9 @@ Object.assign(window, {
   },
   /** Same, but passes a Request object with its own header, to check the SDK keeps it. */
   callWithRequest: async (name: string, url: string) =>
-    (await track(name, (f) => f(new Request(url, { method: "POST", headers: { "x-demo": "kept" } })))).status,
+    (
+      await track(name, (f) =>
+        f(new Request(url, { method: "POST", headers: { "x-demo": "kept" } })),
+      )
+    ).status,
 });

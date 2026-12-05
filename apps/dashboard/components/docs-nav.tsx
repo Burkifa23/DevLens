@@ -17,7 +17,8 @@ export function DocsNav() {
   useEffect(() => {
     const nav = row.current;
     const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return; // the sidebar (md and up) doesn't scroll
+    // The sidebar (md and up) doesn't scroll.
+    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return;
     nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
   }, [pathname]);
   return (
@@ -36,7 +37,9 @@ export function DocsNav() {
                 aria-current={current ? "page" : undefined}
                 className={cn(
                   "block rounded-md px-3 py-1.5 no-underline",
-                  current ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+                  current
+                    ? "bg-muted font-medium text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {doc.title}

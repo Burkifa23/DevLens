@@ -14,7 +14,9 @@ function opener(url: string): [string, string[]] {
   return ["xdg-open", [url]];
 }
 
-/** Resolves once the opener has started the browser; rejects if it can't (no GUI, missing command). */
+/**
+ * Resolves once the opener has started the browser; rejects if it can't (no GUI, missing command).
+ */
 export function openUrl(url: string): Promise<void> {
   const [command, args] = opener(url);
   return new Promise((resolve, reject) => {

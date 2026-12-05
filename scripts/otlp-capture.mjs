@@ -26,7 +26,9 @@ const server = createServer((req, res) => {
     if (req.method === "POST" && req.url === "/v1/traces") {
       appendFileSync(out, Buffer.concat(chunks));
       requests++;
-      console.log(`captured request ${requests} (${req.headers["content-type"]}, ${Buffer.concat(chunks).length} bytes)`);
+      console.log(
+        `captured request ${requests} (${req.headers["content-type"]}, ${Buffer.concat(chunks).length} bytes)`,
+      );
     }
     res.writeHead(200, { "content-type": req.headers["content-type"] ?? "application/x-protobuf" });
     res.end();
@@ -34,4 +36,6 @@ const server = createServer((req, res) => {
     idle = setTimeout(() => server.close(() => process.exit(0)), 3000);
   });
 });
-server.listen(Number(port), "127.0.0.1", () => console.log(`listening on http://127.0.0.1:${port}, writing ${out}`));
+server.listen(Number(port), "127.0.0.1", () =>
+  console.log(`listening on http://127.0.0.1:${port}, writing ${out}`),
+);

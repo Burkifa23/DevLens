@@ -9,7 +9,9 @@ const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof cr
  * becomes a `database` span (model + operation only, never the query's data).
  */
 function createClient() {
-  return instrumentPrisma(new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) }));
+  return instrumentPrisma(
+    new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) }),
+  );
 }
 
 /**

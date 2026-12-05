@@ -23,7 +23,11 @@ export function claudeCodeCommand(origin: string, token: string): string {
 export function mcpJsonConfig(origin: string, token: string): string {
   const config = {
     mcpServers: {
-      devlens: { command: "npx", args: ["-y", MCP_PACKAGE], env: { DEVLENS_URL: origin, DEVLENS_READ_TOKEN: token } },
+      devlens: {
+        command: "npx",
+        args: ["-y", MCP_PACKAGE],
+        env: { DEVLENS_URL: origin, DEVLENS_READ_TOKEN: token },
+      },
     },
   };
   return JSON.stringify(config, null, 2);

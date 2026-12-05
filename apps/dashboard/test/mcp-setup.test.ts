@@ -13,7 +13,11 @@ test("Claude Code command runs the published server with npx and both env variab
 test("JSON config is valid and describes the same server for other MCP clients", () => {
   expect(JSON.parse(mcpJsonConfig(ORIGIN, TOKEN))).toEqual({
     mcpServers: {
-      devlens: { command: "npx", args: ["-y", "@devlenshq/mcp"], env: { DEVLENS_URL: ORIGIN, DEVLENS_READ_TOKEN: TOKEN } },
+      devlens: {
+        command: "npx",
+        args: ["-y", "@devlenshq/mcp"],
+        env: { DEVLENS_URL: ORIGIN, DEVLENS_READ_TOKEN: TOKEN },
+      },
     },
   });
 });

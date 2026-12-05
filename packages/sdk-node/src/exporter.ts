@@ -10,13 +10,18 @@ export interface ExporterOptions {
   fetch?: typeof fetch;
 }
 
-/** A bounded span queue that delivers batches to the ingest endpoint. See {@link createExporter}. */
+/**
+ * A bounded span queue that delivers batches to the ingest endpoint. See {@link createExporter}.
+ */
 export interface Exporter {
   /** Sanitizes, serializes and queues one span. Never throws; drops the span if a limit is hit. */
   push(span: Span): void;
   /** Sends at most one batch (with at most one retry). Resolves within ~5 s and never rejects. */
   flush(): Promise<void>;
-  /** How many spans were dropped (limits, oversize, rejected or failed batches). Local diagnostics only. */
+  /**
+   * How many spans were dropped (limits, oversize, rejected or failed batches). Local diagnostics
+   * only.
+   */
   readonly droppedCount: number;
 }
 
@@ -59,6 +64,7 @@ export function createExporter(opts: ExporterOptions): Exporter {
   let pausedUntil = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: Promise<void> | undefined;
+  // The size of an empty batch, so takeBatch() can count exactly how many spans fit under 48 KiB.
   const envelopeBytes = byteLength(`{"key":${JSON.stringify(opts.key)},"spans":[]}`);
 
   /** Arms the single flush timer (if not armed). `unref` so it never keeps the process alive. */
@@ -76,7 +82,8 @@ export function createExporter(opts: ExporterOptions): Exporter {
       // Sanitize before queueing so secrets never sit in memory longer than needed.
       const json = JSON.stringify(sanitizeSpan(span));
       const bytes = byteLength(json);
-      const full = queue.length + inFlight >= MAX_RETAINED_SPANS || retainedBytes + bytes > MAX_RETAINED_BYTES;
+      const full =
+        queue.length + inFlight >= MAX_RETAINED_SPANS || retainedBytes + bytes > MAX_RETAINED_BYTES;
       if (bytes > MAX_SPAN_BYTES || full) {
         dropped++; // drop newest; never emit telemetry about dropping
         return;
@@ -126,13 +133,15 @@ export function createExporter(opts: ExporterOptions): Exporter {
         body,
         signal: controller.signal,
       });
-      request.catch(() => {}); // if the timeout wins the race, a late rejection must not go unhandled
+      // If the timeout wins the race, a late rejection must not go unhandled.
+      request.catch(() => {});
       const timedOut = new Promise<never>((_, reject) => {
         timeout = setTimeout(() => {
           controller.abort();
           reject(new Error("DevLens export timed out"));
         }, REQUEST_TIMEOUT_MS);
-        (timeout as { unref?: () => void }).unref?.(); // a slow ingest must not keep a script or CLI running
+        // A slow ingest must not keep a script or CLI running.
+        (timeout as { unref?: () => void }).unref?.();
       });
       const res = await Promise.race([request, timedOut]);
       if (res.status === 429) pausedUntil = Date.now() + RATE_LIMIT_PAUSE_MS;
@@ -156,12 +165,17 @@ export function createExporter(opts: ExporterOptions): Exporter {
     inFlight += batch.length;
     try {
       // Re-sending the same body keeps the original span ids, so ingest de-duplicates.
-      const body = `{"key":${JSON.stringify(opts.key)},"spans":[${batch.map((e) => e.json).join(",")}]}`;
+      // Spans are already JSON strings, so the batch is joined as text rather than parsed again.
+      const spans = batch.map((e) => e.json).join(",");
+      const body = `{"key":${JSON.stringify(opts.key)},"spans":[${spans}]}`;
       let outcome = await attempt(body);
       if (outcome === "retry") {
         // unref'd: if only this wait is left, the process may exit and the batch is lost, which the
-        // delivery policy allows (process exit can lose spans); it must never hold the process open.
-        await new Promise((resolve) => (setTimeout(resolve, RETRY_DELAY_MS) as { unref?: () => void }).unref?.());
+        // delivery policy allows (process exit can lose spans); it must never hold the process
+        // open.
+        await new Promise((resolve) =>
+          (setTimeout(resolve, RETRY_DELAY_MS) as { unref?: () => void }).unref?.(),
+        );
         outcome = await attempt(body);
       }
       if (outcome !== "sent") dropped += batch.length;

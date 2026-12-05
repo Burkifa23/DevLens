@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { formatTraceparent, IngestBatchSchema, type IngestBatch, type Span } from "@devlenshq/shared";
+import {
+  formatTraceparent,
+  IngestBatchSchema,
+  type IngestBatch,
+  type Span,
+} from "@devlenshq/shared";
 import { init, track } from "./index.ts";
 
 const ENDPOINT = "http://dashboard.test/api/ingest";
@@ -12,10 +17,13 @@ let respond: (url: string, call: Call) => Promise<Response>;
 
 const urlOf = (input: RequestInfo | URL) => (input instanceof Request ? input.url : String(input));
 /** The headers fetch would actually send: init.headers replace a Request's own headers. */
-const headersOf = (c: Call) => new Headers(c.init?.headers ?? (c.input instanceof Request ? c.input.headers : undefined));
+const headersOf = (c: Call) =>
+  new Headers(c.init?.headers ?? (c.input instanceof Request ? c.input.headers : undefined));
 const lastRequestHeaders = () => headersOf(appCalls.at(-1)!);
 
-/** Lets the exporter's 2 s timer fire, then returns every span the fake ingest endpoint received. */
+/**
+ * Lets the exporter's 2 s timer fire, then returns every span the fake ingest endpoint received.
+ */
 async function flushedSpans(): Promise<Span[]> {
   await vi.advanceTimersByTimeAsync(2000);
   return ingestCalls.flatMap((c) => (JSON.parse(String(c.init!.body)) as IngestBatch).spans);
@@ -23,7 +31,9 @@ async function flushedSpans(): Promise<Span[]> {
 /** jsdom's Blob has no .text(); FileReader works but settles on a (fake) timer. */
 async function readBlob(blob: Blob): Promise<string> {
   const reader = new FileReader();
-  const text = new Promise<string>((resolve) => (reader.onload = () => resolve(String(reader.result))));
+  const text = new Promise<string>(
+    (resolve) => (reader.onload = () => resolve(String(reader.result))),
+  );
   reader.readAsText(blob);
   await vi.advanceTimersByTimeAsync(1);
   return text;
@@ -76,7 +86,11 @@ test("fetch inside track propagates traceparent from the fetch span", async () =
   const hdr = lastRequestHeaders().get("traceparent")!;
   const [fetchSpan, root] = await flushedSpans();
   expect(hdr).toBe(formatTraceparent(root!.traceId, fetchSpan!.id));
-  expect(fetchSpan).toMatchObject({ parentSpanId: root!.id, name: "fetch POST /api/register", traceId: root!.traceId });
+  expect(fetchSpan).toMatchObject({
+    parentSpanId: root!.id,
+    name: "fetch POST /api/register",
+    traceId: root!.traceId,
+  });
   expect(fetchSpan!.attributes).toEqual({ method: "POST", path: "/api/register", httpStatus: 200 });
   expect(root).toMatchObject({ name: "Submit registration", status: "ok" });
   expect(root!.parentSpanId).toBeUndefined();
@@ -96,7 +110,11 @@ test("network failure is captured without a server span and the original error s
   mockFetchReject(err);
   await expect(track("a", (f) => f("/x"))).rejects.toBe(err);
   const spans = await flushedSpans();
-  expect(spans[0]).toMatchObject({ status: "error", errorMessage: "Failed to fetch", name: "fetch GET /x" });
+  expect(spans[0]).toMatchObject({
+    status: "error",
+    errorMessage: "Failed to fetch",
+    name: "fetch GET /x",
+  });
   expect(spans[0]!.attributes.httpStatus).toBeUndefined();
   expect(appCalls).toHaveLength(1); // never retried
 });
@@ -121,7 +139,9 @@ test("only kind 'browser' is ever emitted", async () => {
 
 test("an approved cross-origin API that allows traceparent in its preflight receives it", async () => {
   corsApi(["traceparent"]);
-  const res = await track("a", (f) => f(API + "/orders", { method: "PUT", headers: { "content-type": "application/json" } }));
+  const res = await track("a", (f) =>
+    f(API + "/orders", { method: "PUT", headers: { "content-type": "application/json" } }),
+  );
   expect(res.status).toBe(200);
   expect(lastRequestHeaders().get("traceparent")).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
   expect(lastRequestHeaders().get("content-type")).toBe("application/json");
@@ -142,7 +162,11 @@ test("an unapproved origin gets no trace header but is still recorded", async ()
   await track("a", (f) => f("http://other.test/data?q=secret"));
   expect(lastRequestHeaders().get("traceparent")).toBeNull();
   const [fetchSpan] = await flushedSpans();
-  expect(fetchSpan).toMatchObject({ name: "fetch GET /data", status: "ok", attributes: { path: "/data" } });
+  expect(fetchSpan).toMatchObject({
+    name: "fetch GET /data",
+    status: "ok",
+    attributes: { path: "/data" },
+  });
 });
 
 test("no-cors requests never get a trace header, even same-origin", async () => {
@@ -151,14 +175,19 @@ test("no-cors requests never get a trace header, even same-origin", async () => 
 });
 
 test("existing Request and init headers, method and body are preserved", async () => {
-  const request = new Request("http://localhost:3000/api/items", { method: "POST", headers: { "x-app": "1" } });
+  const request = new Request("http://localhost:3000/api/items", {
+    method: "POST",
+    headers: { "x-app": "1" },
+  });
   await track("a", (f) => f(request));
   expect(appCalls[0]!.input).toBe(request);
   expect(lastRequestHeaders().get("x-app")).toBe("1");
   expect(lastRequestHeaders().get("traceparent")).not.toBeNull();
 
   const body = JSON.stringify({ name: "n" });
-  await track("b", (f) => f("/api/items", { method: "post", body, headers: [["content-type", "application/json"]] }));
+  await track("b", (f) =>
+    f("/api/items", { method: "post", body, headers: [["content-type", "application/json"]] }),
+  );
   expect(appCalls[1]!.init!.body).toBe(body);
   expect(appCalls[1]!.init!.method).toBe("post");
   expect(lastRequestHeaders().get("content-type")).toBe("application/json");
@@ -194,7 +223,12 @@ test("query strings and fragments never reach span names or paths", async () => 
 });
 
 test("uncaught errors and unhandled rejections become standalone error roots", async () => {
-  window.dispatchEvent(new ErrorEvent("error", { message: "Uncaught TypeError: x is undefined", error: new TypeError("x is undefined") }));
+  window.dispatchEvent(
+    new ErrorEvent("error", {
+      message: "Uncaught TypeError: x is undefined",
+      error: new TypeError("x is undefined"),
+    }),
+  );
   const rejection = new Event("unhandledrejection");
   Object.defineProperty(rejection, "reason", { value: new Error("promise failed") });
   window.dispatchEvent(rejection);
@@ -216,7 +250,10 @@ test("re-initializing does not register the error listeners twice", async () => 
 test("pagehide sends the queued spans once, even after init() ran twice", async () => {
   init({ endpoint: ENDPOINT, publicKey: "pk_test" }); // e.g. React strict mode
   const beacons: Blob[] = [];
-  vi.stubGlobal("navigator", { ...navigator, sendBeacon: (_url: string, data: Blob) => beacons.push(data) > 0 });
+  vi.stubGlobal("navigator", {
+    ...navigator,
+    sendBeacon: (_url: string, data: Blob) => beacons.push(data) > 0,
+  });
   await track("a", (f) => f("/x"));
   window.dispatchEvent(new Event("pagehide"));
   expect(beacons).toHaveLength(1);
@@ -258,7 +295,8 @@ test("every batch sent matches the ingest contract (Task 4's IngestBatchSchema)"
   window.dispatchEvent(new ErrorEvent("error", { message: "boom" }));
   await flushedSpans();
   expect(ingestCalls.length).toBeGreaterThan(0);
-  for (const c of ingestCalls) expect(IngestBatchSchema.safeParse(JSON.parse(String(c.init!.body))).success).toBe(true);
+  for (const c of ingestCalls)
+    expect(IngestBatchSchema.safeParse(JSON.parse(String(c.init!.body))).success).toBe(true);
 });
 
 // The fetch span's name includes the URL path, so a long path could exceed the 200-character
@@ -270,5 +308,6 @@ test("a fetch to a very long URL still produces a batch the ingest schema accept
   const sent = ingestCalls.map((c) => JSON.parse(String(c.init!.body)) as IngestBatch);
   expect(sent.length).toBeGreaterThan(0);
   for (const body of sent) expect(IngestBatchSchema.safeParse(body).success).toBe(true);
-  expect(sent.flatMap((b) => b.spans)).toHaveLength(4); // both actions' root and fetch spans, nothing dropped
+  // Both actions' root and fetch spans, nothing dropped.
+  expect(sent.flatMap((b) => b.spans)).toHaveLength(4);
 });

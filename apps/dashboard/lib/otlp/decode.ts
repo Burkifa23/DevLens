@@ -26,9 +26,18 @@ function types() {
 }
 
 const SPAN_KINDS: Record<string, number> = {
-  SPAN_KIND_UNSPECIFIED: 0, SPAN_KIND_INTERNAL: 1, SPAN_KIND_SERVER: 2, SPAN_KIND_CLIENT: 3, SPAN_KIND_PRODUCER: 4, SPAN_KIND_CONSUMER: 5,
+  SPAN_KIND_UNSPECIFIED: 0,
+  SPAN_KIND_INTERNAL: 1,
+  SPAN_KIND_SERVER: 2,
+  SPAN_KIND_CLIENT: 3,
+  SPAN_KIND_PRODUCER: 4,
+  SPAN_KIND_CONSUMER: 5,
 };
-const STATUS_CODES: Record<string, number> = { STATUS_CODE_UNSET: 0, STATUS_CODE_OK: 1, STATUS_CODE_ERROR: 2 };
+const STATUS_CODES: Record<string, number> = {
+  STATUS_CODE_UNSET: 0,
+  STATUS_CODE_OK: 1,
+  STATUS_CODE_ERROR: 2,
+};
 
 type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -41,7 +50,8 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
  * Anything else is passed through unchanged, and the mapping rejects it.
  */
 function id(v: unknown, bytes: 16 | 8): string {
-  if (v instanceof Uint8Array || Array.isArray(v)) return Buffer.from(v as number[]).toString("hex");
+  if (v instanceof Uint8Array || Array.isArray(v))
+    return Buffer.from(v as number[]).toString("hex");
   if (typeof v !== "string") return "";
   if (v === "") return "";
   if (v.length === bytes * 2 && /^[0-9a-f]+$/i.test(v)) return v.toLowerCase();
@@ -53,9 +63,12 @@ function id(v: unknown, bytes: 16 | 8): string {
 }
 
 /** A nanosecond time as a decimal string (numbers were turned into strings before JSON.parse). */
-const nanos = (v: unknown): string => (typeof v === "string" || typeof v === "number" ? String(v) : "0");
+const nanos = (v: unknown): string =>
+  typeof v === "string" || typeof v === "number" ? String(v) : "0";
 
-/** An OTLP AnyValue flattened: string, boolean, number (int64 beyond 2^53 stays a string), or null. */
+/**
+ * An OTLP AnyValue flattened: string, boolean, number (int64 beyond 2^53 stays a string), or null.
+ */
 function anyValue(v: unknown): OtlpValue {
   if (!isObject(v)) return null;
   if (typeof v.stringValue === "string") return v.stringValue;
@@ -70,7 +83,8 @@ function anyValue(v: unknown): OtlpValue {
 
 function attributes(v: unknown): OtlpAttributes {
   const out: OtlpAttributes = {};
-  for (const kv of list(v)) if (isObject(kv) && typeof kv.key === "string") out[kv.key] = anyValue(kv.value);
+  for (const kv of list(v))
+    if (isObject(kv) && typeof kv.key === "string") out[kv.key] = anyValue(kv.value);
   return out;
 }
 
@@ -88,8 +102,16 @@ function span(s: Raw): OtlpSpan {
     startTimeUnixNano: nanos(s.startTimeUnixNano),
     endTimeUnixNano: nanos(s.endTimeUnixNano),
     attributes: attributes(s.attributes),
-    events: list(s.events).filter(isObject).map((e) => ({ name: typeof e.name === "string" ? e.name : "", attributes: attributes(e.attributes) })),
-    status: { code: enumValue(status.code, STATUS_CODES), message: typeof status.message === "string" ? status.message : "" },
+    events: list(s.events)
+      .filter(isObject)
+      .map((e) => ({
+        name: typeof e.name === "string" ? e.name : "",
+        attributes: attributes(e.attributes),
+      })),
+    status: {
+      code: enumValue(status.code, STATUS_CODES),
+      message: typeof status.message === "string" ? status.message : "",
+    },
   };
 }
 
@@ -135,7 +157,11 @@ export function decodeOtlpProtobuf(bytes: Uint8Array): OtlpTracesRequest {
   const { Request } = types();
   let message: Raw;
   try {
-    message = Request.toObject(Request.decode(bytes), { longs: String, enums: Number, bytes: Array });
+    message = Request.toObject(Request.decode(bytes), {
+      longs: String,
+      enums: Number,
+      bytes: Array,
+    });
   } catch {
     throw new OtlpDecodeError("The body is not a valid OTLP protobuf message");
   }
@@ -149,5 +175,7 @@ export function decodeOtlpProtobuf(bytes: Uint8Array): OtlpTracesRequest {
 export function encodeExportResponse(rejected: number, message: string): Uint8Array {
   if (rejected === 0 && message === "") return new Uint8Array();
   const { Response } = types();
-  return Response.encode(Response.fromObject({ partialSuccess: { rejectedSpans: rejected, errorMessage: message } })).finish();
+  return Response.encode(
+    Response.fromObject({ partialSuccess: { rejectedSpans: rejected, errorMessage: message } }),
+  ).finish();
 }

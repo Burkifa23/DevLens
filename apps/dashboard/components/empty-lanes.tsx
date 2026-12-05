@@ -11,15 +11,20 @@ export function EmptyLanes() {
     <figure className="grid gap-2">
       <div aria-hidden className="overflow-hidden rounded-xl border">
         {LANES.map((lane) => (
-          <div key={lane} className="flex h-14 items-center gap-4 border-b border-dashed bg-muted/30 px-4 last:border-b-0">
-            <span className="w-20 shrink-0 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{lane}</span>
+          <div
+            key={lane}
+            className="flex h-14 items-center gap-4 border-b border-dashed bg-muted/30 px-4 last:border-b-0"
+          >
+            <span className="w-20 shrink-0 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              {lane}
+            </span>
             <span className="h-8 flex-1 rounded-lg border border-dashed" />
           </div>
         ))}
       </div>
       <figcaption className="text-sm text-muted-foreground">
-        Your first trace appears here as soon as your app sends it: the click in the browser, the request on your server,
-        the query in your database.
+        Your first trace appears here as soon as your app sends it: the click in the browser, the
+        request on your server, the query in your database.
       </figcaption>
     </figure>
   );

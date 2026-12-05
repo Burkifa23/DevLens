@@ -2,8 +2,10 @@ import { expect, test } from "vitest";
 import { formatTraceparent, newSpanId, newTraceId, parseTraceparent } from "./traceparent.ts";
 
 test("round-trips", () => {
-  const t = newTraceId(), s = newSpanId();
-  expect(t).toMatch(/^[0-9a-f]{32}$/); expect(s).toMatch(/^[0-9a-f]{16}$/);
+  const t = newTraceId(),
+    s = newSpanId();
+  expect(t).toMatch(/^[0-9a-f]{32}$/);
+  expect(s).toMatch(/^[0-9a-f]{16}$/);
   expect(parseTraceparent(formatTraceparent(t, s))).toEqual({ traceId: t, parentSpanId: s });
 });
 

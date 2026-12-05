@@ -1,3 +1,6 @@
+// Builds the npm package (`pnpm build`, run automatically before `pnpm pack`/`publish`):
+// JavaScript and .d.ts type files into dist/. In the repo, the package is used as TypeScript
+// source with no build step (package.json "exports" points at src/index.ts).
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
@@ -5,11 +8,14 @@
     "outDir": "dist",
     "rootDir": "src",
     "declaration": true,
+    // Imports name real .ts files ("./span.ts"); the build rewrites them to "./span.js",
+    // which plain Node needs.
     "rewriteRelativeImportExtensions": true
   },
   "include": [
     "src"
   ],
+  // Tests and test helpers stay out of the published package.
   "exclude": [
     "src/**/*.test.ts",
     "src/**/*.bench.ts",

@@ -7,7 +7,13 @@
 /** What a shortcut does: step the walk-through, switch it on or off, copy for the AI, show help. */
 export type ShortcutAction = "next" | "prev" | "walk" | "copy" | "help";
 
-const KEYS: Record<string, ShortcutAction> = { j: "next", k: "prev", w: "walk", c: "copy", "?": "help" };
+const KEYS: Record<string, ShortcutAction> = {
+  j: "next",
+  k: "prev",
+  w: "walk",
+  c: "copy",
+  "?": "help",
+};
 
 /** The shortcuts as shown in the explorer's help, in display order. */
 export const SHORTCUTS: ReadonlyArray<{ key: string; does: string }> = [
@@ -43,7 +49,11 @@ export function shortcutAction(e: {
  *   nothing focused. On the landing page it isn't, so keys only work inside it.
  * - `enabled`: the "Single-key shortcuts" switch in the explorer's guide.
  */
-export function shortcutInScope(o: { focus: "inside" | "page" | "elsewhere"; pageWide: boolean; enabled: boolean }): boolean {
+export function shortcutInScope(o: {
+  focus: "inside" | "page" | "elsewhere";
+  pageWide: boolean;
+  enabled: boolean;
+}): boolean {
   if (!o.enabled) return false;
   return o.focus === "inside" || (o.pageWide && o.focus === "page");
 }

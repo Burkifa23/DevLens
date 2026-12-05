@@ -18,7 +18,11 @@ test("robots.txt lets search engines read the public pages, not the private ones
 test("the sitemap lists the landing page, the demo and every docs page, as full URLs on APP_URL", () => {
   vi.stubEnv("APP_URL", "https://devlenshq.dev");
   const urls = sitemap().map((entry) => entry.url);
-  expect(urls).toEqual(["https://devlenshq.dev/", "https://devlenshq.dev/demo", ...DOCS.map((d) => `https://devlenshq.dev${d.href}`)]);
+  expect(urls).toEqual([
+    "https://devlenshq.dev/",
+    "https://devlenshq.dev/demo",
+    ...DOCS.map((d) => `https://devlenshq.dev${d.href}`),
+  ]);
 });
 
 test("each docs page's search title and description come from the docs list, with its own canonical URL", () => {

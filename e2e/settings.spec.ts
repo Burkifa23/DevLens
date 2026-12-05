@@ -16,18 +16,23 @@ test("settings: edit origins and the repo, and replace a lost secret key", async
   await page.waitForURL(/\/settings$/);
   await page.waitForLoadState("networkidle"); // the form is interactive once React has hydrated
 
-  await page.getByLabel("Allowed origins").fill("https://shop.example.com/checkout\nhttp://localhost:3000");
+  await page
+    .getByLabel("Allowed origins")
+    .fill("https://shop.example.com/checkout\nhttp://localhost:3000");
   await page.getByLabel("GitHub repository (optional)").fill("https://github.com/acme/shop");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  await expect(page.getByLabel("Allowed origins")).toHaveValue("https://shop.example.com\nhttp://localhost:3000"); // normalised
+  await expect(page.getByLabel("Allowed origins")).toHaveValue(
+    "https://shop.example.com\nhttp://localhost:3000",
+  ); // normalised
 
   await page.getByLabel("GitHub repository (optional)").fill("https://evil.example/x");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Invalid repository URL")).toBeVisible();
 
   await page.getByRole("button", { name: "Replace secret key" }).click();
-  await expect(page.getByText("will stop working immediately")).toBeVisible(); // says what happens first
+  // Says what happens first.
+  await expect(page.getByText("will stop working immediately")).toBeVisible();
   await page.getByRole("button", { name: "Replace the secret key" }).click();
   await expect(page.getByText(/sk_[0-9a-f]{32}/)).toBeVisible();
 });
@@ -44,10 +49,27 @@ test("By failure groups identical failures into one row with a count", async ({ 
       data: JSON.stringify({
         key: state.secretKey,
         spans: [
-          { id: root, traceId, name: "Save widget", kind: "http", startTime: at, durationMs: 20, status: "error", attributes: { httpStatus: 500 } },
           {
-            id: hex(8), traceId, parentSpanId: root, name: `${model}.create`, kind: "database", startTime: at, durationMs: 5, status: "error",
-            errorMessage: "P2002: Unique constraint failed", attributes: { model, operation: "create" },
+            id: root,
+            traceId,
+            name: "Save widget",
+            kind: "http",
+            startTime: at,
+            durationMs: 20,
+            status: "error",
+            attributes: { httpStatus: 500 },
+          },
+          {
+            id: hex(8),
+            traceId,
+            parentSpanId: root,
+            name: `${model}.create`,
+            kind: "database",
+            startTime: at,
+            durationMs: 5,
+            status: "error",
+            errorMessage: "P2002: Unique constraint failed",
+            attributes: { model, operation: "create" },
           },
         ],
       }),

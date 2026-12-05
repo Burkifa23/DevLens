@@ -10,13 +10,18 @@ export interface ExporterOptions {
   fetch?: typeof fetch;
 }
 
-/** A bounded span queue that delivers batches to the ingest endpoint. See {@link createExporter}. */
+/**
+ * A bounded span queue that delivers batches to the ingest endpoint. See {@link createExporter}.
+ */
 export interface Exporter {
   /** Sanitizes, serializes and queues one span. Never throws; drops the span if a limit is hit. */
   push(span: Span): void;
   /** Sends at most one batch (with at most one retry). Resolves within ~5 s and never rejects. */
   flush(): Promise<void>;
-  /** How many spans were dropped (limits, oversize, rejected or failed batches). Local diagnostics only. */
+  /**
+   * How many spans were dropped (limits, oversize, rejected or failed batches). Local diagnostics
+   * only.
+   */
   readonly droppedCount: number;
 }
 
@@ -91,7 +96,8 @@ export function createExporter(opts: ExporterOptions): BrowserExporter {
       // Sanitize before queueing so secrets never sit in memory longer than needed.
       const json = JSON.stringify(sanitizeSpan(span));
       const bytes = byteLength(json);
-      const full = queue.length + inFlight >= MAX_RETAINED_SPANS || retainedBytes + bytes > MAX_RETAINED_BYTES;
+      const full =
+        queue.length + inFlight >= MAX_RETAINED_SPANS || retainedBytes + bytes > MAX_RETAINED_BYTES;
       if (bytes > MAX_SPAN_BYTES || full) {
         dropped++; // drop newest; never emit telemetry about dropping
         return;
@@ -141,7 +147,8 @@ export function createExporter(opts: ExporterOptions): BrowserExporter {
         body,
         signal: controller.signal,
       });
-      request.catch(() => {}); // if the timeout wins the race, a late rejection must not go unhandled
+      // If the timeout wins the race, a late rejection must not go unhandled.
+      request.catch(() => {});
       const timedOut = new Promise<never>((_, reject) => {
         timeout = setTimeout(() => {
           controller.abort();
@@ -187,7 +194,8 @@ export function createExporter(opts: ExporterOptions): BrowserExporter {
     }
   }
 
-  const envelope = (batch: Entry[]) => `{"key":${JSON.stringify(opts.key)},"spans":[${batch.map((e) => e.json).join(",")}]}`;
+  const envelope = (batch: Entry[]) =>
+    `{"key":${JSON.stringify(opts.key)},"spans":[${batch.map((e) => e.json).join(",")}]}`;
 
   /** Last-chance delivery when the page is hidden for good. One batch, no retries. */
   function sendOnPageHide(): void {
@@ -200,7 +208,8 @@ export function createExporter(opts: ExporterOptions): BrowserExporter {
     let queued: boolean;
     try {
       // A text/plain Blob keeps the beacon a CORS "simple request".
-      queued = navigator.sendBeacon?.(opts.endpoint, new Blob([body], { type: "text/plain" })) ?? false;
+      queued =
+        navigator.sendBeacon?.(opts.endpoint, new Blob([body], { type: "text/plain" })) ?? false;
     } catch {
       queued = false;
     }

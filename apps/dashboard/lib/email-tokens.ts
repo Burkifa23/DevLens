@@ -26,12 +26,23 @@ export function hashToken(token: string): string {
  * form: it goes into the email). 32 random bytes, base64url, so it is safe in a URL. Earlier
  * tokens of the same purpose are deleted in the same transaction, so only the latest link works.
  */
-export async function issueToken(userId: string, purpose: EmailTokenPurpose, now: Date = new Date()): Promise<string> {
+export async function issueToken(
+  userId: string,
+  purpose: EmailTokenPurpose,
+  now: Date = new Date(),
+): Promise<string> {
   const token = randomBytes(32).toString("base64url");
+  // One transaction: the delete and the create succeed or fail together, so there is never a
+  // moment with two working links, or with none.
   await prisma.$transaction([
     prisma.emailToken.deleteMany({ where: { userId, purpose } }),
     prisma.emailToken.create({
-      data: { userId, purpose, tokenHash: hashToken(token), expiresAt: new Date(now.getTime() + TOKEN_TTL_MS[purpose]) },
+      data: {
+        userId,
+        purpose,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(now.getTime() + TOKEN_TTL_MS[purpose]),
+      },
     }),
   ]);
   return token;
@@ -40,6 +51,8 @@ export async function issueToken(userId: string, purpose: EmailTokenPurpose, now
 /** The unexpired token row for this raw token and purpose, if there is one. */
 function findValid(token: string, purpose: EmailTokenPurpose, now: Date) {
   return prisma.emailToken.findFirst({
+    // Looked up by hash (the raw token is never stored); purpose stops a confirm link from being
+    // used as a reset link; `gt: now` means "expires later than now".
     where: { tokenHash: hashToken(token), purpose, expiresAt: { gt: now } },
     select: { id: true, userId: true, tokenHash: true },
   });
@@ -49,7 +62,11 @@ function findValid(token: string, purpose: EmailTokenPurpose, now: Date) {
  * Whether a link still works, without using it up. The reset page calls this to choose between
  * the form and "expired": opening a page (which mail scanners do on their own) must not burn it.
  */
-export async function peekToken(token: string, purpose: EmailTokenPurpose, now: Date = new Date()): Promise<{ userId: string } | null> {
+export async function peekToken(
+  token: string,
+  purpose: EmailTokenPurpose,
+  now: Date = new Date(),
+): Promise<{ userId: string } | null> {
   const row = await findValid(token, purpose, now);
   return row ? { userId: row.userId } : null;
 }
@@ -59,9 +76,15 @@ export async function peekToken(token: string, purpose: EmailTokenPurpose, now: 
  * deletes it. The delete is the check that counts: of two simultaneous uses (a double-click, two
  * tabs) only the one whose `deleteMany` removed the row gets the user.
  */
-export async function consumeToken(token: string, purpose: EmailTokenPurpose, now: Date = new Date()): Promise<{ userId: string } | null> {
+export async function consumeToken(
+  token: string,
+  purpose: EmailTokenPurpose,
+  now: Date = new Date(),
+): Promise<{ userId: string } | null> {
   const row = await findValid(token, purpose, now);
   if (!row) return null;
-  const { count } = await prisma.emailToken.deleteMany({ where: { id: row.id, tokenHash: row.tokenHash } });
+  const { count } = await prisma.emailToken.deleteMany({
+    where: { id: row.id, tokenHash: row.tokenHash },
+  });
   return count === 1 ? { userId: row.userId } : null;
 }

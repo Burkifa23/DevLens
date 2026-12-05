@@ -4,7 +4,10 @@ import { SpanSchema, type StoredSpan } from "./span.ts";
 import { validSpan } from "./test-fixtures.ts";
 
 test("drops sensitive attribute keys", () => {
-  const s = sanitizeSpan({ ...validSpan, attributes: { authorization: "Bearer x", password: "p", cookie: "c", httpStatus: 409 } });
+  const s = sanitizeSpan({
+    ...validSpan,
+    attributes: { authorization: "Bearer x", password: "p", cookie: "c", httpStatus: 409 },
+  });
   expect(s.attributes).toEqual({ httpStatus: 409 });
 });
 
@@ -14,13 +17,19 @@ test("redacts emails and bearer tokens in messages", () => {
 });
 
 test("redacts sensitive key=value pairs in free text", () => {
-  const s = sanitizeSpan({ ...validSpan, errorMessage: "login failed password=hunter2 session: abc123" });
+  const s = sanitizeSpan({
+    ...validSpan,
+    errorMessage: "login failed password=hunter2 session: abc123",
+  });
   expect(s.errorMessage).toBe("login failed password=[redacted] session: [redacted]");
 });
 
 test("unknown attributes and unsafe source are removed", () => {
-  const clean = sanitizeSpan({ ...validSpan, source: { file: "../private.ts", line: 1 },
-    attributes: { customPayload: "private data", httpStatus: 409 } });
+  const clean = sanitizeSpan({
+    ...validSpan,
+    source: { file: "../private.ts", line: 1 },
+    attributes: { customPayload: "private data", httpStatus: 409 },
+  });
   expect(clean.attributes).toEqual({ httpStatus: 409 });
   expect(clean.source).toBeUndefined();
 });
@@ -43,23 +52,35 @@ test("keeps safe repo-relative source with a positive line", () => {
 });
 
 test("strips query, fragment and origin from the path attribute", () => {
-  expect(sanitizeSpan({ ...validSpan, attributes: { path: "/api/reset?token=abc#x" } }).attributes.path).toBe("/api/reset");
-  expect(sanitizeSpan({ ...validSpan, attributes: { path: "https://user:pw@host/api/x?q=1" } }).attributes.path).toBe("/api/x");
+  expect(
+    sanitizeSpan({ ...validSpan, attributes: { path: "/api/reset?token=abc#x" } }).attributes.path,
+  ).toBe("/api/reset");
+  expect(
+    sanitizeSpan({ ...validSpan, attributes: { path: "https://user:pw@host/api/x?q=1" } })
+      .attributes.path,
+  ).toBe("/api/x");
 });
 
 test("truncates long strings to 500 chars", () => {
-  expect(sanitizeSpan({ ...validSpan, errorMessage: "x".repeat(2000) }).errorMessage!.length).toBe(500);
+  expect(sanitizeSpan({ ...validSpan, errorMessage: "x".repeat(2000) }).errorMessage!.length).toBe(
+    500,
+  );
 });
 
 test("preserves server-derived provenance and does not mutate input", () => {
-  const stored: StoredSpan = { ...validSpan, errorMessage: "a@b.co", ingestSource: "server-secret" };
+  const stored: StoredSpan = {
+    ...validSpan,
+    errorMessage: "a@b.co",
+    ingestSource: "server-secret",
+  };
   const clean = sanitizeSpan(stored);
   expect(clean.ingestSource).toBe("server-secret");
   expect(stored.errorMessage).toBe("a@b.co");
 });
 
 // A name the schema rejects would make ingest refuse the whole batch (up to 100 spans of other
-// traces too), so the sanitizer, which both SDKs run before sending, must always leave a valid name.
+// traces too), so the sanitizer, which both SDKs run before sending, must always leave a valid
+// name.
 test("names are cut to the schema's 200 characters, so one long fetch URL can't sink a batch", () => {
   const clean = sanitizeSpan({ ...validSpan, name: "fetch GET /" + "x".repeat(250) });
   expect(clean.name).toHaveLength(200);

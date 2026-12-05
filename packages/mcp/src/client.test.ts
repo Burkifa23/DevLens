@@ -38,21 +38,40 @@ describe("DevLens client", () => {
 
   test("returns the context text unchanged", async () => {
     const { fn } = fakeFetch(200, "# DevLens failure report\n");
-    const result = await createDevLensClient({ baseUrl: "http://x", token: TOKEN, fetch: fn }).getTraceContext("f".repeat(32), "markdown");
-    expect(result).toEqual({ ok: true, value: { text: "# DevLens failure report\n", url: undefined } });
+    const result = await createDevLensClient({
+      baseUrl: "http://x",
+      token: TOKEN,
+      fetch: fn,
+    }).getTraceContext("f".repeat(32), "markdown");
+    expect(result).toEqual({
+      ok: true,
+      value: { text: "# DevLens failure report\n", url: undefined },
+    });
   });
 
   test("context comes with the trace's dashboard URL from the API's trace path", async () => {
     const path = `/projects/p1/traces/${"f".repeat(32)}`;
     const { fn } = fakeFetch(200, "# brief", { "x-devlens-trace-path": path });
-    const result = await createDevLensClient({ baseUrl: "http://x/", token: TOKEN, fetch: fn }).getTraceContext("f".repeat(32), "markdown");
+    const result = await createDevLensClient({
+      baseUrl: "http://x/",
+      token: TOKEN,
+      fetch: fn,
+    }).getTraceContext("f".repeat(32), "markdown");
     expect(result).toEqual({ ok: true, value: { text: "# brief", url: `http://x${path}` } });
   });
 
   test("a trace path that isn't a dashboard trace path is ignored", async () => {
-    for (const path of ["https://evil.test/x", "/projects/p1/traces/../../admin", "//evil.test/projects/p/traces/" + "f".repeat(32)]) {
+    for (const path of [
+      "https://evil.test/x",
+      "/projects/p1/traces/../../admin",
+      "//evil.test/projects/p/traces/" + "f".repeat(32),
+    ]) {
       const { fn } = fakeFetch(200, "# brief", { "x-devlens-trace-path": path });
-      const result = await createDevLensClient({ baseUrl: "http://x", token: TOKEN, fetch: fn }).getTraceContext("f".repeat(32), "markdown");
+      const result = await createDevLensClient({
+        baseUrl: "http://x",
+        token: TOKEN,
+        fetch: fn,
+      }).getTraceContext("f".repeat(32), "markdown");
       expect(result).toEqual({ ok: true, value: { text: "# brief", url: undefined } });
     }
   });
@@ -74,27 +93,54 @@ describe("DevLens client", () => {
 
   test("a 404 on the trace list means a wrong DEVLENS_URL, not a missing trace", async () => {
     const { fn } = fakeFetch(404, "<html>Not found</html>");
-    const result = await createDevLensClient({ baseUrl: "http://localhost:3001/", token: TOKEN, fetch: fn }).listFailedTraces(5);
-    expect(result).toEqual({ ok: false, message: "No DevLens agent API at http://localhost:3001. Check DEVLENS_URL." });
+    const result = await createDevLensClient({
+      baseUrl: "http://localhost:3001/",
+      token: TOKEN,
+      fetch: fn,
+    }).listFailedTraces(5);
+    expect(result).toEqual({
+      ok: false,
+      message: "No DevLens agent API at http://localhost:3001. Check DEVLENS_URL.",
+    });
   });
 
   test("a 200 that isn't the agent API's JSON is an error, not a throw", async () => {
     const { fn } = fakeFetch(200, "<!doctype html><title>Some other site</title>");
-    const result = await createDevLensClient({ baseUrl: "http://x", token: TOKEN, fetch: fn }).listFailedTraces(5);
-    expect(result).toEqual({ ok: false, message: "Unexpected response from http://x. Check DEVLENS_URL." });
+    const result = await createDevLensClient({
+      baseUrl: "http://x",
+      token: TOKEN,
+      fetch: fn,
+    }).listFailedTraces(5);
+    expect(result).toEqual({
+      ok: false,
+      message: "Unexpected response from http://x. Check DEVLENS_URL.",
+    });
   });
 
   test("unreachable dashboard is a tool error", async () => {
-    const fn = (async () => { throw new TypeError("fetch failed"); }) as typeof fetch;
-    const result = await createDevLensClient({ baseUrl: "http://x/", token: TOKEN, fetch: fn }).listFailedTraces(5);
+    const fn = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    const result = await createDevLensClient({
+      baseUrl: "http://x/",
+      token: TOKEN,
+      fetch: fn,
+    }).listFailedTraces(5);
     expect(result).toEqual({ ok: false, message: "Couldn't reach DevLens at http://x." });
   });
 
   test("a dashboard that accepts the connection but never answers times out instead of hanging the agent", async () => {
     // Never resolves on its own; rejects only when the client's timeout aborts it.
     const fn = ((_: RequestInfo | URL, init?: RequestInit) =>
-      new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)))) as typeof fetch;
-    const result = await createDevLensClient({ baseUrl: "http://x", token: TOKEN, fetch: fn, timeoutMs: 50 }).listFailedTraces(5);
+      new Promise((_, reject) =>
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)),
+      )) as typeof fetch;
+    const result = await createDevLensClient({
+      baseUrl: "http://x",
+      token: TOKEN,
+      fetch: fn,
+      timeoutMs: 50,
+    }).listFailedTraces(5);
     expect(result).toEqual({ ok: false, message: "Couldn't reach DevLens at http://x." });
   });
 });

@@ -4,7 +4,13 @@ import { useState } from "react";
 import { CodeBlock } from "@/components/code-block";
 import { CopyButton } from "@/components/copy-button";
 import { StackLogo } from "@/components/stack-logos";
-import { agentSetupPromptFor, BACKENDS, connectSteps, type BackendId, type ConnectKeys } from "@/lib/connect-backends";
+import {
+  agentSetupPromptFor,
+  BACKENDS,
+  connectSteps,
+  type BackendId,
+  type ConnectKeys,
+} from "@/lib/connect-backends";
 import { cn } from "cn";
 
 /**
@@ -22,7 +28,13 @@ import { cn } from "cn";
  * The choice is a real radio group (visually a grid of logos), so arrow keys move between stacks
  * and screen readers announce "Python, radio button, 2 of 8".
  */
-export function ConnectBackend({ keys, initial = "nextjs" }: { keys: ConnectKeys; initial?: BackendId }) {
+export function ConnectBackend({
+  keys,
+  initial = "nextjs",
+}: {
+  keys: ConnectKeys;
+  initial?: BackendId;
+}) {
   const [backend, setBackend] = useState<BackendId>(initial);
   const chosen = BACKENDS.find((b) => b.id === backend)!;
   const steps = connectSteps(backend, keys);
@@ -71,7 +83,8 @@ export function ConnectBackend({ keys, initial = "nextjs" }: { keys: ConnectKeys
           short="Set up with your agent"
         />
         <p className="text-sm text-muted-foreground">
-          Copies these steps as a prompt for Claude Code, Cursor or any coding agent. Your secret key isn&apos;t included.
+          Copies these steps as a prompt for Claude Code, Cursor or any coding agent. Your secret
+          key isn&apos;t included.
         </p>
       </div>
 
@@ -85,9 +98,14 @@ export function ConnectBackend({ keys, initial = "nextjs" }: { keys: ConnectKeys
           <CodeBlock code={steps.env} label={`Environment (${chosen.label})`} />
         </li>
         <li className="grid min-w-0 gap-2">
-          <h3 className="text-sm font-semibold">{backend === "nextjs" || !chosen.zeroCode ? "3. Add the setup code" : "3. Start your app"}</h3>
+          <h3 className="text-sm font-semibold">
+            {backend === "nextjs" || !chosen.zeroCode
+              ? "3. Add the setup code"
+              : "3. Start your app"}
+          </h3>
           {steps.files ? (
-            // One block per file, each with its own Copy, so nothing gets pasted into the wrong file.
+            // One block per file, each with its own Copy, so nothing gets pasted into the wrong
+            // file.
             <ul className="grid min-w-0 gap-4">
               {steps.files.map((f) => (
                 <li key={f.path} className="grid min-w-0 gap-1.5">
@@ -97,15 +115,18 @@ export function ConnectBackend({ keys, initial = "nextjs" }: { keys: ConnectKeys
               ))}
             </ul>
           ) : (
-            <CodeBlock code={steps.run} label={!chosen.zeroCode ? `Setup code (${chosen.label})` : `Start (${chosen.label})`} />
+            <CodeBlock
+              code={steps.run}
+              label={!chosen.zeroCode ? `Setup code (${chosen.label})` : `Start (${chosen.label})`}
+            />
           )}
         </li>
         {steps.browser && (
           <li className="grid min-w-0 gap-2">
             <h3 className="text-sm font-semibold">4. Record the browser (recommended)</h3>
             <p className="text-sm text-muted-foreground">
-              So the click that started a request joins its trace. Works with any frontend; add your site to the
-              project&apos;s allowed origins.
+              So the click that started a request joins its trace. Works with any frontend; add your
+              site to the project&apos;s allowed origins.
             </p>
             <CodeBlock code={steps.browser.install} label="Install (browser)" />
             <CodeBlock code={steps.browser.code} label="Browser setup" />

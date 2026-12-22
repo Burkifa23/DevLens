@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  auto_review:
+    # CodeRabbit only reviews pull requests into main by default. Ours go into developer first.
+    base_branches:
+      - "^developer$"

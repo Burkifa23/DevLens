@@ -7,7 +7,7 @@ import { GitHubButton } from "../github-button";
 
 export const metadata: Metadata = { title: "Sign up" };
 
-/** /signup — creates an account, then logs straight in. */
+/** /signup: creates an account, then logs straight in. */
 export default function SignupPage() {
   return (
     <Card>

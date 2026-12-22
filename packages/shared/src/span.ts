@@ -52,7 +52,7 @@ export type Span = z.infer<typeof SpanSchema>;
 
 /**
  * Where a stored span came from, derived by the ingest server from the key
- * that was verified — never read from the request body.
+ * that was verified, never read from the request body.
  */
 export type IngestSource = "browser-public" | "server-secret";
 

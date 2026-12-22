@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 
 export const runtime = "nodejs";
-// Always run the check: a cached "up" would hide an outage from Railway and the uptime monitor.
+// Always run the check: a cached "up" would hide an outage from Railway's deploy check.
 export const dynamic = "force-dynamic";
 
 /**

@@ -86,7 +86,9 @@ test("hashKey is SHA-256 hex", () => {
 });
 
 test("listProjects returns the owner's projects, newest first, without the key hash", async () => {
-  await createProject(userA, "Old", []);
+  const { project: old } = await createProject(userA, "Old", []);
+  // Both can be created in the same millisecond, which would leave their order to chance.
+  await prisma.project.update({ where: { id: old.id }, data: { createdAt: new Date(0) } });
   await createProject(userA, "New", []);
   const list = await listProjects(userA);
   expect(list.map((p) => p.name)).toEqual(["New", "Old"]);

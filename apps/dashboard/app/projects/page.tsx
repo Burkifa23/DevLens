@@ -11,7 +11,7 @@ import { CreateProjectForm } from "./create-project-form";
 export const metadata: Metadata = { title: "Projects" };
 
 /**
- * /projects — the signed-in user's projects, each with how many traces failed in the last
+ * /projects: the signed-in user's projects, each with how many traces failed in the last
  * 24 hours (the reason to open it), plus the form to create one.
  */
 export default async function ProjectsPage() {

@@ -16,7 +16,7 @@ export const spanContext = new AsyncLocalStorage<SpanContext>();
 export interface DevLensConfig {
   /** Full URL of the dashboard's `POST /api/ingest`. */
   endpoint: string;
-  /** The project's secret `sk_` key. Server-side only — never ship it to the browser. */
+  /** The project's secret `sk_` key. Server-side only: never ship it to the browser. */
   secretKey: string;
   /** Folder that source paths are made relative to. Defaults to `process.cwd()`. */
   repoRoot?: string;

@@ -8,7 +8,9 @@ How [devlenshq.dev](https://devlenshq.dev) is hosted and how the npm packages ar
 | PostgreSQL | Neon, with one database per app |
 | DNS | Cloudflare, DNS only |
 | Email | Resend |
-| Uptime | UptimeRobot, on both `/api/health` URLs |
+| Uptime | UptimeRobot, on both home pages |
+
+**Don't point an uptime monitor at `/api/health`.** It queries the database on every call, which can stop Neon from sleeping and use up the plan's compute hours. The home pages don't use the database for signed-out visitors. The trade-off is that the monitor won't notice an outage that affects only the database.
 
 ## Migrations
 

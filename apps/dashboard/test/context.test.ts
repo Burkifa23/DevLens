@@ -27,7 +27,6 @@ describe("sourceUrl", () => {
     expect(sourceUrl(repo, sha, undefined)).toBeUndefined();
   });
 
-  // Same assertions as the sourceUrl half of the plan's "unsafe or browser-public" test.
   test("rejects unsafe paths, short SHAs and non-GitHub repos", () => {
     for (const file of ["../secret.ts", "/tmp/secret.ts", "https://evil.test/x", "a/../../x"])
       expect(sourceUrl(repo, sha, { file, line: 1 })).toBeUndefined();
@@ -74,7 +73,6 @@ describe("sourceUrl", () => {
   });
 });
 
-// The plan's buildContext tests, unchanged.
 describe("buildContext (plan tests)", () => {
   test("context export matches the agreed shape and never invents source", () => {
     const c = buildContext(registrationTrace);

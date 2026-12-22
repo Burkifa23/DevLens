@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-/**
- * Which layer recorded a span. `browser` spans come from the browser SDK; the
- * other three come from the Node SDK. The ingest endpoint only accepts
- * `browser` spans from a public key (see Security model in docs/architecture.md).
- */
+/** Which layer recorded a span. A public key may send only `browser` spans. */
 export const SpanKindSchema = z.enum(["browser", "http", "function", "database"]);
 export type SpanKind = z.infer<typeof SpanKindSchema>;
 
@@ -30,14 +26,7 @@ export const TraceIdSchema = hexId(32);
 // z.number() rejects Infinity and NaN in zod 4, so no extra finite() check is needed.
 const AttributeValueSchema = z.union([z.string().max(2000), z.number(), z.boolean()]);
 
-/**
- * One timed operation as it arrives over the wire from an SDK.
- *
- * Strict: unknown fields are rejected, so a client cannot smuggle in
- * `ingestSource` (provenance is decided by the server from the verified key).
- * The size limits keep one span small; the ingest endpoint's byte limit is
- * still the real cap on a request.
- */
+/** One timed operation, as an SDK sends it. Strict, so a client can't smuggle in `ingestSource`. */
 export const SpanSchema = z.strictObject({
   id: SpanIdSchema,
   traceId: TraceIdSchema,

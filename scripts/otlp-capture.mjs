@@ -1,12 +1,9 @@
 #!/usr/bin/env node
 /**
- * Records what a real OpenTelemetry exporter sends, as a test fixture (OpenTelemetry ingest,
- * Task 5). Usage: `node scripts/otlp-capture.mjs <out-file> [port=4318]`, then point an app's
- * exporter at http://127.0.0.1:<port> (OTEL_EXPORTER_OTLP_ENDPOINT) and exercise it.
+ * Records what a real OpenTelemetry exporter sends, as a test fixture.
  *
- * Every POST /v1/traces body is appended to <out-file> as it arrives and answered 200 with an
- * empty body. Appending is safe for protobuf: concatenated ExportTraceServiceRequest messages
- * decode as one request with all their resourceSpans. The script exits 3 s after the last request.
+ * Usage: `node scripts/otlp-capture.mjs <out-file> [port=4318]`, then point an app's
+ * OTEL_EXPORTER_OTLP_ENDPOINT at it. It exits 3 s after the last request.
  */
 import { appendFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";

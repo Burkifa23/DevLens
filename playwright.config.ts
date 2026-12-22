@@ -1,5 +1,5 @@
 /**
- * End-to-end tests (Task 11): both real apps, built and started, driven by a real browser.
+ * End-to-end tests: both real apps, built and started, driven by a real browser.
  * Run with `pnpm e2e`, which first runs e2e/prepare.ts (clean test database, login, demo keys).
  *
  * The apps run as production builds (`next build` + `next start`), the way Railway runs them,
@@ -32,7 +32,7 @@ export default defineConfig({
       timeout: 300_000,
       reuseExistingServer: false,
       env: {
-        NODE_OPTIONS: "--enable-source-maps", // as in production (docs/architecture.md, 6b)
+        NODE_OPTIONS: "--enable-source-maps", // as in production (docs/deployment.md)
         // Account emails go to a folder the tests read, never to Resend; links point at this server.
         EMAIL_OUTBOX_DIR: path.resolve("e2e", ".email-outbox"),
         APP_URL: state.dashboard,
@@ -52,8 +52,7 @@ export default defineConfig({
       reuseExistingServer: false,
       // NEXT_PUBLIC_* values are baked into the browser code at build time, so they're set for the build too.
       env: {
-        // Without source maps, a production build's stack frames (and so span sources) point at
-        // compiled .next/server chunks instead of the .ts file and line. Production sets this too.
+        // Without source maps, span sources point at compiled chunks.
         NODE_OPTIONS: "--enable-source-maps",
         NEXT_PUBLIC_DEVLENS_ENDPOINT: `${state.dashboard}/api/ingest`,
         NEXT_PUBLIC_DEVLENS_KEY: state.publicKey,
@@ -61,8 +60,7 @@ export default defineConfig({
       },
     },
     {
-      // Test-only cross-origin fixtures (Step 1b): a page running the browser SDK, and an API on
-      // another origin. Plain node runs the .mts directly (type stripping, Node >= 22.18).
+      // A page running the browser SDK, and an API on another origin.
       command: "node e2e/fixtures/server.mts",
       url: state.fixtureApp,
       reuseExistingServer: false,

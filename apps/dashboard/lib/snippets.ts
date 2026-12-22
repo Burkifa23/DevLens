@@ -1,10 +1,6 @@
 /**
- * The environment variables an app needs to send spans to this project. The public key is
- * filled in; the secret key is only a placeholder, because it was shown once when the project
- * was created and is stored hashed (pass `secretKey` only right after creating the project, the
- * one moment it is known). `dashboardUrl` is the address this page is served from, when
- * the page knows it, so the endpoint can be pasted as it is. Used by the settings page and the
- * first-trace checklist, so the two can never drift apart.
+ * The environment variables an app needs to send spans here. The secret key is a placeholder unless
+ * `secretKey` is passed, which is possible only right after creating the project.
  */
 export function envSnippet(
   publicKey: string,
@@ -24,12 +20,7 @@ export function envSnippet(
  */
 export type SetupFile = { path: string; note: string; code: string };
 
-/**
- * The Next.js setup, one file per entry, so each can be copied into the right place on its own.
- * Browser: `init` once from a client component, then `track` around user actions. Server:
- * `configure` once, the Prisma client wrapped with `instrumentPrisma`, each route handler with
- * `withDevLens`. Uses the same env names as the demo app (apps/demo-app/lib/devlens.ts).
- */
+/** The Next.js setup, one entry per file so each can be copied into place. */
 export const NEXT_SETUP_FILES: readonly SetupFile[] = [
   {
     path: "app/devlens-init.tsx",
@@ -95,9 +86,5 @@ export const BROWSER_INIT_SNIPPET = NEXT_SETUP_FILES.slice(0, 2).map(fileBlock).
 /** The server half of the setup as one text (kept for tests and plain-text use). */
 export const NODE_INIT_SNIPPET = NEXT_SETUP_FILES.slice(2).map(fileBlock).join("\n\n");
 
-/**
- * Installing the SDKs from npm. They are built and published from `packages/` (see
- * docs/architecture.md "Publishing the SDKs and the MCP server"); `@devlenshq/shared` comes along
- * as a dependency.
- */
+/** Installs the SDKs from npm. `@devlenshq/shared` comes along as a dependency. */
 export const INSTALL_SNIPPET = "npm install @devlenshq/sdk-browser @devlenshq/sdk-node";

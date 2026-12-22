@@ -41,10 +41,8 @@ const variants = cva(
 );
 
 /**
- * The button classes, merged with `cn` (tailwind-merge) so a variant's border colour replaces the
- * base `border-transparent`. Links styled as buttons (`<Link className={buttonVariants(...)}>`)
- * use this directly; without the merge both classes stay and the transparent one wins, which
- * left every outline link without a visible border.
+ * The button classes, merged with `cn` so a variant's border colour replaces the base
+ * `border-transparent`. Without the merge, outline links have no visible border.
  */
 function buttonVariants(props?: Parameters<typeof variants>[0]) {
   return cn(variants(props));

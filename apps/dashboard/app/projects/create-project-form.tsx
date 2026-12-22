@@ -12,11 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createProjectAction, type CreateProjectState } from "./actions";
 
-/**
- * Create-project form. After a successful submit it shows both keys; the
- * secret key is shown only here, once, with a warning to copy it now, and the
- * "Connect a backend" picker with that key already filled in.
- */
+/** Create-project form. On success it shows both keys, the only time the secret key is visible. */
 export function CreateProjectForm() {
   const [state, formAction, pending] = useActionState<CreateProjectState, FormData>(
     createProjectAction,

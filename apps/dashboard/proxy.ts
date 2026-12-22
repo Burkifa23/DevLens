@@ -1,11 +1,8 @@
 /**
- * Next.js 16 "proxy" (formerly middleware): runs before matching requests.
+ * Next.js 16's name for middleware: an early redirect to /login for signed-out visitors.
  *
- * This is only an early, optimistic redirect to /login for signed-out
- * visitors (via the `authorized` callback in auth.ts). It is NOT the security
- * boundary: every page, server action and route handler still checks the
- * session itself with `requireUserId()`, because proxy rules are easy to get
- * wrong (a missed path, a matcher typo).
+ * NOT the security boundary. Every page, action and route still calls `requireUserId()`, because a
+ * missed path here would go unnoticed.
  */
 export { auth as proxy } from "@/auth";
 

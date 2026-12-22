@@ -9,8 +9,8 @@ import type { Verdict } from "@/lib/verdict";
 import { cn } from "cn";
 import { formatRelative, formatTime } from "@/lib/format";
 
-// The trace list's rows (Task 8), moved into a client component in Task 14 so rows that arrive
-// with a live refresh can be highlighted. The markup is unchanged.
+// The trace list's rows. A client component, so rows that arrive with a live refresh can be
+// highlighted.
 
 /** "142 ms" under a second, "1.25 s" above. */
 function formatDuration(ms: number): string {
@@ -55,11 +55,9 @@ function WhatBroke({ verdict }: { verdict: Verdict | undefined }) {
 }
 
 /**
- * The trace rows: a table from the `md` breakpoint up, stacked cards below it. Each whole row is
- * the link (a stretched link: the trace name's `::after` covers the row), and failed rows say
- * what broke, so triage doesn't mean opening every trace.
+ * The trace rows: a table on wide screens, cards on phones. The whole row is a link.
  *
- * @param verdicts trace id → where it broke (`traceVerdicts`), for the failed rows only
+ * @param verdicts trace id → where it broke, for the failed rows only
  */
 export function TraceTable({
   projectId,
@@ -72,9 +70,8 @@ export function TraceTable({
 }) {
   const href = (t: TraceSummary) => `/projects/${projectId}/traces/${t.traceId}`;
 
-  // Which rows are new since the last render. Kept in state and updated during render (React's
-  // "storing information from previous renders" pattern), so the first render highlights nothing
-  // and each live refresh highlights only the traces it brought in.
+  // Updated during render (React's "storing information from previous renders" pattern), so the
+  // first render highlights nothing.
   const ids = traces.map((t) => t.traceId);
   const key = ids.join(",");
   const [seen, setSeen] = useState({ key, ids, fresh: new Set<string>() });

@@ -7,11 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateSettingsAction, type SettingsState } from "../../actions";
 
-/**
- * The editable part of a project's settings: which sites may send browser spans with the public
- * key, and the GitHub repository source links point at. Validated on the server with the same
- * rules as creating a project; errors and "Saved" are announced.
- */
+/** Edits the origins that may send browser spans, and the repository that source links point at. */
 export function OriginsForm({
   projectId,
   origins,

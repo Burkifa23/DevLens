@@ -10,10 +10,8 @@ import { createProject } from "@/lib/projects";
 import { registerUser } from "./fixtures/sdk-demo-service";
 
 /**
- * Tasks 5–6 against the real Task 4 endpoint: both SDKs deliver to
- * `handleIngest`, which writes to the real test database. Only the network is
- * simulated (fetch calls the handler in-process); a real browser's CORS and
- * pagehide behaviour still belong to Task 11.
+ * Both SDKs against the real ingest handler and test database. Only the network is simulated; CORS
+ * and pagehide are covered by the end-to-end tests.
  */
 
 const REPO_ROOT = path.resolve(__dirname, "../../..");

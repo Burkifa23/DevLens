@@ -22,9 +22,8 @@ export function hashToken(token: string): string {
 }
 
 /**
- * Creates a new emailed-link token for `userId` and returns it (the only time it exists in plain
- * form: it goes into the email). 32 random bytes, base64url, so it is safe in a URL. Earlier
- * tokens of the same purpose are deleted in the same transaction, so only the latest link works.
+ * Creates a link token and returns it; only its hash is stored. Earlier tokens of the same purpose
+ * are deleted, so only the latest link works.
  */
 export async function issueToken(
   userId: string,
@@ -72,9 +71,8 @@ export async function peekToken(
 }
 
 /**
- * Uses up a link: returns its user if the token is valid, unexpired and of this purpose, and
- * deletes it. The delete is the check that counts: of two simultaneous uses (a double-click, two
- * tabs) only the one whose `deleteMany` removed the row gets the user.
+ * Uses up a link and returns its user. The delete is the check that counts: of two simultaneous
+ * uses, only the one that removed the row succeeds.
  */
 export async function consumeToken(
   token: string,

@@ -1,14 +1,10 @@
 /**
- * Test-only fixtures for the cross-origin e2e cases (Task 11 Step 1b). Not part of DevLens.
- *
- * - http://localhost:3102 serves a page running the real browser SDK (page.ts, bundled here).
- * - http://localhost:3103 is an API on another origin, approved in the SDK's traceOrigins:
- *     /allow  preflight allows `traceparent`  → the request goes through, header included
- *     /deny   preflight omits `traceparent`   → the browser blocks the request
- *     /plain  simple GET, no preflight        → called via http://127.0.0.1:3103, an origin the
- *             SDK did NOT approve, so it must arrive without `traceparent`
- * - GET http://localhost:3103/__log lists every request the API received (method, path, host,
- *   traceparent, x-demo), so tests can see exactly what the browser sent.
+ * Fixtures for the cross-origin tests: a page on :3102 and an API on :3103.
+ * - `/allow`: the preflight allows `traceparent`, so the request goes through.
+ * - `/deny`: the preflight omits it, so the browser blocks the request.
+ * - `/plain`: called through an origin the SDK did not approve, so it must arrive without
+ *   `traceparent`.
+ * - `/__log`: every request the API received.
  */
 import { createServer } from "node:http";
 import path from "node:path";

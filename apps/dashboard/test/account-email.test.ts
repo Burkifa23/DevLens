@@ -1,8 +1,4 @@
-/**
- * The account email flows (lib/account-email.ts): confirm your email, forgot password, reset
- * password, and sign-up sending the confirmation. Emails land in a temporary outbox folder, and
- * `lastLink` reads the link from the newest one, the way a user would click it.
- */
+/** Emails land in a temporary outbox folder, and `lastLink` reads the link from the newest one. */
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";

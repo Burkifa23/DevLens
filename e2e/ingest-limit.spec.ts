@@ -1,8 +1,6 @@
 /**
- * The ingest rate limit under a burst (Task 11 Step 1b): a project may submit 600 spans per
- * minute; the rest are rejected with 429 and not stored. Uses the separate "Load" project so the
- * burst can't affect the other tests. Prints accepted/dropped counts and batch latency, which the
- * README's "Measured" table records.
+ * The ingest rate limit under a burst. Uses the separate "Load" project so it can't affect other
+ * tests.
  */
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";

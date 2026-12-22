@@ -1,8 +1,4 @@
-/**
- * The trace explorer's keyboard shortcuts, as pure functions so they can be tested without a
- * browser. Single letters, like Gmail or GitHub, because the explorer is used a lot by people
- * who keep their hands on the keyboard.
- */
+/** The trace explorer's keyboard shortcuts, as pure functions. */
 
 /** What a shortcut does: step the walk-through, switch it on or off, copy for the AI, show help. */
 export type ShortcutAction = "next" | "prev" | "walk" | "copy" | "help";
@@ -24,9 +20,8 @@ export const SHORTCUTS: ReadonlyArray<{ key: string; does: string }> = [
 ];
 
 /**
- * Which shortcut a key press means, or null. Never fires while you type in a field
- * (`editable`) or with Cmd, Ctrl or Alt held, so it can't steal the browser's own shortcuts
- * (Cmd+C stays copy, Ctrl+W stays close tab). Case-insensitive, so Caps Lock doesn't break it.
+ * Which shortcut a key press means, or null. Never while typing (`editable`) or with a modifier
+ * held, so the browser's own shortcuts keep working.
  */
 export function shortcutAction(e: {
   key: string;
@@ -40,14 +35,9 @@ export function shortcutAction(e: {
 }
 
 /**
- * Whether a single-key shortcut should act, given where keyboard focus is (WCAG 2.2 SC 2.1.4:
- * single-character shortcuts must be switchable off or limited to when their component has focus).
- *
- * - `focus`: `"inside"` the explorer, on the `"page"` itself (nothing focused), or `"elsewhere"`
- *   (another button, link or control, which keeps its own keys).
- * - `pageWide`: the explorer is the page's main content (`/demo`, a trace), so keys work with
- *   nothing focused. On the landing page it isn't, so keys only work inside it.
- * - `enabled`: the "Single-key shortcuts" switch in the explorer's guide.
+ * Whether a single-key shortcut should act, given where focus is (WCAG 2.1.4).
+ * - `pageWide`: the explorer is the page's main content, so keys also work with nothing focused.
+ * - `enabled`: the "Single-key shortcuts" switch.
  */
 export function shortcutInScope(o: {
   focus: "inside" | "page" | "elsewhere";
@@ -59,9 +49,8 @@ export function shortcutInScope(o: {
 }
 
 /**
- * Round tick marks for the timeline's time axis: 0 and every multiple of a 1, 2 or 5 × 10ⁿ
- * millisecond step up to `totalMs`, choosing the smallest step that gives at most six ticks.
- * For example 121 ms → 0, 50, 100. A zero-length trace gets just 0.
+ * Tick marks for the timeline: multiples of 1, 2 or 5 × 10ⁿ ms, at most six. For example, 121 ms
+ * gives 0, 50, 100.
  */
 export function timeTicks(totalMs: number): number[] {
   if (totalMs <= 0) return [0];

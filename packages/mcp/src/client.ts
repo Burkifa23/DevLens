@@ -1,15 +1,12 @@
 /**
- * HTTP client for the dashboard's agent API (Task 12), used by the MCP tools (Task 13).
- *
- * It never throws: every outcome is a `Result`, so a tool can always answer the agent with a
- * clear message instead of crashing the MCP server. The read token travels only in the
- * `Authorization` header, never in a URL or a message.
+ * HTTP client for the agent API. It never throws, so a tool can always answer the agent. The token
+ * travels only in the `Authorization` header, never in a URL or a message.
  */
 
 /** Success with a value, or failure with a message that is safe to show the agent. */
 export type Result<T> = { ok: true; value: T } | { ok: false; message: string };
 
-/** One row of `GET /api/v1/traces` (Task 8's `TraceSummary`, as JSON). */
+/** One row of `GET /api/v1/traces` (the dashboard's `TraceSummary`, as JSON). */
 export type TraceRow = {
   traceId: string;
   rootName: string;
@@ -60,9 +57,8 @@ export function createDevLensClient(opts: {
   const timeoutMs = opts.timeoutMs ?? 10_000;
 
   /**
-   * GETs `path` from the agent API and returns the body text, or the message to show instead.
-   * `notFound` overrides the 404 message: on the trace list a 404 can only mean DEVLENS_URL
-   * points somewhere that isn't a DevLens dashboard.
+   * GETs `path` and returns the body, or the message to show instead. `notFound` overrides the 404
+   * message: on the trace list, a 404 means DEVLENS_URL isn't a DevLens dashboard.
    */
   async function get(
     path: string,

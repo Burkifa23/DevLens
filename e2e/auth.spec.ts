@@ -1,7 +1,6 @@
 /**
- * The login flow's protections, in real browsers: "Log out everywhere" ends sessions on other
- * devices, repeated wrong passwords are slowed down, and GitHub login stays hidden until its
- * OAuth app is configured.
+ * Login protections: "Log out everywhere", the failed-login limit, and GitHub login staying hidden
+ * until it is configured.
  */
 import { expect, test, type Browser } from "@playwright/test";
 import { state } from "./helpers";

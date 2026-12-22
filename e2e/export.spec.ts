@@ -1,7 +1,6 @@
 /**
- * "Copy … for AI" and "Download JSON" in a real browser (Task 11 Step 1b): both call the
- * same authenticated context endpoint with the current selection, use its answer unchanged,
- * never leak the user's data, and never hand over stale context after an error.
+ * "Copy … for AI" and "Download JSON": both use the server's answer unchanged, and hand over
+ * nothing after an error.
  */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";

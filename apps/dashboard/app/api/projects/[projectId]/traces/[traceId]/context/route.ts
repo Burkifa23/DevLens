@@ -9,23 +9,12 @@ export const runtime = "nodejs";
 const TRACE_ID = /^[0-9a-f]{32}$/;
 
 /**
- * `GET /api/projects/:projectId/traces/:traceId/context?spans=id1,id2&format=markdown`: the AI
- * investigation context for one trace, for a signed-in dashboard user. "Download JSON" gets the
- * JSON; "Copy … for AI" adds `format=markdown` and gets a prompt that wraps that same JSON.
- * (Agents use the token-authenticated twin, `/api/v1/traces/:traceId/context`, Task 12.)
+ * AI context for one trace, for a signed-in user: JSON, or a Markdown prompt with
+ * `format=markdown`.
  *
- * Checks run in this order, so nothing about a trace leaks before the caller is allowed to see it:
- * 1. Signed in? Otherwise JSON 401. This uses `auth()` directly, not `requireUserId()`, because
- *    a fetch call needs a status code, not a redirect to the login page.
- * 2. Owns the project? Otherwise 404, the same as a project that doesn't exist.
- * 3. Load exactly this project's trace. No spans → 404.
- * 4. `spans` and `format` must pass `parseContextQuery` (lib/context-query.ts, shared with the
- *    agent route): every selected id a 16-hex span id from *this* trace, at most 500; format
- *    absent, `json` or `markdown`. Otherwise 400. An id from another trace or project is
- *    rejected, so a selection can never pull in data the trace doesn't contain.
- *
- * The repo URL comes from the project record, never from the caller, and so does provenance.
- * No CORS headers are sent, so other websites can't read the export with the user's cookies.
+ * Another owner's trace gets the same 404 as a missing one. Uses `auth()`, not `requireUserId()`,
+ * because a fetch needs a status code, not a redirect. No CORS headers, so other sites can't read
+ * the export with the user's cookies.
  */
 export async function GET(
   req: Request,

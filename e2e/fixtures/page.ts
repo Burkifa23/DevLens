@@ -1,5 +1,5 @@
 /**
- * Test-only page script for the cross-origin e2e cases (Task 11 Step 1b), bundled with the real
+ * Test-only page script for the cross-origin e2e cases, bundled with the real
  * browser SDK by e2e/fixtures/server.mts. It exposes two helpers the tests call with page.evaluate.
  */
 import { init, track } from "../../packages/sdk-browser/src/index.ts";

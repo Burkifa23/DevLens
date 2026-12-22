@@ -48,9 +48,8 @@ const TABLE =
   /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|FROM)\s+((?:[`"[]?\w+[`"\]]?\.)*[`"[]?\w+[`"\]]?)/i;
 
 /**
- * Only the table name and the operation keyword are read from a statement; the statement itself
- * (which can hold values) is never kept. Instrumentations that set db.collection.name or
- * db.sql.table don't need this; SQLAlchemy's, for one, only sets the statement.
+ * Reads only the table and operation from a SQL statement, never keeping the statement. SQLAlchemy,
+ * for one, sets nothing else.
  */
 function fromStatement(statement: string | undefined): { model?: string; operation?: string } {
   const dml = statement ? DML.exec(statement) : null;
@@ -84,9 +83,7 @@ function attributesOf(span: OtlpSpan, commitSha: string | undefined): Span["attr
 }
 
 /**
- * The first line of a message. Database drivers append the statement and its values on later
- * lines (SQLAlchemy's "[SQL: …]" and "[parameters: ('a@b.c',)]", Postgres's "DETAIL: Key
- * (email)=(a@b.c)"), the OTel counterpart of what the Node SDK cuts from Prisma errors.
+ * The first line of a message. Database drivers put the statement and its values on later lines.
  */
 const firstLine = (text: string | undefined): string | undefined =>
   str(text?.split(/\r\n|[\r\n\u2028\u2029\u0085]/)[0]?.trim());
@@ -101,10 +98,8 @@ const MAX_MESSAGE = 8000;
 const SQL_ERROR = /\b(SQL|VALUES|Duplicate entry|constraint)\b/i;
 
 /**
- * Hides single-quoted literals ('a@b.c' → '…') in a database span's message, or in any message
- * that reads like a SQL error, and double-quoted ones right after a colon (Postgres's style). Some
- * drivers put the submitted value in the first line, which `firstLine` keeps. Other messages keep
- * their quotes ("KeyError: 'email'" names a key, not a value).
+ * Hides quoted values in SQL errors, because some drivers put the submitted value on the first
+ * line. Other messages keep their quotes: "KeyError: 'email'" names a key, not a value.
  */
 function hideSqlValues(message: string | undefined, database: boolean): string | undefined {
   if (!message || !(database || SQL_ERROR.test(message))) return message;
@@ -236,15 +231,12 @@ function mapSpan(
 }
 
 /**
- * Maps an OTLP traces request to DevLens spans (OpenTelemetry ingest, Task 2). Allowlist only:
- * the fields in the spec's mapping table are read and everything else is dropped, so SQL text,
- * full URLs, headers and user attributes never reach the database. A span that can't be mapped
- * without guessing (bad ids, an end before its start, an empty name) is counted in `rejected`.
+ * Maps an OTLP request to DevLens spans. Allowlist only: SQL text, full URLs, headers and user
+ * attributes never reach the database. Spans that can't be mapped without guessing are counted in
+ * `rejected`.
  *
- * Per resource, `devlens.repo_root` makes absolute source paths repository-relative, and
- * `vcs.ref.head.revision` or `devlens.commit_sha` (a full 40-hex SHA only) becomes `commitSha`.
- * `kind: "server"` HTTP spans and others follow OTel's status: a 4xx answer stays ok, as in the
- * DevLens status policy. The result still goes through `sanitizeSpan` before it is stored.
+ * `devlens.repo_root` makes source paths repository-relative; `vcs.ref.head.revision` or
+ * `devlens.commit_sha` becomes `commitSha`.
  */
 export function mapOtlpRequest(req: OtlpTracesRequest): { spans: Span[]; rejected: number } {
   const spans: Span[] = [];

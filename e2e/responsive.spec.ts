@@ -1,8 +1,6 @@
 /**
- * Responsive layout: every page, signed out and signed in, at five widths from a small phone to
- * a desktop, must fit its width. A page that scrolls sideways means something (a long word, a
- * table, a code block, a fixed-width box) broke out of the layout. The failure message names the
- * widest offending elements, so the fix is easy to find.
+ * No page may scroll sideways, at five widths from a small phone to a desktop. A failure names the
+ * elements that stick out.
  */
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";

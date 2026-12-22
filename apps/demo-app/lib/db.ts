@@ -15,9 +15,8 @@ function createClient() {
 }
 
 /**
- * The one Prisma client for the demo app, connected to its own `demo` database
- * (DATABASE_URL). In development, Next.js reloads modules on every edit; caching
- * the client on `globalThis` stops each reload from opening a new connection pool.
+ * The demo app's Prisma client. Cached on `globalThis` so that hot reloads in development don't
+ * each open a new connection pool.
  */
 export const prisma = globalForPrisma.prisma ?? createClient();
 

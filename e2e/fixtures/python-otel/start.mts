@@ -1,12 +1,7 @@
 /**
- * Starts the Python fixture for e2e/otlp.spec.ts on http://localhost:3104 (OpenTelemetry ingest,
- * Task 6). Run by playwright.config.ts only when DEVLENS_E2E_PYTHON=1.
- *
- * 1. Bundles page.ts with the real browser SDK into static/sdk.js, and writes static/config.js
- *    (the dashboard's ingest URL and public key).
- * 2. Creates .venv and installs requirements.txt the first time (needs Python 3.12+ on PATH).
- * 3. Runs Flask under `opentelemetry-instrument`, exporting OTLP/protobuf to the dashboard's
- *    /api/otlp/v1/traces with the project's secret key.
+ * Starts the Python fixture for e2e/otlp.spec.ts on http://localhost:3104, only when
+ * DEVLENS_E2E_PYTHON=1. The first run creates .venv and installs requirements.txt (needs Python
+ * 3.12+).
  */
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";

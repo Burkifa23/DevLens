@@ -1,22 +1,12 @@
 /**
- * Brute-force protection for password login: counts *failed* attempts in a fixed 15-minute
- * window, at three levels:
+ * Brute-force protection: counts failed logins in a 15-minute window, at three levels.
+ * - **email + network: 5.** Not per email alone, or anyone could lock the owner out by failing 5
+ *   times.
+ * - **network: 30.** Stops one connection trying many accounts.
+ * - **email: 50.** Stops many networks trying one account. This can lock the owner out, so a
+ *   password reset clears it.
  *
- * - **email + IP: 5.** Stops one attacker guessing one account. It is per IP on purpose: if the
- *   limit were per email alone, anyone could lock the real owner out by failing 5 times every
- *   15 minutes (the owner's own correct password would be refused too).
- * - **IP: 30.** Stops one IP spraying guesses across many accounts.
- * - **email: 50.** Stops guessing one account from many IPs. Reaching it locks the owner out too,
- *   so a password reset clears it (`clearLoginFailuresFor`). "IP" means network here: an IPv6
- *   connection usually controls a whole /64 network (billions of addresses), so `clientIp` counts
- *   those as one client. Rotating addresses inside it gains nothing; an attacker needs ten
- *   separate networks every 15 minutes.
- *
- * A successful login clears its email + IP count. Counting failures only means a user who types
- * their password right is never slowed down.
- *
- * Same caveat as the ingest limiter (lib/rate-limit.ts): in memory, one server instance; a restart
- * resets the counts. bcrypt (cost 12) still makes each guess slow on top of this.
+ * In memory, on one instance: a restart resets the counts.
  */
 export const LOGIN_FAILURES_PER_EMAIL_AND_IP = 5;
 export const LOGIN_FAILURES_PER_IP = 30;
@@ -88,11 +78,8 @@ export function clearLoginFailuresFor(email: string): void {
 }
 
 /**
- * Sign-up attempts per network in the same 15-minute window. Each one costs a bcrypt hash (CPU),
- * and sign-up answers "Email already registered" (a plan requirement), so without a limit it would
- * be a free way to test which emails have accounts. Only attempts that pass the form's checks
- * count (the sign-up action asks), and 30 leaves room for a class signing up on one campus or
- * demo-day network.
+ * Sign-up attempts per network. Each one costs a bcrypt hash, and "Email already registered"
+ * reveals accounts, so attempts are limited. 30 leaves room for an office signing up together.
  */
 export const SIGNUPS_PER_IP = 30;
 
@@ -115,10 +102,8 @@ export function resetLoginGuard(): void {
 const firstValue = (value: string | null | undefined) => value?.split(",")[0]?.trim() || undefined;
 
 /**
- * The key the per-IP limits count by: an IPv4 address as it is; an IPv6 address as its /64
- * network ("2001:db8:1:2::/64"), because one home or phone connection usually gets a whole /64
- * and could otherwise switch address to get a fresh budget. IPv4 written as IPv6
- * ("::ffff:203.0.113.9") counts as the IPv4 address. Anything unparseable is returned as is.
+ * The key the per-IP limits count by. An IPv6 address counts as its /64 network, because one
+ * connection usually controls a whole /64 and could switch address to get a fresh budget.
  */
 export function networkKey(address: string): string {
   const ip = address.replace(/%.*$/, ""); // a zone id ("fe80::1%en0") isn't part of the address
@@ -145,19 +130,11 @@ export function networkKey(address: string): string {
 }
 
 /**
- * The client's network, for the per-IP limits (`networkKey`). Shared by Auth.js's `authorize`,
- * the login and sign-up actions and the email-sending limits.
+ * The client's network, for the per-IP limits.
  *
- * Railway's edge *sets* `X-Real-IP` to the address it saw, replacing anything the client sent
- * (Railway staff, October 2026: "use the X-Real-IP value we set" for rate limiting). The
- * deployment checklist has a step to confirm that after the first deploy. `X-Forwarded-For` is
- * only the fallback for local development, where there is no edge. Not trusted at all:
- * `CF-Connecting-IP` (Railway passes a client's own copy through unchanged; this project's
- * Cloudflare records are DNS only, so no real Cloudflare sits in front) and `True-Client-IP`
- * (only Cloudflare Enterprise sets it, so anywhere else a client could write it).
- *
- * Don't switch to the *last* X-Forwarded-For entry: behind a proxy that is the proxy's own
- * address, shared by every user, so one person's failures would lock everyone out.
+ * Railway's edge overwrites `X-Real-IP`, so a client can't fake it. `X-Forwarded-For` is only a
+ * fallback for local development. Don't trust `CF-Connecting-IP` or `True-Client-IP` (clients can
+ * send their own), or the last `X-Forwarded-For` entry (the proxy's address, shared by everyone).
  */
 export function clientIp(headers: Headers | undefined): string {
   const address =

@@ -9,9 +9,8 @@ import { GitHubButton, LOGIN_ERRORS } from "../github-button";
 export const metadata: Metadata = { title: "Log in" };
 
 /**
- * /login: email + password, or GitHub when configured. Success redirects to /projects. A failed
- * GitHub round trip comes back here with `?error=`, shown in words; a finished password reset
- * comes back with `?reset=1`. "Forgot password?" leads to /forgot-password.
+ * /login. A failed GitHub login comes back with `?error=`, and a finished password reset with
+ * `?reset=1`.
  */
 export default async function LoginPage({
   searchParams,

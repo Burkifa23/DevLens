@@ -7,18 +7,13 @@ import { consumeToken, issueToken } from "@/lib/email-tokens";
 import { clearLoginFailuresFor } from "@/lib/login-guard";
 import { PasswordSchema } from "@/lib/password";
 
-/**
- * The account flows that go through email: confirming an address, and resetting a forgotten
- * password. Pages and server actions in app/(auth) call these; the rules live here so they can be
- * tested without a browser.
- */
+/** Confirming an address and resetting a password by email. */
 
 export { FORGOT_PASSWORD_ANSWER } from "@/lib/account-email-copy";
 
 /**
- * Emails `userId` a link to confirm their address. "limited" when that address or IP has had its
- * 3 (or 20) emails in the last 15 minutes. A send that fails still counts as "sent" to the
- * caller: the user can ask again, and sign-up must never fail because of email.
+ * Emails `userId` a link to confirm their address, or returns "limited". A failed send still counts
+ * as "sent": sign-up must never fail because of email.
  */
 export async function sendVerification(
   userId: string,
@@ -47,10 +42,8 @@ export async function confirmEmail(token: string): Promise<boolean> {
 }
 
 /**
- * Forgot password: emails a reset link if `rawEmail` (trimmed, lowercased) has an account and is
- * under the limit; otherwise does nothing. It returns nothing either way, so callers can't tell
- * the cases apart (see FORGOT_PASSWORD_ANSWER). Unconfirmed and GitHub-only accounts get a link
- * too: receiving it proves the address is theirs.
+ * Emails a reset link if `rawEmail` has an account and is under the limit. Returns nothing either
+ * way, so callers can't tell the cases apart.
  */
 export async function requestPasswordReset(rawEmail: string, ip: string): Promise<void> {
   const parsed = z.email().safeParse(rawEmail.trim().toLowerCase());
@@ -65,10 +58,8 @@ export async function requestPasswordReset(rawEmail: string, ip: string): Promis
 }
 
 /**
- * Sets a new password from a reset link. The password is checked first, so a too-short try
- * doesn't use the link up. Then, together: the new hash; the address counts as confirmed (the
- * email reached its owner); `sessionVersion` goes up, which logs out every session, including any
- * held by whoever knew the old password; and any other reset links are deleted.
+ * Sets a new password from a reset link. The password is checked first, so a too-short try doesn't
+ * use up the link. Success also confirms the address and logs out every session.
  */
 export async function resetPassword(
   token: string,

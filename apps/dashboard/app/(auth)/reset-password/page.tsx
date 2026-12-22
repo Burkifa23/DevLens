@@ -8,9 +8,8 @@ import { ResetForm } from "./reset-form";
 export const metadata: Metadata = { title: "Reset password" };
 
 /**
- * /reset-password?token=…: the link from the reset email. Opening the page only checks the link
- * (`peekToken`); submitting the form is what uses it, so mail scanners that open links can't
- * burn it. The expiry is checked again on submit.
+ * /reset-password?token=…: opening it only checks the link. Submitting uses it up, so mail scanners
+ * that open links can't burn it.
  */
 export default async function ResetPasswordPage({
   searchParams,

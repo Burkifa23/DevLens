@@ -25,11 +25,7 @@ export interface Exporter {
   readonly droppedCount: number;
 }
 
-/**
- * The browser exporter: the shared {@link Exporter} contract plus last-chance
- * delivery. `init()` calls `sendOnPageHide` from its single `pagehide`
- * listener, so a re-initialised SDK never sends more than one batch.
- */
+/** The shared {@link Exporter} plus one last delivery on `pagehide`. */
 export interface BrowserExporter extends Exporter {
   /** Sends at most one batch by beacon (or one keepalive fetch if refused). No retries. */
   sendOnPageHide(): void;
@@ -54,23 +50,11 @@ const encoder = new TextEncoder();
 const byteLength = (text: string) => encoder.encode(text).length;
 
 /**
- * Creates the browser SDK's span exporter (same contract as the Node SDK's).
+ * Creates the browser SDK's span exporter. Memory, batch size, time and retries are all capped, so
+ * telemetry can't hurt the app; when a limit is hit, the newest span is dropped.
  *
- * Telemetry must never hurt the instrumented app, so everything here is
- * bounded: at most 500 spans / 1 MiB held in memory (including the batch in
- * flight), at most 100 spans / 48 KiB per request, one request at a time,
- * a 2 s timeout, one retry, and a 60 s pause after a 429. When a limit is hit
- * the newest span is dropped and `droppedCount` goes up — nothing is retried
- * forever and nothing is reported back as more telemetry.
- *
- * The exporter calls the real `fetch`, never the traced one `track()` hands
- * out, so delivery requests carry no `traceparent` and can't create spans about
- * themselves (no recursion).
- *
- * On `pagehide` (tab closed or navigated away), `sendOnPageHide` sends at most one batch with
- * `navigator.sendBeacon`, falling back to one `keepalive` fetch if the beacon
- * is refused. No retries then: the page is going away. A beacon being
- * accepted does not mean it was delivered, so spans can still be lost.
+ * It calls the real `fetch`, never the traced one, so delivery can't trace itself. On `pagehide` it
+ * sends one last batch with no retries, so closing a tab can lose spans.
  */
 export function createExporter(opts: ExporterOptions): BrowserExporter {
   const queue: Entry[] = [];

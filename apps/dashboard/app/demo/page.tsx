@@ -12,14 +12,10 @@ export const metadata: Metadata = {
 };
 
 /**
- * /demo — the trace explorer on a bundled sample failure, open to everyone.
+ * /demo: the trace explorer on a bundled sample failure, open to everyone.
  *
- * Safe to make public: the trace touches no database (the header only reads the signed session
- * cookie, to show "Log in" or "Projects"; no database either). The spans come from
- * `lib/demo-trace.ts`, which ships with the app and holds no personal data, and the explorer
- * runs in `demo` mode, so there is no export endpoint to call. `proxy.ts` only guards
- * `/projects`, so this route needs no exception. Because it has no database, it still works
- * if the database is down, which also makes it the fallback for a live demo.
+ * It uses no database and has no export, so it exposes no real data and works when the database is
+ * down.
  */
 export default function DemoPage() {
   return (

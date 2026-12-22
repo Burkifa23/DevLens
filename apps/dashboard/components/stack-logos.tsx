@@ -1,9 +1,6 @@
 /**
- * Logos of the stacks DevLens works with, as single-path 24×24 SVGs from Simple Icons
- * (simple-icons 13.21.0, CC0: https://simpleicons.org). Copied in as data rather than added as a
- * dependency. Drawn in `currentColor`, so they follow the monochrome theme in light and dark.
- * The logos are trademarks of their owners and are shown only to say what DevLens is compatible
- * with.
+ * Logos of supported stacks, from Simple Icons 13.21.0 (CC0, https://simpleicons.org), copied in as
+ * data. They are trademarks of their owners, shown only to say what DevLens works with.
  */
 import type { SVGProps } from "react";
 

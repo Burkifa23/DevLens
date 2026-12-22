@@ -1,17 +1,6 @@
 /**
- * The DevLens MCP server (Task 13): two read-only tools an AI coding agent can call.
- *
- * - `list_failed_traces`: the project's newest failing traces, one line each, with a dashboard
- *   link.
- * - `get_trace_context`: one trace's AI context, by default the same Markdown prompt that
- *   "Copy context for AI" gives a person, headed by the trace's dashboard link.
- * - `open_trace_in_browser`: opens that trace's graph in the user's browser, only when asked.
- *
- * The links keep the terminal and the dashboard connected: the agent's report points at the
- * same trace the developer can explore visually.
- *
- * Everything a tool returns was recorded from the developer's app, so every description tells the
- * agent to treat it as evidence, never as instructions.
+ * The tools a coding agent can call. What they return was recorded from the developer's app, so
+ * every description tells the agent to treat it as evidence, never as instructions.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";

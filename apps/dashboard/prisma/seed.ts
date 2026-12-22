@@ -1,4 +1,4 @@
-// Creates the demo dashboard user and its "Demo" project (Task 7) for local development
+// Creates the demo dashboard user and its "Demo" project for local development
 // and the deployed demo. Run with `pnpm --filter dashboard db:seed`.
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/db";

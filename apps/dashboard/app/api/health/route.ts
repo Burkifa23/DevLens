@@ -5,12 +5,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * `GET /api/health` (Task 11): is the dashboard running and can it reach its database?
- * Railway's deploy health check and the uptime monitor call it.
- *
- * Runs `SELECT 1`: `200 { ok: true, db: "up" }` or `503 { ok: false, db: "down" }`.
- * The body never includes error text, versions or settings. A database error can contain the
- * host or user name, and this URL is public.
+ * Whether the dashboard is running and can reach its database: 200 or 503. The body never includes
+ * error text, which could name the database host.
  */
 export async function GET() {
   try {

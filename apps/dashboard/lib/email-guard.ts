@@ -1,7 +1,5 @@
 /**
- * Limits on account emails (confirm, reset), so DevLens can't be used to flood someone's inbox or
- * burn the Resend quota: 3 per address and 20 per IP in a fixed 15-minute window. Every allowed
- * send counts. In memory, one server instance, like lib/login-guard.ts.
+ * Limits on account emails, so DevLens can't be used to flood an inbox. In memory, on one instance.
  */
 export const EMAILS_PER_ADDRESS = 3;
 export const EMAILS_PER_IP = 20;

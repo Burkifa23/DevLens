@@ -1,12 +1,8 @@
 /**
- * The normalized OpenTelemetry (OTLP) trace request that both decoders produce (`decode.ts`) and
- * the mapping reads (`map.ts`). OTLP arrives as JSON or as protobuf, with ids as hex, base64 or
- * bytes and times as numbers or strings; normalizing once means the mapping handles one shape.
- *
- * - Ids are lowercase hex; "" means "none" (a root span has no parent).
- * - Times are nanoseconds since the epoch, as decimal strings: they don't fit in a JS number.
- * - Attribute values are flattened to string, number, boolean or null (arrays and maps → null,
- *   which the mapping ignores).
+ * The normalized OTLP request that `decode.ts` produces and `map.ts` reads.
+ * - Ids are lowercase hex; "" means none.
+ * - Times are nanoseconds as decimal strings: they don't fit in a JS number.
+ * - Arrays and maps in attributes become null, which the mapping ignores.
  */
 
 /** A flattened OTLP `AnyValue`. */

@@ -1,21 +1,12 @@
 /**
- * The walk-through: the failing path told as numbered, plain-language steps.
- *
- * Every sentence is filled in from span fields (kind, name, the sanitized attributes, the
- * error message and the Prisma code at its start). There is no AI here on purpose: the same
- * trace always gives the same words, each word can be traced back to a field, and nothing
- * can be made up. That makes it safe to show to a developer and easy to explain in a viva.
+ * The walk-through: the failing path as plain-language steps. Every sentence is filled in from span
+ * fields, with no AI, so nothing can be made up.
  */
 import type { StoredSpan } from "@devlenshq/shared";
 import { failurePath } from "@/lib/trace-graph";
 import { PRISMA_MEANINGS, prismaCode } from "@/lib/span-labels";
 
-/**
- * One step of the walk-through.
- * - `title`: the span's name; `text`: one or two sentences about what happened there.
- * - `source`: the span's own recorded `file:line`, when it has one (never guessed).
- * - `rootCause`: true only on the last step, the deepest failing span.
- */
+/** One step of the walk-through. `rootCause` is true only on the last one. */
 export type Step = {
   spanId: string;
   title: string;
@@ -70,12 +61,9 @@ function sentence(span: StoredSpan): string {
 }
 
 /**
- * Turns the failing path (`failurePath`) into walk-through steps, root first. Returns `[]` when
- * nothing failed, so the explorer can hide the walk-through.
- *
- * Only the last step mentions the failure itself ("It failed with …", "This is where it
- * broke."). Earlier spans are usually flagged only because the error bubbled up through them,
- * and saying "it failed" on each would read as several separate errors.
+ * Turns the failing path into steps, root first. Only the last one says it failed: earlier spans
+ * failed because the error passed through them, and saying so each time would read as several
+ * errors.
  */
 export function explainSteps(spans: StoredSpan[]): Step[] {
   const path = failurePath(spans);
@@ -83,9 +71,7 @@ export function explainSteps(spans: StoredSpan[]): Step[] {
     const last = i === path.length - 1;
     let text = sentence(span);
     if (last) {
-      // A Prisma code is already explained above. Otherwise quote the error message: it is the
-      // most useful fact for the developer (e.g. a TypeError thrown in a service function). With
-      // no message, say only that it failed, unless "which failed" already said so.
+      // A Prisma code is already explained above. Otherwise quote the error message.
       if (!prismaCode(span.errorMessage)) {
         if (span.errorMessage) text += ` It failed with "${span.errorMessage}".`;
         else if (span.kind !== "function") text += " It failed.";

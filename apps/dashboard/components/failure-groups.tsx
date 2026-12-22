@@ -2,11 +2,7 @@ import Link from "next/link";
 import { formatRelative, formatTime } from "@/lib/format";
 import type { FailureGroup } from "@/lib/traces";
 
-/**
- * The "By failure" view of a project's trace list: one row per thing that broke (root cause and
- * code), with how often and how recently, so five identical failures read as one bug. Each row
- * opens the newest trace of its group.
- */
+/** The "By failure" view: one row per thing that broke, linking to its newest trace. */
 export function FailureGroups({
   projectId,
   groups,

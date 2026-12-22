@@ -1,11 +1,6 @@
 import type { ReactNode } from "react";
 
-/**
- * One section of a settings page: its heading and explanation on the left, the content on the
- * right (stacked on phones), separated from the next section by a rule. Used instead of a column
- * of identical cards, so the page reads as one document and each explanation keeps a readable
- * line length.
- */
+/** One section of a settings page: heading and explanation on the left, content on the right. */
 export function SettingsSection({
   title,
   description,

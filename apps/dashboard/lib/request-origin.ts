@@ -1,9 +1,8 @@
 import { headers } from "next/headers";
 
 /**
- * The address the current page is being viewed on, e.g. "https://devlenshq.dev", for
- * setup snippets that should be copy-paste ready. Railway (and most proxies) pass the original
- * protocol in `x-forwarded-proto`; locally there is none, so http.
+ * The address the page is being viewed on, for setup snippets. Proxies pass the protocol in
+ * `x-forwarded-proto`; locally there is none.
  */
 export async function requestOrigin(): Promise<string> {
   const h = await headers();

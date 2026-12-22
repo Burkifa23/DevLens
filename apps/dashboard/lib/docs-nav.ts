@@ -54,9 +54,7 @@ export function docNeighbours(href: string): { prev: DocPage | null; next: DocPa
 }
 
 /**
- * A docs page's metadata from its entry above: the title, the summary as the search-result
- * description, and the page's own canonical URL. Throws for a page missing from `DOCS`, so a new
- * page can't ship without a summary.
+ * A docs page's metadata. Throws for a page missing from `DOCS`, so none ships without a summary.
  */
 export function docMetadata(href: string): Metadata {
   const doc = DOCS.find((d) => d.href === href);

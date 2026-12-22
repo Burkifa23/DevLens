@@ -1,11 +1,7 @@
 // Plain labels here: lane-band.tsx is a client module, and this one renders on the server.
 const LANES = ["Browser", "Server", "Database"] as const;
 
-/**
- * A new project's empty graph: the three lanes a trace will fill, with nothing in them yet. It
- * shows the shape of what is coming (the click, the request, the query) in the product's own
- * language, instead of a generic "no data" box. The checklist below it says how to fill it.
- */
+/** A new project's empty graph: the three lanes a trace will fill. */
 export function EmptyLanes() {
   return (
     <figure className="grid gap-2">

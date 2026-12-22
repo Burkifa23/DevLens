@@ -8,13 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FormState } from "./actions";
 
-/**
- * Email + password form used by both /login and /signup.
- *
- * `useActionState` runs the server action and keeps its returned error, so the
- * form shows "That email and password don't match an account…" etc. without a page reload, and the
- * button is disabled while the request is in flight.
- */
+/** Email and password form for /login and /signup. */
 export function AuthForm({
   action,
   submitLabel,

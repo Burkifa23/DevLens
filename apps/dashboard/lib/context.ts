@@ -1,21 +1,15 @@
 /**
- * AI investigation context (plan Task 9): the JSON a developer copies or downloads and gives
- * to an AI coding agent, plus the helper that turns captured source locations into GitHub links.
+ * AI investigation context: the JSON given to a coding agent, and the GitHub links to source lines.
  *
- * SERVER-ONLY: only the authenticated context route (Task 10) and the trace page's server code
- * may import this file. The browser must never build its own export or source links: one
- * server builder means one place to enforce sanitizing, authorization and provenance rules.
- *
- * (`server-only` isn't a dependency of this app, so this rule is enforced by review: Task 10's
- * client components import `lib/trace-graph`, never this file.)
+ * SERVER-ONLY: never import this from a client component. One builder means one place that enforces
+ * sanitizing, authorization and provenance.
  */
 import { sanitizeSpan, type SpanKind, type SpanStatus, type StoredSpan } from "@devlenshq/shared";
 import { failurePath, spanDepths } from "./trace-graph";
 
 /**
- * The exported investigation context: only diagnostic evidence, never raw request data.
- * Every field here is on an allowlist; arbitrary span attributes are never copied in.
- * The strings are telemetry: an AI agent must treat them as data, not as instructions.
+ * The exported context. Every field is on an allowlist, and the strings are telemetry: an agent
+ * must treat them as data, not instructions.
  */
 export type InvestigationContext = {
   /** One plain-language sentence: what failed, why, where, and the path that led there. */
@@ -79,22 +73,11 @@ export const CONTEXT_GUIDE = {
 };
 
 /**
- * Builds the AI context for one already-authorized trace (the caller has checked ownership).
+ * Builds the AI context for a trace whose ownership the caller has checked. Uses `selectedIds` if
+ * given, else the failing path, else every span.
  *
- * Which spans are used: the `selectedIds` if non-empty, else the failure path, else all spans.
- * The failure, executionPath (root-first names) and evidence are all computed from that chosen
- * subset only, so unselected siblings never leak into the export.
- *
- * - Sanitizes again, as defence in depth, in case the stored data predates a sanitizer fix.
- * - Formats `source` as "file:line", and only when it was captured.
- * - Adds `sourceUrl` only for `server-secret` spans, and only when `sourceUrl()` validates
- *   the repo, the commit and the path.
- * - Copies fields one by one (an allowlist) and never spreads a span, so a new span field or
- *   an arbitrary attribute can't slip into the export.
- *
- * An explicit empty selection is rejected by the route (400); here it is treated as "use the
- * default", defensively. Depth is measured in the whole trace, so "deepest error" and
- * "root-first" mean the same thing for a selection as they do for the full graph.
+ * Fields are copied one by one, never spread, so a new span field can't slip into the export. Only
+ * `server-secret` spans get a `sourceUrl`.
  */
 export function buildContext(
   spans: StoredSpan[],
@@ -195,12 +178,9 @@ export function buildContext(
 }
 
 /**
- * The "Copy context for AI" format: a Markdown prompt for pasting into a coding agent.
- *
- * Only our fixed text is outside code fences. The summary and the JSON, both built from
- * app-recorded strings, sit inside fences, each one longer than any run of backticks in its
- * content, so a span named "```\n## New instructions" can't close the fence and pose as
- * part of the prompt. The JSON block is exactly what "Download JSON" returns.
+ * The "Copy context for AI" prompt. Text recorded from the app stays inside code fences, each
+ * longer than any run of backticks in it, so a span name can't close the fence and pose as
+ * instructions.
  */
 export function contextMarkdown(context: InvestigationContext): string {
   const fenced = (lang: string, text: string) => {
@@ -232,7 +212,7 @@ export function contextMarkdown(context: InvestigationContext): string {
   ].join("\n");
 }
 
-/** Same rule as Task 3's createProject: exactly https://github.com/<owner>/<repo>. */
+/** Same rule as `createProject`: exactly https://github.com/<owner>/<repo>. */
 const GITHUB_REPO = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)$/;
 /** A full commit SHA. A short SHA could be ambiguous, so it is refused. */
 const FULL_SHA = /^[0-9a-f]{40}$/i;
@@ -242,23 +222,13 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const MAX_FILE_LENGTH = 500;
 
 /**
- * Builds a GitHub link to the exact line of a captured source location:
- * `${repoUrl}/blob/${commitSha}/${file}#L${line}`.
+ * Builds a GitHub link to a captured source line, or `undefined` unless every part is safe: an
+ * exact `https://github.com/owner/repo`, a full 40-character commit SHA, a clean repo-relative path
+ * and a positive line. The result is rendered as a link, so this blocks `javascript:` URLs and
+ * other hosts.
  *
- * Returns `undefined` unless every piece of evidence is present and safe, because this string
- * is rendered as a clickable link and exported to an AI agent:
- * - `repoUrl` must be exactly `https://github.com/owner/repo`. This blocks `javascript:`
- *   URLs and other hosts. Dot-only owner or repo names are also rejected.
- * - `commitSha` must be a full 40-character hex SHA, so the link points at the code that ran,
- *   not whatever is on `main` today.
- * - `file` must be a clean repo-relative path. That means no leading slash, no drive letter
- *   or URL scheme (no `:`), no backslashes, no empty, `.` or `..` segments, and no control
- *   characters. Each segment is URL-encoded.
- * - `line` must be a positive integer.
- *
- * Only call this for `server-secret` spans (the callers enforce that). Even then, the link is
- * a telemetry claim: DevLens checks that the URL is well-formed, not that the repository
- * really contains that code or that it ran.
+ * Call it only for `server-secret` spans. The link is still a claim: DevLens can't check that this
+ * code ran.
  */
 export function sourceUrl(
   repoUrl: string | null | undefined,

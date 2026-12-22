@@ -13,12 +13,7 @@ import { SecretKeyRotate } from "./secret-key-rotate";
 
 export const metadata: Metadata = { title: "Project settings" };
 
-/**
- * /projects/[projectId]/settings — keys and setup for one project.
- *
- * A project the user doesn't own gives the same 404 as one that doesn't exist,
- * so the page never confirms that someone else's project id is real.
- */
+/** Keys and setup for one project. Another user's project gives the same 404 as a missing one. */
 export default async function ProjectSettingsPage({
   params,
 }: {

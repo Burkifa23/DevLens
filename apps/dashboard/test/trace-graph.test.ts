@@ -20,7 +20,6 @@ import {
   syntheticTrace,
 } from "./fixtures/traces";
 
-// The plan's Task 9 tests, unchanged.
 describe("trace graph (plan tests)", () => {
   test("failure path for duplicate registration", () => {
     expect(failurePath(registrationTrace).map((s) => s.name)).toEqual([
@@ -57,7 +56,7 @@ describe("trace graph (plan tests)", () => {
   });
 });
 
-// Extra edge cases from the plan's contract text and Review Focus.
+// Edge cases.
 describe("trace graph (edge cases)", () => {
   test("no error means an empty failure path", () => {
     expect(failurePath(okTrace)).toEqual([]);

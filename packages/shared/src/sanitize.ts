@@ -1,10 +1,6 @@
 import type { Span } from "./span.ts";
 
-/**
- * The only attributes DevLens keeps. Anything else (request bodies, headers,
- * custom payloads) is dropped, because an allowlist cannot leak a field nobody
- * thought of — a blocklist can.
- */
+/** The only attributes DevLens keeps. An allowlist can't leak a field nobody thought of. */
 const ALLOWED_ATTRIBUTES = new Set([
   "method",
   "path",
@@ -20,11 +16,7 @@ const MAX_STRING = 500;
 const MAX_NAME = 200;
 const EMPTY_NAME = "(unnamed span)";
 
-/**
- * Cuts `text` to at most `max` UTF-16 code units (what JavaScript's `.length` and the schema's
- * limits count), without leaving half of a character that takes two units, such as an emoji:
- * a plain `.slice` would end the name in a broken "�".
- */
+/** Cuts `text` to `max` UTF-16 code units without splitting a character such as an emoji. */
 export function cutText(text: string, max: number): string {
   const cut = text.slice(0, max);
   return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
@@ -73,16 +65,11 @@ function isSafeSourceFile(file: string): boolean {
 }
 
 /**
- * Removes sensitive or unsafe data from a span before it is stored.
- *
- * Runs on the server at the ingest trust boundary (Task 4), so a modified SDK
- * cannot skip it. Generic so that a `StoredSpan` keeps its server-derived
- * `ingestSource`. Returns a new object; the input is not modified.
- *
- * - attributes: allowlist only; `path` loses query/fragment/origin; strings redacted
- * - name: redacted, cut to 200 chars (the schema's limit), "(unnamed span)" when empty
- * - errorMessage: emails, bearer tokens and `secret=value` pairs redacted; max 500 chars
- * - source: dropped unless it is a safe repo-relative path with a positive line
+ * Removes sensitive or unsafe data from a span. Runs on the server too, so a modified SDK can't
+ * skip it.
+ * - Attributes are an allowlist, and `path` loses its query string.
+ * - Emails, bearer tokens and `secret=value` pairs are redacted from names and messages.
+ * - `source` is dropped unless it is a safe repo-relative path.
  */
 export function sanitizeSpan<T extends Span>(span: T): T {
   const attributes: Span["attributes"] = {};

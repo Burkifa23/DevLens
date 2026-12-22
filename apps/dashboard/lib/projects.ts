@@ -2,11 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Project } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 
-/**
- * A problem with what the user typed (bad origin, bad repo URL, empty name).
- * Server actions show its message in the form; any other error is a real bug
- * and is rethrown.
- */
+/** A problem with what the user typed. Actions show its message; any other error is rethrown. */
 export class ProjectInputError extends Error {}
 
 const MAX_ORIGINS = 20;
@@ -15,11 +11,8 @@ const MAX_ORIGINS = 20;
 const GITHUB_REPO = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/;
 
 /**
- * SHA-256 hex digest of an API key.
- *
- * Secret keys are stored only as this hash, so a database leak does not leak
- * usable keys. A fast hash is fine here (unlike passwords, which use bcrypt)
- * because the key is 128 random bits: there is nothing to guess.
+ * SHA-256 of an API key, so a database leak doesn't leak usable keys. A fast hash is enough because
+ * keys are 128 random bits.
  */
 export function hashKey(key: string): string {
   return createHash("sha256").update(key).digest("hex");
@@ -50,15 +43,10 @@ function normalizeOrigins(origins: string[]): string[] {
 }
 
 /**
- * Creates a project for `ownerId` with a fresh key pair.
+ * Creates a project with a new key pair. The secret key is returned only here; just its hash is
+ * stored.
  *
- * - `publicKey` (`pk_` + 24 hex) is stored as-is: it goes in browser code and
- *   only lets browsers on `allowedOrigins` send browser spans.
- * - `secretKey` (`sk_` + 32 hex) is returned to the caller exactly once and only
- *   its SHA-256 hash is stored, so the dashboard can never show it again.
- *
- * Throws {@link ProjectInputError} for an empty or overlong name, a malformed
- * origin, or a repo URL that isn't `https://github.com/owner/repo`.
+ * Throws {@link ProjectInputError} for a bad name, origin or repo URL.
  */
 export async function createProject(
   ownerId: string,
@@ -91,11 +79,8 @@ export async function createProject(
 }
 
 /**
- * Changes a project's allowed origins and GitHub repository (the settings page), with the same
- * rules as creating one: origins normalised to `scheme://host[:port]`, at most 20; the repo
- * exactly `https://github.com/owner/repo`, or empty to remove it. Throws
- * {@link ProjectInputError} for bad input; returns null (and changes nothing) when the user
- * doesn't own the project, the same answer as for one that doesn't exist.
+ * Changes a project's origins and repository. Throws {@link ProjectInputError} for bad input, and
+ * returns null when the user doesn't own the project.
  */
 export async function updateProjectSettings(
   userId: string,
@@ -113,9 +98,7 @@ export async function updateProjectSettings(
 }
 
 /**
- * Replaces a project's secret key (a lost or leaked key): returns the new key exactly once and
- * stores only its hash, so the old key stops working at once. Null when the user doesn't own
- * the project.
+ * Replaces a project's secret key and returns the new one once. The old key stops working at once.
  */
 export async function rotateSecretKey(userId: string, projectId: string): Promise<string | null> {
   if (!(await getOwnedProject(userId, projectId))) return null;
@@ -128,11 +111,8 @@ export async function rotateSecretKey(userId: string, projectId: string): Promis
 }
 
 /**
- * The project with `projectId`, but only if `userId` owns it; otherwise null.
- *
- * This is the single ownership check: every dashboard page, action and route
- * that takes a project id must go through it, so one user can never read
- * another user's project or spans by changing the id in the URL.
+ * The project, but only if `userId` owns it. This is the one ownership check: everything that takes
+ * a project id must go through it.
  */
 export function getOwnedProject(userId: string, projectId: string): Promise<Project | null> {
   // Both conditions in one query: a project that doesn't exist and one owned by someone else give

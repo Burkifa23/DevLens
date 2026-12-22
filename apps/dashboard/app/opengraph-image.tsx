@@ -1,8 +1,7 @@
 import { ImageResponse } from "next/og";
 
-// The link preview (Open Graph and X/Twitter) for every page that doesn't set its own: the
-// explorer's picture of a failure in one line. Colours are the dark theme's tokens (globals.css)
-// in hex, because the image renderer doesn't read CSS variables or oklch.
+// The link preview for every page. Colours are the dark theme's in hex, because the image renderer
+// can't read CSS variables.
 export const alt = "DevLens: follow a failure from the click to the database.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";

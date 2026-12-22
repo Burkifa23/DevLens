@@ -13,19 +13,12 @@ import {
 import { sourceFromStack } from "./stack.ts";
 
 /**
- * Wraps a Next.js route handler so each request becomes an `http` span.
- *
- * - Continues the browser's trace when the request has a valid `traceparent`
- *   header; otherwise starts a new trace (a malformed header is ignored).
- * - Runs the handler inside the span's AsyncLocalStorage context, so `span()`
- *   and Prisma calls made during this request become its children.
- * - Status (the plan's HTTP status policy): returned 5xx → `error`; returned
- *   4xx → `ok` (the app answered on purpose, e.g. a 409); a thrown exception →
- *   `error` with its message and source frame, then rethrown unchanged.
- * - Records only `method`, `path` (no query string) and `httpStatus`: never
- *   bodies, headers or cookies.
- * - Starts delivery after the response without awaiting it, so a slow or
- *   broken ingest endpoint never delays or fails the response.
+ * Wraps a route handler so each request becomes an `http` span, continuing the browser's trace when
+ * the request has a valid `traceparent`.
+ * - A returned 4xx stays `ok`, because the app answered on purpose. A returned 5xx or a throw is
+ *   `error`.
+ * - Records only the method, path and status: never bodies, headers or cookies.
+ * - Delivery starts after the response and is never awaited.
  *
  * @example export const POST = withDevLens("POST /api/register", async (req) => { … });
  */

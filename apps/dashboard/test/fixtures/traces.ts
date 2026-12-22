@@ -1,19 +1,7 @@
 /**
- * Shared trace fixtures for the Task 9 graph and context tests.
- *
- * Members 1 and 4 own these together (AGENTS.md). Span names, kinds, attributes and HTTP
- * status semantics copy what the SDKs on `developer` actually emit:
- * - sdk-browser `track`: the root is named after the action, the fetch child is named
- *   "fetch <METHOD> <path>" with `{ method, path, httpStatus }`, and a non-2xx response
- *   flags `error` without inventing an errorMessage.
- * - sdk-node `withDevLens`: a returned 409 stays `ok` with `httpStatus: 409`.
- * - sdk-node `span`: `source` is the call site, meaning the line that called `span()` (here the
- *   route), recorded whether the function succeeds or throws.
- * - sdk-node `instrumentPrisma`: `source` is only recorded on error. It is the first app frame
- *   of the Prisma error's stack (skipping Node, node_modules and the SDK), meaning the line in
- *   the service that ran the query.
- * - Prisma errors are trimmed on every span to "<code>: <final reason line>" (Prisma 7 wording).
- * If an SDK changes one of these, update the fixture with Member 1.
+ * Shared trace fixtures. They copy what the SDKs actually emit, so update them when an SDK changes.
+ * - A returned 409 is `ok` on the server span but `error` on the browser's fetch.
+ * - `span()` records its call site; Prisma spans record a source only on error.
  */
 import type { StoredSpan } from "@devlenshq/shared";
 
@@ -28,9 +16,8 @@ const at = (ms: number) => new Date(T0 + ms).toISOString();
 const DUPLICATE_EMAIL = "P2002: Unique constraint failed on the constraint: `DemoUser_email_key`";
 
 /**
- * Duplicate-email registration, root first, as described in docs/architecture.md section 4:
- * browser click → fetch (409) → http (returned 409, so `ok`) → function (threw) → database (threw).
- * The database span has a captured source but no commitSha, so tests can add one.
+ * Duplicate-email registration, root first. The database span has a source but no commitSha, so
+ * tests can add one.
  */
 export const registrationTrace: StoredSpan[] = [
   {
@@ -136,9 +123,8 @@ export const networkFailTrace: StoredSpan[] = [
 export const serverOnlyTrace: StoredSpan[] = registrationTrace.slice(2);
 
 /**
- * A successful registration: every span is `ok`, so there is no failure path. The function
- * span keeps its call-site source (recorded on success too); the database span has none,
- * because instrumentPrisma only records a source when the query throws.
+ * A successful registration. The function span has a source and the database span doesn't, as in a
+ * real trace.
  */
 export const okTrace: StoredSpan[] = registrationTrace.map((span) => {
   const ok: StoredSpan = { ...span, status: "ok" };
@@ -150,9 +136,7 @@ export const okTrace: StoredSpan[] = registrationTrace.map((span) => {
 });
 
 /**
- * Generates a large trace of `n` spans shaped like a tree in which each span has up to 8
- * children: span i's parent is span floor((i - 1) / 8). With `failingLeaf`, the last span
- * (a leaf several levels deep) is the only error, so every other subtree can collapse.
+ * A trace of `n` spans, each with up to 8 children. With `failingLeaf`, only the last span fails.
  */
 export function syntheticTrace(n: number, opts: { failingLeaf: boolean }): StoredSpan[] {
   return Array.from({ length: n }, (_, i) => ({

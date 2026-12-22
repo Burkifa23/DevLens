@@ -6,11 +6,7 @@ import type { ReactNode } from "react";
 import { isCurrent } from "@/lib/nav";
 import { cn } from "cn";
 
-/**
- * A header link that marks itself when you are in its section: `aria-current="page"` (so screen
- * readers say "current page") plus a filled background, the same treatment the docs sidebar
- * gives the open page. Client-side only because it needs the current path.
- */
+/** A header link that marks the current section. Client-side because it needs the current path. */
 export function NavLink({
   href,
   className,

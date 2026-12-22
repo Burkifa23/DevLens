@@ -1,4 +1,4 @@
-"""Test-only Python backend for e2e/otlp.spec.ts (OpenTelemetry ingest, Task 6). Not part of DevLens.
+"""Test-only Python backend for e2e/otlp.spec.ts. Not part of DevLens.
 
 Flask + SQLAlchemy/SQLite, auto-instrumented by `opentelemetry-instrument`, which exports traces to
 the dashboard's OTLP endpoint. It serves a page running the real DevLens browser SDK (static/sdk.js,

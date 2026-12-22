@@ -44,17 +44,10 @@ const encoder = new TextEncoder();
 const byteLength = (text: string) => encoder.encode(text).length;
 
 /**
- * Creates the Node SDK's span exporter.
+ * Creates the Node SDK's span exporter. Memory, batch size, time and retries are all capped, so
+ * telemetry can't hurt the app; when a limit is hit, the newest span is dropped.
  *
- * Telemetry must never hurt the instrumented app, so everything here is
- * bounded: at most 500 spans / 1 MiB held in memory (including the batch in
- * flight), at most 100 spans / 48 KiB per request, one request at a time,
- * a 2 s timeout, one retry, and a 60 s pause after a 429. When a limit is hit
- * the newest span is dropped and `droppedCount` goes up — nothing is retried
- * forever and nothing is reported back as more telemetry.
- *
- * The exporter calls `fetch` directly. The Node SDK never patches `fetch`, so
- * delivery requests can't create spans about themselves (no recursion).
+ * The SDK never patches `fetch`, so delivery can't trace itself.
  */
 export function createExporter(opts: ExporterOptions): Exporter {
   const queue: Entry[] = [];
@@ -170,9 +163,7 @@ export function createExporter(opts: ExporterOptions): Exporter {
       const body = `{"key":${JSON.stringify(opts.key)},"spans":[${spans}]}`;
       let outcome = await attempt(body);
       if (outcome === "retry") {
-        // unref'd: if only this wait is left, the process may exit and the batch is lost, which the
-        // delivery policy allows (process exit can lose spans); it must never hold the process
-        // open.
+        // unref'd, so waiting to retry never holds the process open.
         await new Promise((resolve) =>
           (setTimeout(resolve, RETRY_DELAY_MS) as { unref?: () => void }).unref?.(),
         );

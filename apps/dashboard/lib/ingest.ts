@@ -21,11 +21,8 @@ function reply(status: number, body: unknown, corsOrigin?: string): Response {
 }
 
 /**
- * Reads the request body but gives up as soon as it passes `max` bytes.
- * Checking Content-Length alone isn't enough: a client can omit it or lie, and
- * buffering the whole body first would let one request use unbounded memory.
- * Returns null when the body is too large. Bytes, because the OTLP endpoint
- * (lib/otlp/ingest.ts) also receives protobuf; `/api/ingest` decodes them as text.
+ * Reads the body, giving up as soon as it passes `max` bytes. Content-Length alone isn't enough: a
+ * client can omit it or lie. Returns null when the body is too large.
  */
 export async function readBodyBytes(req: Request, max: number): Promise<Uint8Array | null> {
   // A quick early refusal when the client admits the body is too big. A missing header gives
@@ -99,22 +96,12 @@ export function toRow(span: Span, projectId: string, ingestSource: IngestSource)
 /**
  * `POST /api/ingest`: where both SDKs send their spans.
  *
- * The body is `{ key, spans }` as JSON, sent as `text/plain` so browsers treat
- * it as a CORS "simple request" (no preflight). Checks run cheapest first, so
- * bad requests are rejected before they cost a database query:
- *
- * 1. size: over 1 MiB, 413
- * 2. JSON + strict schema: 400 (unknown fields such as a forged `ingestSource` included)
- * 3. key lookup: 401 for an unknown key
- * 4. public key only: the Origin must be one of the project's allowed origins and
- *    every span must be `kind: "browser"`, otherwise 403. The Origin header can be
- *    forged outside a browser, so this limits honest browsers; it isn't authentication.
- * 5. rate limit: 429 over 600 spans/minute per project
- * 6. sanitize each span, label it with where it came from (decided by the key, never
- *    by the client), and insert. Duplicate (projectId, id) pairs are skipped: the first
- *    stored span wins and can't be overwritten.
- *
- * Returns `202 { accepted }`, where accepted counts newly stored spans.
+ * The body is JSON sent as `text/plain`, which avoids a CORS preflight. Checks run cheapest first:
+ * size (413), schema (400), key (401), origin and kind for public keys (403), rate limit (429).
+ * - An Origin can be forged outside a browser, so that check limits honest browsers; it isn't
+ *   authentication.
+ * - Provenance comes from the key, never from the client.
+ * - Duplicate ids are skipped, so a stored span can't be overwritten.
  */
 export async function handleIngest(req: Request): Promise<Response> {
   const bytes = await readBodyBytes(req, MAX_BODY_BYTES);

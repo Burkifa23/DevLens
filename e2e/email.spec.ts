@@ -1,7 +1,6 @@
 /**
- * Email verification and password reset in a real browser. The dashboard runs with
- * EMAIL_OUTBOX_DIR, so each email is a JSON file in e2e/.email-outbox/; the tests open the link
- * from it, as a user would from their inbox.
+ * Email confirmation and password reset. Each email is a JSON file in e2e/.email-outbox/, and the
+ * tests open the link from it.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

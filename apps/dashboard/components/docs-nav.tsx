@@ -7,9 +7,7 @@ import { DOCS } from "@/lib/docs-nav";
 import { cn } from "cn";
 
 /**
- * The docs sidebar: every page in reading order, the current one marked (`aria-current`).
- * On phones it becomes a row of links that scrolls sideways above the page, so it never pushes
- * the content below the fold; the current page is scrolled into view in that row.
+ * The docs sidebar. On phones it is a row that scrolls sideways, so it never pushes content down.
  */
 export function DocsNav() {
   const pathname = usePathname();

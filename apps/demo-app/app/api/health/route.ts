@@ -5,15 +5,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * `GET /api/health` (Task 11): is the demo app running and can it reach its database?
- * Railway's deploy health check and the uptime monitor call it.
+ * Whether the demo app is running and can reach its database: 200 or 503.
  *
- * Runs `SELECT 1`: `200 { ok: true, db: "up" }` or `503 { ok: false, db: "down" }`.
- * The body never includes error text, versions or settings. A database error can contain the
- * host or user name, and this URL is public.
- *
- * Not wrapped in `withDevLens`, and `$queryRaw` isn't a model query, so the frequent health
- * pings never become DevLens spans.
+ * The body never includes error text, which could name the database host. Not traced, so health
+ * checks never become spans.
  */
 export async function GET() {
   try {

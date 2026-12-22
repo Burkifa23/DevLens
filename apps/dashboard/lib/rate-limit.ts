@@ -1,11 +1,7 @@
 /**
- * Per-project ingest rate limit: at most {@link SPANS_PER_MINUTE} spans per
- * project in each fixed 60-second window.
+ * Per-project ingest limit: {@link SPANS_PER_MINUTE} spans in each 60-second window.
  *
- * 600/minute is a conservative demo default, not a measured production capacity.
- *
- * Deliberate shortcut: in-memory, single instance only; move to Postgres/Redis if horizontally
- * scaled. (Two server instances would each allow 600, and a restart resets the counts.)
+ * In memory, so it holds for one instance only. Move it to Postgres or Redis before scaling out.
  */
 export const SPANS_PER_MINUTE = 600;
 const WINDOW_MS = 60_000;
@@ -14,14 +10,8 @@ const windows = new Map<string, { windowStart: number; count: number }>();
 let lastSweep = 0;
 
 /**
- * Records an attempt to ingest `count` spans for `projectId` and says whether
- * it fits in the current window. Duplicates count too: the limit is on work
- * the server is asked to do, not on rows that end up stored.
- *
- * A rejected batch is not added to the count, so a client that backs off
- * (the SDKs pause 60 s after a 429) can resume in the same window.
- *
- * `now` is a parameter so tests can move the clock.
+ * Whether `count` more spans fit in the current window. Duplicates count, because the limit is on
+ * work, not stored rows. A rejected batch doesn't count, so a client that backs off can resume.
  */
 export function allowSpans(projectId: string, count: number, now: number = Date.now()): boolean {
   sweepIdle(now);
@@ -38,10 +28,8 @@ export function allowSpans(projectId: string, count: number, now: number = Date.
 }
 
 /**
- * Agent read API limit (Task 12): at most {@link AGENT_REQUESTS_PER_MINUTE} requests per project
- * per fixed 60-second window, counted in a separate map so an agent stuck in a loop can never use
- * up the project's span-ingest budget (or the other way round). Same single-instance caveat as
- * above.
+ * Agent read limit. Counted apart from ingest, so an agent stuck in a loop can't use up the
+ * project's span budget.
  */
 export const AGENT_REQUESTS_PER_MINUTE = 60;
 const agentWindows = new Map<string, { windowStart: number; count: number }>();

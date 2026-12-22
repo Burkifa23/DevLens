@@ -1,8 +1,6 @@
 /**
- * Test-only page script for e2e/otlp.spec.ts, bundled with the real browser SDK by start.mts.
- * `register(email)` runs one tracked registration against the Python backend and resolves to the
- * HTTP status. The fetch is same-origin, so the SDK adds `traceparent` and Flask continues the
- * trace.
+ * Page script for e2e/otlp.spec.ts. `register(email)` runs one tracked registration against the
+ * Python backend.
  */
 import { init, track } from "../../../packages/sdk-browser/src/index.ts";
 

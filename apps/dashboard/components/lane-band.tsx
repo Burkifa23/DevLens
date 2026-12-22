@@ -19,13 +19,8 @@ export const LANE_LABEL: Record<Lane, string> = {
 export type LaneFlowNode = Node<{ lane: Lane }, "lane">;
 
 /**
- * One lane's background band with its label ("Browser", "Server", "Database"), drawn behind the
- * span nodes. It is a React Flow node so it pans and zooms with the graph, but it is not
- * interactive: no handles, not focusable, and pointer events pass through to the canvas.
- *
- * The label sticks to the canvas's left edge: when the graph is panned (a long trace, or one
- * opened on its root cause), it slides along its band instead of scrolling out of view, so you
- * always know which lane you are looking at.
+ * One lane's background and label. It is a React Flow node so that it pans and zooms with the
+ * graph, but it isn't interactive. The label sticks to the canvas's left edge while panning.
  */
 export function LaneBand({ data, positionAbsoluteX }: NodeProps<LaneFlowNode>) {
   const { x, zoom } = useViewport();
@@ -46,11 +41,7 @@ export function LaneBand({ data, positionAbsoluteX }: NodeProps<LaneFlowNode>) {
 /** How far lane bands reach past the first and last column, in pixels. */
 const LANE_PAD = 32;
 
-/**
- * One background band per lane (Browser, Server, Database), wide enough for `columns` columns.
- * Bands are React Flow nodes so they pan and zoom with the graph; they sit behind the spans
- * and let pointer events through. Shared by the explorer and the landing page preview.
- */
+/** One background band per lane, wide enough for `columns` columns. */
 export function laneBands(columns: number): LaneFlowNode[] {
   const width = Math.max(1, columns) * (NODE_WIDTH + COLUMN_GAP) - COLUMN_GAP + 2 * LANE_PAD;
   return LANES.map((lane, i) => ({
@@ -68,15 +59,10 @@ export function laneBands(columns: number): LaneFlowNode[] {
 }
 
 /**
- * Turns `toFlow`'s plain edges into what the graph draws:
- * - smooth right-angled edges; the failing path (`onPath`) red;
- * - a label only on edges that cross lanes. Those are the real hops (browser → server is the
- *   HTTP request, server → database is the query); same-lane edges are in-process calls, and
- *   their label would repeat the next hop's in a gap too narrow to read;
- * - during the first draw (`draw` set, see `propagation`) each line draws itself from its caller
- *   to the next step just before that step appears, and a failing line turns red as the failure
- *   comes back up; afterwards the failing path's dashes flow towards the failure (React Flow's
- *   built-in `animated`; the global reduced-motion rule stops both).
+ * Styles `toFlow`'s edges: the failing path is red, and only edges that cross lanes are labelled.
+ * Those are the real hops (an HTTP request or a query); same-lane edges are in-process calls.
+ *
+ * During the first draw (`draw` set) each line appears just before the step it leads to.
  */
 export function styleEdges(
   edges: Edge[],

@@ -1,11 +1,8 @@
 /**
- * OpenTelemetry end to end (OpenTelemetry ingest, Task 6): the DevLens browser SDK in front of a
- * Python backend that only knows OpenTelemetry. The browser's fetch carries `traceparent`, Flask's
- * OTel instrumentation continues it, and the Python spans arrive through /api/otlp/v1/traces: one
- * trace across Browser, Server and Database, with the real IntegrityError and the Python file.
+ * The browser SDK in front of a Python backend that only knows OpenTelemetry: one trace across
+ * both.
  *
- * Opt-in, because it needs Python 3.12+: run with DEVLENS_E2E_PYTHON=1 (the first run creates
- * e2e/fixtures/python-otel/.venv and installs its pinned requirements).
+ * Opt-in with DEVLENS_E2E_PYTHON=1, because it needs Python 3.12+.
  */
 import { expect, test } from "@playwright/test";
 import { loginToDashboard, state } from "./helpers";

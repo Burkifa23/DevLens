@@ -20,20 +20,12 @@ export const githubLoginEnabled = Boolean(
 );
 
 /**
- * Auth.js setup for the dashboard.
- *
- * - **Email + password** (`verifyCredentials`): bcrypt, one answer for any wrong email or
- *   password, and brute-force limits per email and per IP.
- * - **GitHub** (when configured): linked to a DevLens account only through GitHub's *verified*
- *   primary email; a new email gets a new account without a password. Joining an account whose
- *   email was never confirmed first removes its password and ends its sessions
- *   (`findOrCreateGitHubUser`), so nobody can sign up with someone else's address and wait.
- * - **Sessions** are signed JWT cookies (no session table) that last 7 days and are refreshed
- *   daily while in use. Each carries the user's `sessionVersion`, checked on every request, so
- *   "Log out everywhere" (which bumps it) ends every session on every device.
- *
- * `auth()` reads the session (server components, actions, `proxy.ts`); `signIn` / `signOut` are
- * called from server actions; `handlers` serve `/api/auth/*`.
+ * Auth.js setup: email and password, plus GitHub when configured.
+ * - GitHub accounts are matched only by GitHub's *verified* primary email. If that DevLens account
+ *   never confirmed its email, its password is removed and its sessions end, so nobody can sign up
+ *   with someone else's address and wait.
+ * - Sessions are JWT cookies carrying the user's `sessionVersion`, checked on every request, so
+ *   "Log out everywhere" can revoke them.
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // Seconds: a session lasts 7 days, and its cookie is re-issued at most once a day while in use.
@@ -69,9 +61,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return true;
     },
     /**
-     * On login, puts the DevLens user id and session version in the cookie (for GitHub, after
-     * finding or creating the account). On every later request, checks the version is still
-     * current; if not (log out everywhere, or a deleted user), returning null ends the session.
+     * On login, stores the user id and session version in the cookie. On later requests, returns
+     * null to end the session if that version is no longer current.
      */
     async jwt({ token, user, account }) {
       // `user` and `account` are only present at login; later requests only have the token.

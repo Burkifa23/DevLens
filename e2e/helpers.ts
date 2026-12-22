@@ -1,4 +1,4 @@
-/** Shared state and steps for the end-to-end specs (Task 11). */
+/** Shared state and steps for the end-to-end specs. */
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 
@@ -48,7 +48,7 @@ export async function openDuplicateRegistrationTrace(page: Page, email: string) 
   await registerOnDemo(page, email);
   await loginToDashboard(page);
   await page.goto(`${state.dashboard}/projects/${state.projectId}?errors=1`);
-  // Server spans arrive in the background too; the live list (Task 14) picks the trace up.
+  // Server spans arrive in the background too; the live list picks the trace up.
   await page
     .getByRole("table")
     .getByRole("link", { name: /Submit registration/ })

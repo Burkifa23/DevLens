@@ -13,13 +13,8 @@ function subscribeVisibility(onChange: () => void) {
 }
 
 /**
- * The trace list's "Live updates" toggle (Task 14). While on, it re-runs the server page every
- * {@link LIVE_INTERVAL_MS} with `router.refresh()`: the same query and filters as the URL, new
- * rows merged in by React without losing scroll position or the search box's contents.
- *
- * Polls only when `shouldPoll` says so: tab visible, first page, not paused. A hidden tab sends
- * nothing, so the database can sleep when nobody's looking. On "Older" pages the toggle isn't
- * shown.
+ * The trace list's "Live updates" toggle: re-runs the server page every {@link LIVE_INTERVAL_MS}. A
+ * hidden tab sends nothing, so the database can sleep when nobody is looking.
  */
 export function LiveRefresh({ firstPage }: { firstPage: boolean }) {
   const router = useRouter();

@@ -1,6 +1,6 @@
 /**
- * The public demo (UI redesign Task 6): the explorer on a bundled sample trace, with no login
- * and no database, so a visitor (or an examiner) can try DevLens straight away.
+ * The public demo: the explorer on a bundled sample trace, with no login
+ * and no database, so a visitor can try DevLens straight away.
  */
 import { expect, test } from "@playwright/test";
 import { state } from "./helpers";

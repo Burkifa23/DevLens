@@ -21,27 +21,12 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 }
 
 /**
- * `POST /api/otlp/v1/traces`: traces from any OpenTelemetry SDK (OpenTelemetry ingest, Task 4),
- * so a Python, Go, Java, .NET, Ruby or PHP backend can use DevLens with its normal OTel setup.
+ * `POST /api/otlp/v1/traces`: traces from any OpenTelemetry SDK.
  *
- * Checks run cheapest first, like `/api/ingest`:
- *
- * 1. Content-Type `application/json` or `application/x-protobuf`, and no compression or gzip,
- *    otherwise 415
- * 2. size: over 1 MiB, 413 (gzip bodies are measured again after decompression)
- * 3. `x-devlens-key`: missing or unknown, 401. A public key (`pk_…`) is 403: OTLP comes from
- *    servers, so only the secret key is accepted and every span is stored as `server-secret`.
- * 4. decode: a body that isn't an OTLP request, 400
- * 5. count the decoded spans: over a minute's budget (600) is 413, as it could never succeed;
- *    then the rate limit, shared with `/api/ingest` (600 spans per minute per project, counting
- *    every decoded span, even ones that will fail mapping): 429 with `Retry-After: 60`, which
- *    OTel exporters honour
- * 6. map (`mapOtlpRequest`, allowlist only), sanitize each span and insert; duplicates are
- *    skipped, as on `/api/ingest`.
- *
- * Success is 200 with an OTLP `ExportTraceServiceResponse` in the request's own format: empty
- * when every span was stored, `partialSuccess { rejectedSpans, errorMessage }` when some couldn't
- * be mapped without guessing. The OTel default batch of 512 spans fits under the 600 cap.
+ * Checks run cheapest first, like `/api/ingest`, and share its rate limit.
+ * - Public keys are refused: OTLP comes from servers.
+ * - More spans than a minute's budget gets a 413, because a retry could never succeed.
+ * - Spans that can't be mapped without guessing are reported in `partialSuccess`, not stored.
  */
 export async function handleOtlpIngest(req: Request): Promise<Response> {
   const contentType = (req.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
@@ -85,9 +70,7 @@ export async function handleOtlpIngest(req: Request): Promise<Response> {
     throw err;
   }
 
-  // Count every decoded span before any mapping work, so spans that will fail mapping still
-  // use the budget: otherwise a batch of unmappable spans would cost full mapping work each time
-  // while passing the limiter with a count of 0. Same rule as /api/ingest (attempted spans count).
+  // Count spans before mapping, so a batch of unmappable ones still uses up the budget.
   const decoded = request.resourceSpans.reduce((sum, r) => sum + r.spans.length, 0);
   // A batch bigger than a whole minute's budget would get 429 on every retry; say so once instead.
   if (decoded > SPANS_PER_MINUTE) {

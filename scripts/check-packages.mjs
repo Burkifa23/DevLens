@@ -1,18 +1,9 @@
 #!/usr/bin/env node
 /**
- * Proves the SDKs can be installed and used outside this repository, the way a real user would
- * get them from npm. Run with `pnpm check:packages` (it builds first).
+ * Proves the packages work outside this repository: packs them, installs the tarballs with npm in
+ * an empty project, imports each with plain Node, and starts the MCP server.
  *
- * 1. `pnpm pack` each publishable package into a temporary folder. Packing applies the same
- *    rewrites as publishing: `publishConfig` (exports → dist) and `workspace:*` → a real version.
- * 2. Creates an empty project in another temporary folder, outside the repo, and installs the
- *    three tarballs with plain npm, so nothing can resolve back into the workspace.
- * 3. Imports each package with plain Node (real ESM resolution, no bundler) and checks the
- *    public functions are there, then checks every tarball ships `.d.ts` types and no tests.
- * 4. Starts the MCP server the way an agent does (its `devlens-mcp` command, as `npx -y
- *    @devlenshq/mcp` would), completes the MCP handshake over stdin/stdout and lists its tools.
- *
- * Exits non-zero with a message on the first failure.
+ * Run with `pnpm check:packages`, which builds first.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";

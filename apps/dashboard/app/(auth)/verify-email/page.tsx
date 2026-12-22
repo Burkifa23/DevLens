@@ -10,10 +10,8 @@ import { confirmEmailAction } from "../actions";
 export const metadata: Metadata = { title: "Confirm email" };
 
 /**
- * /verify-email?token=…: the link from the confirm email. Opening it only checks the link
- * (`peekToken`); the "Confirm my email" button (a POST) confirms it, so mail scanners that open
- * links can't confirm an account on their own. It confirms the link's own account, not whoever
- * is logged in, and needs no login. `?confirmed=1` is where the button lands.
+ * /verify-email?token=…: opening it only checks the link, and the button confirms it, so mail
+ * scanners can't. It confirms the link's own account, not whoever is logged in.
  */
 export default async function VerifyEmailPage({
   searchParams,

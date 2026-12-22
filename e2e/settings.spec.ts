@@ -1,7 +1,6 @@
 /**
- * The second round of critique fixes, in a real browser: editable origins, replacing a lost
- * secret key, failures grouped by what broke, and the 404 written as a verdict. Uses its own
- * project, so the shared Demo project's origins (which other tests rely on) are never changed.
+ * Project settings, failure groups and the 404 page. Uses its own project, because other tests rely
+ * on the Demo project's origins.
  */
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";

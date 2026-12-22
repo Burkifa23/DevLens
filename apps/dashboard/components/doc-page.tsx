@@ -2,11 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { docNeighbours } from "@/lib/docs-nav";
 
-/**
- * One documentation page: the title and a one-paragraph lead, the body in the docs reading
- * style (`.docs-prose` in globals.css: a 70-character measure, spaced headings, styled code and
- * tables), then links to the previous and next page so the docs read front to back.
- */
+/** One documentation page: title, lead, body, then links to the previous and next page. */
 export function DocPage({
   href,
   title,

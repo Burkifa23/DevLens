@@ -188,7 +188,7 @@
     font-variant-numeric: tabular-nums;
   }
 }
-/* Task 14 motion. All of it is decoration: the content is usable before, during and without it. */
+/* Motion. All of it is decoration: the content is usable before, during and without it. */
 
 /* A trace row that arrived with a live refresh: a soft neutral flash that fades out (red stays for errors). */
 @keyframes devlens-row-new {
@@ -197,10 +197,8 @@
 .devlens-row-new { animation: devlens-row-new 2s ease-out; }
 
 /*
- * The docs reading style: a comfortable measure, clear heading steps with more space above than
- * below, and code, tables and lists that match the rest of the app. Plain CSS on element names
- * because the pages are hand-written TSX, not generated HTML. Headings and lists are styled only
- * as direct children, so components placed in the text (the backend picker) keep their own look.
+ * The docs reading style. Headings and lists are styled only as direct children, so components
+ * placed in the text keep their own look.
  */
 .docs-prose { display: grid; gap: 1rem; max-width: 38rem; /* about 68 characters of Geist at this size */ line-height: 1.7; }
 .docs-prose > h2 { margin-top: 1.75rem; font-size: 1.375rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }

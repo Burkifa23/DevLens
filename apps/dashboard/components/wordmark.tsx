@@ -2,11 +2,8 @@ import Link from "next/link";
 import { cn } from "cn";
 
 /**
- * The DevLens mark: a lens whose inside is a tiny trace graph. Three strokes step down from the
- * Browser lane to the Server lane to the Database lane, in those lanes' colours, ending in a dot
- * where the path stops, which is the explorer's picture of a request in miniature. It reuses the
- * kind tokens, so it follows light and dark mode, and it is decorative (`aria-hidden`): the text
- * "DevLens" beside it carries the name.
+ * The DevLens mark: a lens holding a tiny trace, one stroke per lane. Decorative; the text beside
+ * it carries the name.
  */
 export function LensMark({ className }: { className?: string }) {
   return (

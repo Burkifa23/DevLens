@@ -43,9 +43,7 @@ const mockFetchStatus = (status: number) => (respond = async () => new Response(
 const mockFetchReject = (err: Error) => (respond = async () => Promise.reject(err));
 
 /**
- * A fake cross-origin API that behaves like a browser's CORS check: a request
- * carrying `traceparent` fails with "Failed to fetch" unless the API's
- * preflight (Access-Control-Allow-Headers) allows it.
+ * A fake cross-origin API: a request carrying `traceparent` fails unless the preflight allows it.
  */
 const corsApi = (allowHeaders: string[]) =>
   (respond = async (url, call) => {
@@ -289,7 +287,7 @@ test("before init(), track is a pass-through: no header, nothing recorded", asyn
   expect(ingestCalls).toHaveLength(0);
 });
 
-test("every batch sent matches the ingest contract (Task 4's IngestBatchSchema)", async () => {
+test("every batch sent matches the ingest contract (IngestBatchSchema)", async () => {
   mockFetchStatus(500);
   await track("a", (f) => f("/x"));
   window.dispatchEvent(new ErrorEvent("error", { message: "boom" }));

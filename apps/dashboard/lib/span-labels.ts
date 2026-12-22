@@ -1,11 +1,8 @@
 /**
- * Short labels the explorer shows on nodes and edges: status chips ("409", "P2002"), edge
- * labels ("POST /api/register → 409") and what known Prisma codes mean.
+ * Short labels for nodes and edges: status chips, hop labels and what Prisma codes mean.
  *
- * Every label is built only from fields the span really has. The sanitizer keeps just
- * `method`, `path`, `httpStatus`, `model`, `operation` and `commitSha`, so those are the only
- * attributes read here. When the data isn't there, the label is `null`: the explorer shows
- * nothing rather than a guess, because a wrong label would send a developer to the wrong place.
+ * A label is `null` when the span lacks the data: a wrong label sends a developer to the wrong
+ * place.
  */
 import type { StoredSpan } from "@devlenshq/shared";
 
@@ -20,9 +17,8 @@ export const PRISMA_MEANINGS: Record<string, string> = {
 };
 
 /**
- * The Prisma error code at the start of an error message, or `null`.
- * The node SDK's `prismaMessage` stores Prisma errors as `"<code>: <reason>"` (there is no
- * separate code attribute), so the code is read back from that prefix.
+ * The Prisma code at the start of an error message, or null. The Node SDK stores Prisma errors as
+ * `"<code>: <reason>"`.
  */
 export function prismaCode(message: string | undefined): string | null {
   return message?.match(/^(P\d{4}):/)?.[1] ?? null;
@@ -41,10 +37,8 @@ export function statusChip(span: StoredSpan): string | null {
 }
 
 /**
- * The label on the edge that leads into `target`:
- * - a request (`method` and `path`): `"POST /api/register"`, plus `" → 409"` when a status exists;
- * - a query (`model` and `operation`): `"DemoUser.create"`, plus `" → P2002"` on a Prisma error;
- * - anything else: `null`, so the edge has no label.
+ * The label on the edge into `target`: `"POST /api/register → 409"` for a request,
+ * `"DemoUser.create → P2002"` for a query, null for anything else.
  */
 export function edgeLabel(target: StoredSpan): string | null {
   const { method, path, httpStatus, model, operation } = target.attributes;

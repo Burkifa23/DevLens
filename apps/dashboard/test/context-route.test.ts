@@ -17,7 +17,7 @@ const asUser = (id: string | null) =>
 const REPO = "https://github.com/team/DevLens";
 const traceId = registrationTrace[0].traceId;
 
-/** Stores spans the way ingest does (Task 4), so getTraceSpans (Task 8) can read them back. */
+/** Stores spans the way ingest does, so getTraceSpans can read them back. */
 async function seedSpans(projectId: string, spans: StoredSpan[]) {
   await prisma.span.createMany({
     data: spans.map(({ source, startTime, ...span }) => ({
@@ -60,7 +60,6 @@ const params = (projectId: string, trace: string) => ({
 });
 
 describe("context route", () => {
-  // The plan's Task 10 tests, with the helpers they assume.
   test("context route enforces ownership", async () => {
     const { userA, userB, ownedProject } = await setup();
     const projectA = ownedProject.id;

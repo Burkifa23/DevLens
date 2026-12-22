@@ -3,11 +3,7 @@ import { Button } from "@/components/ui/button";
 import { NavLink } from "@/components/nav-link";
 import { Wordmark } from "@/components/wordmark";
 
-/**
- * The header on every signed-in page: the wordmark on the left; "Projects", "Docs", the account
- * email and Log out on the right. One component, so the brand and the way out are always in the
- * same place (before, Log out existed only on the home page).
- */
+/** The header on every signed-in page. */
 export async function AppHeader() {
   const session = await auth();
 

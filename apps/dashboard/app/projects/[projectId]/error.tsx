@@ -5,9 +5,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 /**
- * Error state for the trace list (and the project's other pages): shown when
- * loading fails, for example if the database is unreachable. It never shows the
- * error's text, which could contain internal details.
+ * Shown when a project page fails to load. Never shows the error's text, which could contain
+ * internal details.
  */
 export default function ProjectError({
   reset,

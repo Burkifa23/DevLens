@@ -1,8 +1,4 @@
-/**
- * Single-use email link tokens (lib/email-tokens.ts): only a hash is stored, each works once
- * (even under two simultaneous uses), expires (24 h verify, 1 h reset), and a newer link
- * replaces older ones of the same purpose.
- */
+/** Link tokens: stored as a hash, single use, expiring, and replaced by newer ones. */
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@/lib/db";
 import { consumeToken, hashToken, issueToken, peekToken } from "@/lib/email-tokens";

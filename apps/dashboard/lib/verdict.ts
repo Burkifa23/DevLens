@@ -18,9 +18,8 @@ export type Verdict = {
 };
 
 /**
- * Builds the verdict for one trace from real span fields only, or null when nothing failed.
- * The root cause is the same span the graph frames (`failurePath`), so list, header and graph
- * agree.
+ * Where one trace broke, or null. The root cause is the graph's own (`failurePath`), so the list,
+ * header and graph agree.
  */
 export function verdictOf(spans: StoredSpan[]): Verdict | null {
   const cause = failurePath(spans).at(-1);

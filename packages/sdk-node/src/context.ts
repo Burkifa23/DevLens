@@ -7,9 +7,8 @@ import { setRepoRoot, sourceFromStack } from "./stack.ts";
 export type SpanContext = { traceId: string; spanId: string };
 
 /**
- * Remembers the current span across `await`s. Each `run()` gets its own
- * store, so two requests handled at the same time never see each other's
- * span — even though they share one Node thread.
+ * The current span, kept across `await`s. Each request has its own store, so concurrent requests
+ * never see each other's spans.
  */
 export const spanContext = new AsyncLocalStorage<SpanContext>();
 
@@ -68,9 +67,7 @@ export function startSpan(
     name,
     kind,
     startTime: new Date().toISOString(),
-    // performance.now() is a monotonic clock: unlike Date, it can't jump if the system clock
-    // changes, so durations stay correct. The wall-clock startTime is only for display and
-    // ordering.
+    // Unlike Date, performance.now() can't jump when the system clock changes.
     started: performance.now(),
   };
 }
@@ -116,22 +113,15 @@ export async function flush(): Promise<void> {
   await exporter?.flush();
 }
 
-/**
- * Internal: the message to record for a thrown value. Prisma errors
- * (`PrismaClient*`) are trimmed with {@link prismaMessage} wherever they are
- * caught (database, function or http span); other values keep their message.
- */
+/** The message to record for a thrown value. Prisma errors are trimmed by {@link prismaMessage}. */
 export function messageOf(err: unknown): string {
   if (err instanceof Error && err.name.startsWith("PrismaClient")) return prismaMessage(err);
   return err instanceof Error ? err.message : String(err);
 }
 
 /**
- * Internal: keeps only the Prisma error code and the final reason line.
- * Prisma messages can print the failing call with its arguments (user data),
- * a code excerpt and the absolute file path above the reason, e.g.
- * "Invalid `prisma.user.create()` invocation in /srv/app/…/registration.ts:12:36 …
- * Unique constraint failed on the constraint: `User_email_key`".
+ * Keeps only a Prisma error's code and final line. The lines above can print the failing call with
+ * its arguments, which are user data.
  */
 export function prismaMessage(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
@@ -158,12 +148,9 @@ export function safely(fn: () => void): void {
 }
 
 /**
- * Records `fn` as a `function` span, a child of the current span (or a new
- * trace when called outside a request). The span's `source` is the line that
- * called `span()`, taken from a real stack trace — never inferred.
- *
- * Returns exactly what `fn` returns and rethrows exactly what it throws; a
- * throw marks the span `error` even if the caller later handles it (e.g. as a 409).
+ * Records `fn` as a `function` span, a child of the current one. Its `source` is the line that
+ * called `span()`. A throw marks it `error`, even if the caller later handles it, and is rethrown
+ * unchanged.
  *
  * @example await span("RegistrationService.registerUser", () => registerUser(input))
  */

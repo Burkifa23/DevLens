@@ -8,12 +8,8 @@ const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 20;
 
 /**
- * `GET /api/v1/traces?errors=1&limit=N` (Task 12): the token's project's traces, newest first,
- * for AI agents (the MCP server's `list_failed_traces`).
- *
- * Auth is `Authorization: Bearer rt_…` only (see lib/agent-auth.ts): 401 without a valid token,
- * 429 over 60 requests/min. `limit` is 1–20, anything else falls back to 10. The body includes
- * `projectId` so the agent can build links to the dashboard's trace page.
+ * The newest traces in the read token's project, for the MCP server. Returns `projectId` so the
+ * agent can link to them.
  */
 export async function GET(req: Request) {
   const auth = await authorizeAgent(req);

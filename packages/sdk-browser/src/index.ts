@@ -1,8 +1,4 @@
-/**
- * `@devlenshq/sdk-browser` — records user actions, their `fetch` calls and
- * uncaught errors as `browser` spans, and sends them to the DevLens dashboard
- * with the public key. See packages/sdk-browser/README.md.
- */
+/** `@devlenshq/sdk-browser`: records user actions, their requests and uncaught errors. */
 import { formatTraceparent, newSpanId, newTraceId, type Span } from "@devlenshq/shared";
 import { createExporter, type BrowserExporter } from "./exporter.ts";
 
@@ -20,10 +16,8 @@ export interface InitOptions {
   /** The project's public `pk_` key. It can only submit `browser` spans from an allowed Origin. */
   publicKey: string;
   /**
-   * Exact cross-origin application API origins (e.g. `"https://api.example.com"`)
-   * that may receive the `traceparent` header. Same-origin requests always do.
-   * Each listed API must allow `traceparent` in its CORS preflight. This list is
-   * not the dashboard's ingest allowed-origins setting.
+   * Other origins that may receive `traceparent`, such as `"https://api.example.com"`. Each must
+   * allow that header in its CORS preflight. Your own origin always receives it.
    */
   traceOrigins?: string[];
 }
@@ -45,12 +39,8 @@ let traceOrigins = new Set<string>();
 let listening = false;
 
 /**
- * Sets up the browser SDK. Call once when the app loads (e.g. in a client
- * component). Also listens for uncaught errors and unhandled promise
- * rejections, recording each as a standalone root span named
- * `"uncaught error"` — not linked to any action, because the browser cannot
- * tell which action (if any) caused it. On `pagehide` it sends one last
- * batch of queued spans (best effort: closing a tab can still lose spans).
+ * Sets up the browser SDK. Call it once, when the app loads. Uncaught errors become traces of their
+ * own, because the browser can't tell which action caused them.
  */
 export function init(opts: InitOptions): void {
   exporter = createExporter({ endpoint: opts.endpoint, key: opts.publicKey });
@@ -80,19 +70,11 @@ export function init(opts: InitOptions): void {
 }
 
 /**
- * Records one user action as a root `browser` span and hands `fn` a traced
- * `fetch` for the requests that action makes.
+ * Records one user action as a root `browser` span, and hands `fn` a traced `fetch` for its
+ * requests.
  *
- * Each call to the supplied `fetch` becomes a child span named
- * `"fetch <METHOD> <path>"` (no query string) and, for same-origin or
- * `traceOrigins` destinations, sends `traceparent` with that child's id so the
- * server's spans join this trace. The context travels with this particular
- * `fetch` function, not in a global, so two overlapping actions can never
- * mix up their spans.
- *
- * Behaves exactly like the app's own code: returns what `fn` returns, rejects
- * with what it throws, and the supplied `fetch` resolves/rejects as `fetch`
- * does. The root is `error` if `fn` throws or any of its requests failed.
+ * The context travels with that `fetch`, not in a global, so overlapping actions can't mix up their
+ * spans. Results and errors pass through unchanged.
  *
  * @example
  * await track("Submit registration", (fetch) =>
@@ -185,11 +167,8 @@ async function fetchAsChild(
 }
 
 /**
- * Same-origin requests and approved `traceOrigins` get the header. Never for
- * `no-cors` (the browser would strip or reject it) and never for other
- * origins: `traceparent` is not CORS-safelisted, so it would trigger a
- * preflight that an unprepared API rejects, and it would leak trace ids to
- * third parties.
+ * Whether a request gets the header: same-origin and approved origins only. Elsewhere it would
+ * trigger a preflight that an unprepared API rejects, and leak trace ids to third parties.
  */
 function shouldPropagate(url: URL, mode: RequestMode | undefined): boolean {
   if (mode === "no-cors") return false;

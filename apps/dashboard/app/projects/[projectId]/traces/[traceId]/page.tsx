@@ -15,13 +15,10 @@ import { adjacentFailures, getTraceSpans } from "@/lib/traces";
 export const metadata: Metadata = { title: "Trace" };
 
 /**
- * /projects/[projectId]/traces/[traceId]: the trace explorer for one trace.
+ * The trace explorer for one trace. Someone else's project gives the same 404 as an unknown trace.
  *
- * Runs on the server: it checks the session and project ownership (someone else's project or
- * an unknown trace gives the same 404), loads the trace, and builds the inspector's GitHub
- * source links with the same `sourceUrl` helper the export uses. Links are built only for
- * `server-secret` spans, because anyone with the public key can claim any file and line.
- * "Newer failure" / "Older failure" link to the neighbouring failed traces (`adjacentFailures`).
+ * Source links are built here, and only for `server-secret` spans: anyone with the public key can
+ * claim any file and line.
  */
 export default async function TracePage({
   params,

@@ -43,15 +43,8 @@ const HOW_IT_WORKS = [
 ];
 
 /**
- * Home page. The hero says what DevLens does and shows it: the real explorer on a sample failing
- * trace (the same one as /demo), fully interactive, with its walk-through replaying on a loop
- * until the visitor clicks anything or presses Stop (never under reduced motion). Signed-out
- * visitors get two paths side by side: "Try the demo" (no account) and "Use it on your project"
- * (sign up). Signed-in users get a link to their projects instead. "Ask your agent" copies a setup
- * request for an AI agent.
- *
- * Below: how it works, the real setup for each stack (Connect your stack), and the MCP server
- * that lets an agent fetch failures itself (Hand it to your agent).
+ * Landing page: the hero with the real explorer on a sample trace, then setup for each stack and
+ * the MCP server. Signed-in users get a link to their projects instead of the sign-up buttons.
  */
 export default async function Home() {
   const session = await auth();
@@ -227,9 +220,8 @@ function ConnectYourStack({ origin }: { origin: string }) {
 }
 
 /**
- * "Hand it to your agent": the DevLens MCP server, with the one command that adds it to Claude
- * Code, and an example session on the demo trace using its real tools. The terminal is the one
- * dark surface on the page, in both themes, because that is what a terminal looks like.
+ * The MCP server, with the command that adds it to Claude Code and an example session on the demo
+ * trace.
  */
 function HandToAgent({ origin }: { origin: string }) {
   const command = claudeCodeCommand(origin, "<your rt_ read token>");
@@ -303,9 +295,8 @@ function HandToAgent({ origin }: { origin: string }) {
 }
 
 /**
- * The page's ending: the failing path arrives at its root cause (the red dashed line and the
- * filled tag, as in the graph above), then one clear next step, so a convinced visitor doesn't
- * have to scroll back to the top.
+ * The page's ending: the failing path arrives at its root cause, then the same calls to action as
+ * the hero.
  */
 function ClosingBand({ signedIn }: { signedIn: boolean }) {
   return (

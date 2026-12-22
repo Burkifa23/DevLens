@@ -16,13 +16,8 @@ import {
 import { cn } from "cn";
 
 /**
- * The landing page's "Connect your stack": pick a backend, see its real setup in three steps,
- * each with its own Copy (which always copies the whole step). The same steps as the dashboard's
- * Connect a backend picker, with placeholders where the project's keys go.
- *
- * The stacks are a real radio group (arrow keys move between them). Switching announces only
- * "Showing Python setup", not the whole panel. Long steps open folded, so the page reads as
- * "three short steps" before it reads as code.
+ * The landing page's "Connect your stack": the same steps as the dashboard's picker, with
+ * placeholders for the keys. Copy always copies the whole step, even when it is folded.
  */
 export function StackConnect({ origin }: { origin: string }) {
   const [backend, setBackend] = useState<BackendId>("nextjs");

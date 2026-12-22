@@ -7,9 +7,8 @@ import { Wordmark } from "@/components/wordmark";
 export const metadata: Metadata = { title: "Page not found" };
 
 /**
- * Shown for any unknown URL, and when a project or trace doesn't exist or isn't yours (the
- * pages call `notFound()` for both, so they never reveal which). It reads like a failed trace:
- * "Broke at /the/address · 404", then plain words and two ways on.
+ * Shown for unknown URLs, and for projects and traces that don't exist or belong to someone else,
+ * without saying which.
  */
 export default function NotFound() {
   return (

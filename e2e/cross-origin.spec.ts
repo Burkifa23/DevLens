@@ -1,8 +1,4 @@
-/**
- * Trace propagation across origins, in a real browser with real CORS (Task 11 Step 1b).
- * The page on :3102 runs the browser SDK with only http://localhost:3103 approved in traceOrigins.
- * Same-origin correlation is covered by debug-flow.spec.ts (the demo calls its own API).
- */
+/** Trace propagation with real CORS. The page on :3102 approves only http://localhost:3103. */
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { loginToDashboard, spansDelivered, state } from "./helpers";
 

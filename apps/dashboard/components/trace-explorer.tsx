@@ -73,27 +73,20 @@ function readShortcutsPref(): boolean {
 }
 
 /**
- * How the graph fits its canvas. The lane layout is always three lanes tall but grows wider
- * with every span, so "fit everything" on a long trace or a phone would shrink nodes until
- * their text is unreadable. `minZoom` stops the fit at three-quarter size (titles stay about
- * 11 px); beyond that you pan (or use the minimap). `maxZoom` 1 keeps a short trace at its real
- * size instead of blowing it up. The compact lane layout means a typical failing path fits a
- * desktop canvas at full size.
+ * How the graph fits its canvas. `minZoom` stops a long trace from shrinking until its text is
+ * unreadable; beyond that you pan. `maxZoom` keeps a short trace at its real size.
  */
 const FIT_VIEW = { padding: 0.12, minZoom: 0.75, maxZoom: 1 };
 
 /**
- * The landing page's fit: the whole failing path, root cause included, at whatever size fits
- * its narrower canvas. There it is a picture of the product, so seeing every step beats reading
- * each title at full size; a phone still pans (`showNode`) when even half size is too wide.
+ * The landing page's fit: the whole failing path, because seeing every step matters more there than
+ * reading each title at full size.
  */
 const LANDING_FIT_VIEW = { padding: 0.08, minZoom: 0.5, maxZoom: 1 };
 
 /**
- * Pans sideways so span `id` is in view without showing empty canvas past either end of the
- * graph: the node is centred when there is room, else the view stops at the graph's edge. So
- * the root cause (the last column) opens at the right edge with the path leading up to it
- * visible, instead of centred next to half a canvas of nothing. Zoom and vertical position stay.
+ * Pans sideways so span `id` is in view: centred when there is room, but never past the end of the
+ * graph. Zoom and vertical position stay.
  */
 function showNode(flow: ReactFlowInstance, id: string, canvasWidth: number, duration = 0): void {
   const node = flow.getNode(id);
@@ -112,13 +105,10 @@ function showNode(flow: ReactFlowInstance, id: string, canvasWidth: number, dura
 type ExportState = { status: "idle" | "pending" | "done" | "error"; message?: string };
 
 /**
- * Re-fits the graph whenever its container changes size. React Flow fits the view once, at
- * mount, and the canvas can still be narrow then (before the page layout settles), which left
- * the graph squashed against the left edge. Must render inside <ReactFlow> to use its instance.
+ * Re-fits the graph when its container changes size: React Flow fits only once, at mount, when the
+ * canvas can still be narrow. If the whole graph can't fit, it pans to `focusId` instead.
  *
- * When the whole graph doesn't fit (the fit stopped at `minZoom`, e.g. on a phone), it pans to
- * `focusId` instead, the root cause (`showNode`), so the page opens on the part that matters
- * rather than on whatever happens to sit in the middle.
+ * Must render inside <ReactFlow>.
  */
 function RefitOnResize({
   target,
@@ -203,30 +193,16 @@ const EXPORT_ERRORS: Record<number, string> = {
 };
 
 /**
- * The interactive trace explorer (plan Task 10): a React Flow graph and a timeline of one
- * trace, a side panel for the inspected span, and the AI context export.
+ * The interactive trace explorer: graph, timeline, inspector and AI export.
  *
- * - Graph: Task 9's `toFlow` lays it out. "Focus failing path" (on by default when something
- *   failed) shows only the root→failure chain. Double-click a node to collapse its children;
- *   big traces start with their successful branches collapsed (`defaultCollapsed`).
- * - Inspecting vs exporting are separate: a click shows a span's details in the side panel
- *   (the root cause is shown first) and never changes the export. Shift-click picks spans for
- *   a custom export; the Copy button then names what it copies ("Copy 2 spans for AI"). The
- *   graph and the timeline share both.
- * - Export: "Copy … for AI" and "Download JSON" both fetch the authenticated context
- *   endpoint (`contextUrl`) with the picked spans (none: the server's default) and use its
- *   JSON unchanged. The
- *   browser never builds the export itself: one server builder means one place enforcing
- *   ownership, sanitizing and source-link rules. A failed request shows an error and copies
- *   nothing, so stale context is never handed to an agent.
+ * A click only inspects a span; shift-click picks it for a custom export. The export always comes
+ * from the server (`contextUrl`), the one place that enforces ownership, sanitizing and link rules.
  *
  * @param spans all spans of one trace the server has already authorized
  * @param sourceLinks span id → GitHub URL, built and validated on the server
- * @param contextUrl this trace's `/api/projects/:projectId/traces/:traceId/context` URL
- * @param autoplay the landing page: replay the walk-through on a loop, stopping (for good) at the
- *   first interaction or the Stop button; never under reduced motion (WCAG 2.2.2)
- * @param demo the public `/demo` sample: no export (there is no stored trace to export and no
- *   session), just a sign-up link in its place. `contextUrl` is unused.
+ * @param contextUrl the trace's context endpoint (unused in `demo`)
+ * @param autoplay the landing page: loop the walk-through until the first interaction
+ * @param demo the public sample: a sign-up link instead of the export
  */
 export function TraceExplorer({
   spans,
@@ -287,9 +263,8 @@ export function TraceExplorer({
   const [looping, setLooping] = useState(false);
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
   const [helpOpen, setHelpOpen] = useState(false);
-  // The first draw (`propagation`): the request goes down, the failure comes back up. The landing
-  // page tells it at the "hero" pace (1.6 s); the dashboard at twice that, and only the first time
-  // a trace is opened in this browser session, so opening trace after trace never waits on it.
+  // The first draw. The dashboard plays it only the first time a trace is opened in a browser
+  // session, so opening one trace after another never waits on it.
   const drawPlan = useMemo(
     () =>
       propagation(
@@ -320,9 +295,7 @@ export function TraceExplorer({
   // The React Flow instance, so arrow-key navigation can pan the graph from outside <ReactFlow>.
   const flowRef = useRef<ReactFlowInstance | null>(null);
 
-  // Replay: one timer per step. The cleanup clears it whenever the step changes, Replay stops,
-  // the mode changes or the explorer unmounts, so a timer can never fire on stale state. When
-  // looping, it rests on the root cause a little longer, then starts again from step 1.
+  // Replay: one timer per step, cleared on every change so it can't fire on stale state.
   useEffect(() => {
     if (!playing) return;
     const next = nextReplayStep(stepIndex, steps.length, looping);
@@ -468,9 +441,8 @@ export function TraceExplorer({
   const spanById = useMemo(() => new Map(spans.map((s) => [s.id, s])), [spans]);
 
   /**
-   * Arrow keys on a node: move focus to the neighbouring node in the lane layout and pan so it
-   * is in view (`showNode`). The pan is ours (instantly, at the current zoom) because the browser's
-   * own scroll-into-view can't move a React Flow viewport, and the node could end up off-screen.
+   * Arrow keys on a node: focus its neighbour and pan it into view, which the browser's own
+   * scrolling can't do in a React Flow viewport.
    */
   function move(fromId: string, key: ArrowKey) {
     const to = neighbour(flow.nodes, fromId, key);
@@ -576,10 +548,9 @@ export function TraceExplorer({
       goToStep(stepIndex + (action === "next" ? 1 : -1));
     };
   });
-  // WCAG 2.1.4: the single-key shortcuts can be switched off in the guide (remembered in this
-  // browser), and only act where they belong (shortcutInScope). The saved choice is read in the
-  // initializer: the switch only renders once the guide is opened (it starts closed), so the
-  // server's render and the first client render can't disagree about it.
+  // WCAG 2.1.4: single-key shortcuts can be switched off. Reading the saved choice in the
+  // initializer is safe because the switch renders only once the guide is opened, never on the
+  // server.
   const rootRef = useRef<HTMLDivElement>(null);
   const [shortcutsOn, setShortcutsOn] = useState(readShortcutsPref);
   const shortcutsOnRef = useRef(shortcutsOn); // read by the keydown listener, which is added once
@@ -803,9 +774,7 @@ export function TraceExplorer({
               id="panel-graph"
               role="tabpanel"
               aria-labelledby="tab-graph"
-              // 28rem: the three lanes at the minimum zoom, with room around them. The landing page
-              // on a phone: just the lanes (408 px at three-quarter size), no empty grid above
-              // them.
+              // Tall enough for the three lanes at the minimum zoom.
               className={cn(
                 "relative overflow-hidden rounded-lg border [color-scheme:light_dark]",
                 story && narrow ? "h-[20rem]" : "h-[28rem]",
@@ -867,9 +836,8 @@ export function TraceExplorer({
                   nodesFocusable={false}
                   edgesFocusable={false}
                   zoomOnDoubleClick={false}
-                  // React Flow gives unselectable nodes `pointer-events: none` unless a click
-                  // handler exists. The node's own <button> handles clicks (and keyboard), so
-                  // this empty handler only keeps pointer events switched on.
+                  // React Flow turns off pointer events on unselectable nodes unless a click
+                  // handler exists. The node's own <button> handles the click.
                   onNodeClick={() => {}}
                   // The attribution badge is allowed off for this non-commercial project (MIT
                   // licence).
@@ -884,9 +852,8 @@ export function TraceExplorer({
                   {!story && <Controls showInteractive={false} />}
                   {flow.nodes.length >= 12 && (
                     <MiniMap
-                      // Hidden on phones, where it would cover most of the graph. Top right,
-                      // because the failure usually ends bottom right (last column, Database lane)
-                      // and browser spans come first, so the top-right corner is the emptiest.
+                      // Top right is the emptiest corner. Hidden on phones, where it would cover
+                      // the graph.
                       position="top-right"
                       // Small: the lane canvas is short, and a big minimap would hide nodes.
                       style={{ width: 120, height: 80 }}

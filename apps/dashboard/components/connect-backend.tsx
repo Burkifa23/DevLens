@@ -14,19 +14,11 @@ import {
 import { cn } from "cn";
 
 /**
- * "Connect a backend": choose your stack, get the exact install line, environment variables and
- * run command for it, with this dashboard's address and the project's keys filled in.
+ * "Connect a backend": pick a stack and get its exact setup, with this dashboard's address and the
+ * project's keys filled in.
  *
- * Next.js uses the DevLens SDKs; every other stack uses its language's official OpenTelemetry
- * tooling, and most of them need no code changes (Go and Ruby need a few lines). The secret key
- * is filled in only when it is known (right after creating the project); otherwise a placeholder
- * says where it goes.
- *
- * "Set up with your agent" copies the same steps as a prompt (`agentSetupPromptFor`), so a coding
- * agent can make the changes; the secret key stays out of it.
- *
- * The choice is a real radio group (visually a grid of logos), so arrow keys move between stacks
- * and screen readers announce "Python, radio button, 2 of 8".
+ * The secret key appears only right after the project is created, and never in the prompt that "Set
+ * up with your agent" copies.
  */
 export function ConnectBackend({
   keys,

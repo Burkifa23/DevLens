@@ -6,9 +6,8 @@ import { Button } from "@/components/ui/button";
 import { rotateSecretKeyAction } from "../../actions";
 
 /**
- * "Replace secret key" for a lost or leaked key. Two steps, without a browser dialog: the first
- * click says what will happen (the old key stops working at once, so every server using it must
- * be updated), the second does it. The new key is then shown once, to copy.
+ * "Replace secret key". Two steps, because the old key stops working at once. The new key is shown
+ * once.
  */
 export function SecretKeyRotate({ projectId }: { projectId: string }) {
   const [step, setStep] = useState<"idle" | "confirm">("idle");

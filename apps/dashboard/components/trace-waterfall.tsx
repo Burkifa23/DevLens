@@ -9,14 +9,8 @@ import { formatDuration, KIND_STYLE } from "@/components/span-node";
 import { cn } from "cn";
 
 /**
- * The Timeline tab: one row per span (from `toWaterfall`), indented by depth, with a bar
- * showing when the span ran and for how long, relative to the whole trace (as in Jaeger or
- * Grafana Tempo).
- *
- * A time axis on top gives the bars a scale (round ticks from `timeTicks`), and each row shows
- * its duration. Bars use the span-kind accent; the root cause's bar is the one red bar (where
- * it broke), and failed spans carry a red icon. Each row is a button that
- * inspects the span (shift-click picks it for export), shared with the graph.
+ * The Timeline tab: one row per span, indented by depth, with a bar for when it ran within the
+ * trace. Selection is shared with the graph.
  */
 export function TraceWaterfall({
   spans,

@@ -47,7 +47,7 @@ model EmailToken {
   @@index([userId, purpose])
 }
 
-/// One monitored application. The secret key is stored only as a SHA-256 hash (Task 3).
+/// One monitored application. The secret key is stored only as a SHA-256 hash.
 model Project {
   id             String   @id @default(cuid())
   name           String
@@ -55,7 +55,7 @@ model Project {
   owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   publicKey      String   @unique
   secretKeyHash  String   @unique
-  /// SHA-256 of the project's read-only agent token (rt_…), or null if none was created. Task 12.
+  /// SHA-256 of the project's read-only agent token (rt_…), or null if none was created.
   readTokenHash  String?  @unique
   allowedOrigins String[]
   repoUrl        String?

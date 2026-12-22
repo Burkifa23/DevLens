@@ -17,10 +17,8 @@ const display = Schibsted_Grotesk({
 const DESCRIPTION =
   "Trace a failure from the browser click to the database query, and hand the evidence to your AI agent.";
 
-// metadataBase makes every canonical and preview-image URL absolute on APP_URL
-// (https://devlenshq.dev in production). The preview image itself is app/opengraph-image.tsx.
-// Canonical URLs are set per public page, never here: a layout's canonical would be inherited by
-// every page below it and point them all at one address.
+// Makes canonical and preview-image URLs absolute. Canonicals are set per page, never here: every
+// page below would inherit a layout's.
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl("/")),
   title: { default: "DevLens", template: "%s · DevLens" },

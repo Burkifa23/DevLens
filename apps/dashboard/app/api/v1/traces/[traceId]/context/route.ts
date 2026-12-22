@@ -9,14 +9,10 @@ export const runtime = "nodejs";
 const TRACE_ID = /^[0-9a-f]{32}$/;
 
 /**
- * `GET /api/v1/traces/:traceId/context?format=json|markdown&spans=…` (Task 12): the same AI context
- * as the dashboard's session route, for AI agents (the MCP server's `get_trace_context`).
+ * The same AI context as the dashboard's session route, for agents holding a read token.
  *
- * Checks, in order: read token (401) → rate limit (429) → the trace exists *in the token's project*
- * (404, the same answer for another project's real trace as for a made-up id) → `spans`/`format`
- * via the shared `parseContextQuery` (400). Body, headers and status codes otherwise match the
- * session route exactly, because both return `contextResponse(buildContext(...))`. One addition:
- * an `X-DevLens-Trace-Path` header with the trace's dashboard path, for agent links (MCP).
+ * Another project's trace gets the same 404 as a made-up id. Adds an `X-DevLens-Trace-Path` header
+ * so the MCP server can link to the trace.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ traceId: string }> }) {
   const auth = await authorizeAgent(req);
@@ -38,10 +34,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ traceId:
     buildContext(spans, query.selectedIds, project.repoUrl),
     query.format,
   );
-  // Where this trace lives in the dashboard, so the agent can link the user to the graph. A header,
-  // not a body field, so the body stays identical to the dashboard's own export. A path, not a URL:
-  // behind a proxy this server can't be sure of its public address; the MCP server prefixes
-  // DEVLENS_URL.
+  // A header, so the body stays identical to the dashboard's export. A path, because behind a proxy
+  // this server can't be sure of its public address.
   res.headers.set("X-DevLens-Trace-Path", `/projects/${auth.projectId}/traces/${traceId}`);
   return res;
 }

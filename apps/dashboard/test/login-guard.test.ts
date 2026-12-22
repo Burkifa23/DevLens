@@ -121,7 +121,7 @@ test("True-Client-IP isn't trusted: only Cloudflare Enterprise sets it, so elsew
   ).toBe("198.51.100.1");
 });
 
-test("sign-up: 30 per network per window, so a shared campus network still fits a class", () => {
+test("sign-up: 30 per network per window, so a shared office network still fits a team", () => {
   expect(SIGNUPS_PER_IP).toBe(30);
 });
 

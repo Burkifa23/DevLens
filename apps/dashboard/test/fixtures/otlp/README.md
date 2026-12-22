@@ -4,32 +4,17 @@ Real OTLP/protobuf requests used by `test/otlp-fixtures.test.ts`. Each was recor
 
 ## How they were recorded
 
-1. Start the capture server: `node scripts/otlp-capture.mjs <lang>.bin`. It listens on `127.0.0.1:4318` and appends each request.
-2. Start the app with these settings:
-   - `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`
-   - `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`
-   - `OTEL_BSP_SCHEDULE_DELAY=500`
-   - `OTEL_RESOURCE_ATTRIBUTES=devlens.repo_root=<app dir>`
-3. Send `POST /api/register` twice, then stop the app normally so the SDK flushes. A `kill -9` loses the last batch.
-4. **Anonymised afterwards.** The recording was decoded, its strings rewritten, and re-encoded with the vendored descriptor:
-   - the app folder became `/srv/app`;
-   - the machine's host name became `build-host`;
-   - the local user became `demo`.
+1. Start the capture server: `node scripts/otlp-capture.mjs <lang>.bin`.
+2. Start the app with `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`, `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` and `OTEL_RESOURCE_ATTRIBUTES=devlens.repo_root=<app dir>`.
+3. Send `POST /api/register` twice, then stop the app normally so it sends its last batch.
 
-   Nothing else was changed.
+The app folder, host name and user name were then replaced with `/srv/app`, `build-host` and `demo`. Nothing else was changed.
 
-## What they taught us
+## Version notes
 
-Each of these is now a unit test in `otlp-map.test.ts` or `otlp-stack.test.ts`:
-
-- **SQL values in error messages.** SQLAlchemy appends `[SQL: …]` and `[parameters: ('a@b.c',)]` lines, so only the first line is kept. H2 and MySQL put values in quotes on that first line, so quoted literals are hidden in SQL errors.
-- **Pseudo-file frames.** Python stacks contain `<string>` and `<sqlalchemy generated … wrapper>` frames, which are skipped.
-- **`db.operation` with extra text.** SQLAlchemy sets it to `INSERT app.db` and records no table. The keyword and the table are read instead; the statement is never kept.
-- **`file://` frames.** Node ES modules print `file:///…` URLs, which are decoded to paths.
-- **Node ES modules on Node 26.** `--import …/register` recorded no HTTP spans, so the Node fixture runs as CommonJS (`--require`).
-- **SQLAlchemy 2.1.** `opentelemetry-instrumentation-sqlalchemy` 0.66b3 recorded no database spans with SQLAlchemy 2.1, so the fixture uses 2.0.
-
-There is no Go fixture: there was no Go toolchain on the recording machine. Go's stack format is covered by `otlp-stack.test.ts`.
+- SQLAlchemy is 2.0 because `opentelemetry-instrumentation-sqlalchemy` 0.66b3 recorded no database spans with 2.1.
+- The Node app is CommonJS because `--import …/register` recorded no HTTP spans on Node 26.
+- There is no Go recording. Go's stack format is covered by `otlp-stack.test.ts`.
 
 ## python.bin
 

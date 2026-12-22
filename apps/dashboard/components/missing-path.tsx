@@ -3,9 +3,7 @@
 import { usePathname } from "next/navigation";
 
 /**
- * The 404 page's verdict, in the same form as a failed trace's ("Broke at DemoUser.create ·
- * P2002 · …"): here it is the address that broke. Client-side only because the not-found page
- * doesn't receive the URL; it shows the visitor's own address back, nothing more.
+ * The address that wasn't found. Client-side because the not-found page doesn't receive the URL.
  */
 export function MissingPath() {
   const path = usePathname();

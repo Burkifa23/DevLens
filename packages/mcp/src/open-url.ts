@@ -1,8 +1,6 @@
 /**
- * Opens a URL in the user's default browser, for the `open_trace_in_browser` tool (agent links).
- *
- * Uses the platform's own opener, run with execFile (no shell, so nothing in the URL is ever
- * interpreted as a command). Its output is captured, never inherited: stdout is the MCP channel.
+ * Opens a URL in the default browser. Uses execFile, so no shell can interpret the URL, and
+ * captures output, because stdout is the MCP channel.
  */
 import { execFile } from "node:child_process";
 

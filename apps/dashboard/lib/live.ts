@@ -1,25 +1,21 @@
 /**
- * Pure rules behind the live trace list and the graph draw-in (Task 14). Kept free of React so
- * they can be unit-tested; the components in components/live-refresh.tsx, trace-table.tsx and
- * span-node.tsx apply them.
+ * Rules behind the live trace list and the graph's first draw, free of React so they can be tested.
  */
 
-/** How often the trace list refreshes while live. Polling, not push: see README "Live updates". */
+/** How often the trace list refreshes while live. */
 export const LIVE_INTERVAL_MS = 3000;
 
 /**
- * Refresh only when someone can see the result: the tab is visible, it's the first page (an
- * "Older" page never gains new rows) and the user hasn't paused it. A hidden tab makes no
- * requests, so Neon can scale to zero when nobody's watching.
+ * Refresh only when someone can see the result: the tab is visible, it is the first page and
+ * updates aren't paused.
  */
 export function shouldPoll(s: { visible: boolean; firstPage: boolean; paused: boolean }): boolean {
   return s.visible && s.firstPage && !s.paused;
 }
 
 /**
- * The trace ids to highlight: those in `current` that weren't in `previous`.
- * `previous === null` means the first render, which highlights nothing, otherwise every row
- * would flash when the page opens.
+ * The trace ids to highlight as new. `previous === null` is the first render, which highlights
+ * nothing.
  */
 export function newTraceIds(previous: string[] | null, current: string[]): Set<string> {
   if (previous === null) return new Set();
@@ -58,15 +54,11 @@ export type Propagation = {
 };
 
 /**
- * The graph's first draw, told as what happened: the request goes down (each step appears after
- * the one that called it, its line drawing in just before it), then the failure comes back up
- * (the root cause turns red, then each step on the failing path, back to the click). That is how
- * errors bubble, so the animation explains "root cause" before anyone reads a word.
+ * Timings for the graph's first draw: the request goes down step by step, then the failure turns
+ * red from the root cause back up to the click, the way errors bubble.
  *
- * `depths` gives each span's depth in the call tree; `path` is the failing path from the click
- * to the root cause (empty for a successful trace, which only draws forward). The landing page
- * uses the "hero" pace (1.6 s for the demo); the dashboard "dashboard" (0.8 s). A deep trace
- * shortens its steps to fit the same time.
+ * `path` is the failing path, or empty for a successful trace. Deep traces shorten each step to fit
+ * the same total time.
  */
 export function propagation(
   depths: Map<string, number>,

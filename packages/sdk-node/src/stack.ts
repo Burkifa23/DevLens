@@ -20,13 +20,9 @@ const NODE_MODULES = /[\\/]node_modules[\\/]/;
 const SDK_SOURCE = /[\\/]sdk-node[\\/](?:src|dist)[\\/](?![^\\/]*\.test\.[cm]?[jt]sx?$)/;
 
 /**
- * Finds the source map Node registered for a stack frame's file, trying each
- * spelling Node may have used as the cache key (the path or its `file://` URL,
- * with brackets percent-encoded). This is the same lookup Next.js does in
- * `patch-error-inspect.js`.
+ * Finds the source map Node registered for a frame's file, trying each spelling Node may have used.
  *
- * A `?query` (Turbopack's hot-reloaded modules use `<chunk URL>?<module id>`)
- * is kept: such a module was eval'd with its *own* inline map, and the chunk
+ * A `?query` is kept: Turbopack evals hot-reloaded modules with their own inline map, and the chunk
  * file's map would give the wrong line.
  */
 function sourceMapOf(file: string): SourceMap | undefined {
@@ -46,14 +42,10 @@ function sourceMapOf(file: string): SourceMap | undefined {
 }
 
 /**
- * Translates a compiled position to its original file and line through the
- * source map Node holds for that file. Node only keeps maps when source maps
- * are enabled (`NODE_OPTIONS=--enable-source-maps`).
+ * Translates a compiled position to its original file and line. Needs `--enable-source-maps`.
  *
- * Returns `undefined` when there is no map (plain Node already printed the
- * original `.ts` frame, or maps are off) and `null` when the file has a map
- * but this position has no original source (bundler glue): such a frame is
- * skipped rather than reported as compiled output.
+ * `undefined` means the file has no map, so the frame is used as it is. `null` means it has a map
+ * but this position has no original source (bundler glue), so the frame is skipped.
  */
 function originalPosition(
   file: string,
@@ -72,19 +64,11 @@ function originalPosition(
 }
 
 /**
- * Finds the application source location in a V8 stack trace.
+ * Finds the first frame of a stack trace that is in the app's own code, relative to `repoRoot`, or
+ * `undefined`. Never guesses.
  *
- * Each frame is first translated through its source map, if Node has one for
- * that file. Inside Next.js this is required: Next 16 replaces
- * `Error.prepareStackTrace`, so `err.stack` names compiled `.next/` chunks even
- * with `--enable-source-maps`. In plain Node the frames are already original
- * `.ts` paths and have no map of their own, so they are used as they are.
- *
- * Returns the first frame that is inside `repoRoot` and is not Node internals
- * (`node:`), a dependency (`node_modules`) or the SDK itself, as a path
- * relative to `repoRoot` with `/` separators (on Windows too). Returns
- * `undefined` when no such frame exists: DevLens never guesses a location,
- * and absolute paths would reveal the server's folder layout.
+ * Frames go through source maps first: Next 16 replaces `Error.prepareStackTrace`, so its stacks
+ * name compiled chunks even with `--enable-source-maps`.
  */
 export function sourceFromStack(
   stack: string | undefined,

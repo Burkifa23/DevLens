@@ -1,13 +1,9 @@
 /**
- * Trace graph transforms (plan Task 9): turn a flat list of stored spans into the shapes the
- * explorer draws, namely the failing path, a React Flow graph and a waterfall timeline.
+ * Turns a flat list of spans into the failing path, the graph and the timeline. Pure functions,
+ * safe to import in client components.
  *
- * Everything here is a pure function of `StoredSpan[]`: no database, no React, no fetch. That
- * keeps it easy to unit-test, and lets the client explorer (Task 10) import it safely.
- *
- * Parent links (`parentSpanId`) are claims sent by SDKs, and a browser key can send anything.
- * So every traversal here guards against a missing parent (the span becomes a root, flagged
- * as an orphan) and against cycles (the loop is cut, so nothing can hang the page).
+ * Parent links are untrusted, so every traversal handles missing parents (drawn as orphans) and
+ * cycles (cut).
  */
 import type { Edge, Node } from "@xyflow/react";
 import type { SpanKind, StoredSpan } from "@devlenshq/shared";
@@ -40,15 +36,10 @@ const COLLAPSE_THRESHOLD = 50;
 const MIN_BAR_PCT = 0.5;
 
 /**
- * Data carried by each React Flow node; `span-node.tsx` (Task 10) renders it.
- * - `orphan`: the span names a parent that can't be used (missing from this trace, for example
- *   because the browser batch was lost, or part of a parent cycle), so it is drawn as a root
- *   with a dashed border instead of being dropped.
- * - `onFailurePath`: the span is on the root→error chain, so it is highlighted red.
- * - `hiddenChildren`: number of descendants hidden by collapsing, shown as a "+N" badge.
- * - `lane` / `column`: where the node sits in the lane layout (see `toFlow`).
- * - `offsetPct` / `widthPct`: the span's start and length as percentages of the whole trace,
- *   for the node's timing bar (the same numbers as its Timeline row).
+ * Data carried by each graph node.
+ * - `orphan`: its parent is missing or part of a cycle, so it is drawn as a root.
+ * - `hiddenChildren`: how many descendants are collapsed under it.
+ * - `offsetPct` / `widthPct`: when it ran, as percentages of the whole trace.
  */
 export type SpanNodeData = {
   span: StoredSpan;
@@ -79,15 +70,9 @@ const startOf = (span: StoredSpan) => Date.parse(span.startTime);
 const byStart = (a: StoredSpan, b: StoredSpan) => startOf(a) - startOf(b);
 
 /**
- * How deep each span sits in the trace tree: 0 for a root, 1 for its children, and so on.
+ * How deep each span sits in the tree: 0 for a root. A missing parent or a cycle makes a root.
  *
- * A span is a root when it has no parent, when its parent is missing from `spans`, or when
- * following its parents runs into a loop (the loop is cut at the last span reached).
- * Every other span is exactly one deeper than its parent, so the depths always describe a
- * proper tree. Iterative with memoization: each span is walked once, so even long or
- * malformed chains cost O(n) and can't overflow the stack.
- *
- * Exported because `buildContext` (lib/context.ts) ranks errors and orders export paths by it.
+ * Iterative and memoized, so long or malformed chains stay O(n) and can't overflow the stack.
  */
 export function spanDepths(spans: StoredSpan[]): Map<string, number> {
   const byId = new Map(spans.map((s) => [s.id, s]));
@@ -159,13 +144,10 @@ function deepestFirst(spans: StoredSpan[], depths: Map<string, number>): StoredS
 }
 
 /**
- * The span a trace is named after: a span with no parent, earliest first (ties by id).
- * Falls back to the earliest span when every span claims a parent (e.g. a server-only
- * trace whose browser spans were never sent).
+ * The span a trace is named after: the earliest one without a parent, else the earliest.
  *
- * Why not simply "the earliest span"? A browser root and its first fetch usually start
- * in the same millisecond, so start time alone can name the trace after the child.
- * `listTraces` (lib/traces.ts) applies the same rule in SQL for the trace list.
+ * Not simply the earliest: a browser action and its first fetch often start in the same
+ * millisecond. `listTraces` applies the same rule in SQL.
  */
 export function traceRoot(spans: StoredSpan[]): StoredSpan {
   const parentless = spans.filter((s) => s.parentSpanId === undefined);
@@ -177,15 +159,10 @@ export function traceRoot(spans: StoredSpan[]): StoredSpan {
 }
 
 /**
- * Returns the chain from the root down to the failure: root first, ending at the deepest span
- * with `status: "error"` (ties go to the earliest `startTime`). Returns `[]` when nothing failed.
+ * The chain from the root to the deepest failed span, or `[]` when nothing failed.
  *
- * Why the deepest error: an error usually bubbles up (database → function → fetch → click),
- * and the deepest one is closest to where it started. It is a place to start looking, not
- * proof of the root cause.
- *
- * Parent links come from untrusted clients and could form a cycle, so the walk up the tree
- * tracks visited ids and stops on a repeat.
+ * Errors bubble up, so the deepest one is closest to where the problem started. It is a place to
+ * start looking, not proof.
  */
 export function failurePath(spans: StoredSpan[]): StoredSpan[] {
   const depths = spanDepths(spans);
@@ -217,9 +194,8 @@ export function failurePath(spans: StoredSpan[]): StoredSpan[] {
 }
 
 /**
- * Which spans start collapsed, so big traces stay readable and fast to render.
- * Empty when `spans.length <= 50`. Otherwise it holds the id of every span that has children
- * and has no error anywhere in its subtree, so the failing branch always stays visible.
+ * Which spans start collapsed in a trace of more than 50: every parent with no error beneath it, so
+ * the failing branch stays visible.
  */
 export function defaultCollapsed(spans: StoredSpan[]): Set<string> {
   const collapsed = new Set<string>();
@@ -240,9 +216,7 @@ export function defaultCollapsed(spans: StoredSpan[]): Set<string> {
 }
 
 /**
- * Where each span's bar sits on the trace's time axis, as percentages: offset from the earliest
- * span, and width (at least 0.5, so 0 ms spans stay visible). Shared by the graph's timing bars
- * and the Timeline rows so the two views always agree.
+ * Each span's bar, as percentages of the trace. Shared by the graph and the timeline so they agree.
  */
 function timing(
   spans: StoredSpan[],
@@ -257,25 +231,11 @@ function timing(
 }
 
 /**
- * Converts spans into React Flow nodes and edges in the lane layout:
- *
- * - Row: the span's lane (`laneOf`), Browser on top, then Server, then Database.
- * - Column: spans are placed in tree order (parent before children, children by start time),
- *   counting only the visible ones. A span in the same lane as its parent goes one column to
- *   its right; a span in another lane (the request below its fetch, the query below its
- *   function) goes straight under or over its parent, in the same column, when that lane has
- *   room there. Within a lane every span still gets its own column, so nodes never overlap, and
- *   a typical failing path (click → fetch → request → function → query) takes 3 columns instead
- *   of 5: it fits a desktop canvas at a readable size. Hiding spans closes the gaps.
- * - Edges into another lane in the same column run vertically (bottom → top, or top → bottom
- *   going up); every other edge runs right → left. `sourceHandle`/`targetHandle` name the sides.
- *
- * - A span whose parent can't be used (missing from the set, or part of a parent loop)
- *   becomes a root with `orphan: true`.
- * - Descendants of a collapsed span are hidden; the collapsed node reports how many in
- *   `hiddenChildren`.
- * - `focusFailure` keeps only the spans on `failurePath(spans)`. A trace with no error has
- *   nothing to focus on, so it is shown in full instead of as an empty canvas.
+ * Lays spans out as React Flow nodes and edges, in Browser, Server and Database rows.
+ * - A child in its parent's lane goes one column right. In another lane it goes in the same column
+ *   when there is room, which keeps a typical failing path 3 columns wide instead of 5.
+ * - Each span has its own column within a lane, so nodes never overlap.
+ * - `focusFailure` keeps only the failing path; a trace with no error is shown in full.
  */
 export function toFlow(
   spans: StoredSpan[],
@@ -363,13 +323,8 @@ export function toFlow(
 }
 
 /**
- * Which node the arrow keys move focus to from `fromId`, or `null` when there is none that way.
- *
- * - Left / Right: the previous / next step in reading order (a column can hold one node per lane).
- * - Up / Down: a node in the lane above / below, the one in the nearest column (ties go to
- *   the earlier column). Empty lanes are skipped, so Down from Browser can reach Database.
- *
- * A pure function of the laid-out nodes, so keyboard behaviour is unit-tested without a browser.
+ * Which node an arrow key moves to, or `null`. Left and Right follow reading order; Up and Down go
+ * to the nearest column in the next lane that has any node.
  */
 export function neighbour(
   nodes: Node<SpanNodeData>[],
@@ -399,13 +354,8 @@ export function neighbour(
 }
 
 /**
- * Builds the waterfall rows for the Timeline tab: depth-first order (children sorted by
- * `startTime`), with each bar's offset measured from the earliest span across the whole trace
- * duration.
- *
- * - `widthPct` is at least 0.5, so 0 ms spans stay visible.
- * - Orphans have depth 0, like roots.
- * - Browser and server clocks can disagree, so bars show recorded times, not a guaranteed order.
+ * Rows for the Timeline tab, depth-first. Bars are at least 0.5% wide so 0 ms spans stay visible.
+ * Browser and server clocks can disagree, so bar order isn't guaranteed.
  */
 export function toWaterfall(spans: StoredSpan[]): WaterfallRow[] {
   if (spans.length === 0) return [];

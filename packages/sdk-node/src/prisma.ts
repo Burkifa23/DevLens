@@ -17,20 +17,14 @@ type QueryParams = {
 };
 
 /**
- * The only part of a Prisma client DevLens relies on. Prisma 7 generates a
- * client class per app, so the SDK accepts any object with `$extends` instead
- * of depending on one generated `PrismaClient` type.
+ * The only part of a Prisma client the SDK needs. Prisma 7 generates a client type per app, so
+ * there is no single type to depend on.
  */
 export type PrismaClientLike = { $extends(extension: never): unknown };
 
 /**
- * Returns a Prisma client whose model queries are recorded as `database` spans.
- *
- * Uses Prisma's `$extends` query hook. Each span is named `"<Model>.<operation>"`
- * (e.g. `DemoUser.create`) and stores only `{ model, operation }` — never the
- * query arguments, which hold user data such as emails. A failed query is an
- * `error` span; the original Prisma error is rethrown unchanged so the app can
- * still handle it (e.g. P2002 → 409).
+ * Returns a Prisma client whose queries are recorded as `database` spans. Only the model and
+ * operation are stored, never the arguments, which hold user data. Errors are rethrown unchanged.
  *
  * @example export const prisma = instrumentPrisma(new PrismaClient({ adapter }));
  */

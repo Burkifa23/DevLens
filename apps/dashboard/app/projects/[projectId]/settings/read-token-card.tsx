@@ -9,13 +9,11 @@ import { claudeCodeCommand, mcpJsonConfig } from "@/lib/mcp-setup";
 import { createReadTokenAction, revokeReadTokenAction } from "../../actions";
 
 /**
- * "Agent access (MCP)" section of the settings page (Task 12). Creates or replaces the project's
- * read token, then shows it once with two ways to register the DevLens MCP server (Task 13):
- * the Claude Code command, and the JSON config other MCP clients (Cursor, Claude Desktop,
- * VS Code, …) accept. Both come from lib/mcp-setup.ts.
+ * "Agent access (MCP)" on the settings page: creates or replaces the read token and shows it once,
+ * with the setup for Claude Code and other MCP clients.
  *
- * `origin` is the dashboard address the page is being viewed on, so the setup points the agent
- * at the right dashboard locally and when deployed.
+ * `origin` is the address the dashboard is being viewed on, so the setup works locally and
+ * deployed.
  */
 export function ReadTokenCard({
   projectId,

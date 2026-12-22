@@ -1,8 +1,6 @@
 /**
- * Query-string rules shared by both context endpoints: the dashboard's session route (Task 10)
- * and the agent route (Task 12). One function, so both accept exactly the same selections.
- *
- * Server-only, like lib/context.ts.
+ * Query-string rules shared by both context routes, so they accept the same selections. Server
+ * only.
  */
 import { contextMarkdown, type InvestigationContext } from "./context";
 
@@ -10,13 +8,8 @@ const SPAN_ID = /^[0-9a-f]{16}$/;
 const MAX_SELECTED = 500;
 
 /**
- * Validates `spans` and `format` against the spans of the one trace the caller may see.
- *
- * - `spans` absent → the default export. Present → 1 to 500 unique 16-hex ids, every one of
- *   them in `traceSpanIds`, so a selection can never pull in another trace's or project's span.
- * - `format` absent or `json` → JSON; `markdown` → the Copy prompt; anything else is invalid.
- *
- * Returns `{ ok: false }` with no detail: the routes answer a plain 400 either way.
+ * Validates `spans` and `format` for both context routes. Every selected id must be in
+ * `traceSpanIds`, so a selection can never pull in another trace's span.
  */
 export function parseContextQuery(
   url: URL,

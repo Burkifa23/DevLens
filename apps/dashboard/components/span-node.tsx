@@ -19,19 +19,14 @@ export type ArrowKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
 const ARROW_KEYS = new Set<string>(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
 /**
- * What every span node needs from the explorer, passed through React context instead of node
- * data so the node data keeps the exact `SpanNodeData` shape `toFlow` produces.
- * - `failureSpanId`: the end of the failure path (the root cause). Only that node gets
- *   `data-testid="span-node-error"`, so the end-to-end tests find exactly one failure node.
- * - `select(id, additive)`: click inspects the span; shift-click also adds it to, or removes it
- *   from, the custom export.
- * - `toggleCollapse(id)`: double-click collapses or expands the span's children.
- * - `move(fromId, key)`: an arrow key was pressed on a node; the explorer moves focus.
- * - `draw`: during the first draw only, when each card appears and when a failing one turns red
- *   (`propagation` in lib/live.ts); null afterwards, so collapsing or expanding never replays it.
- * - `walk`: in Walk-through mode, the step number of each span on the failing path and the
- *   current step's span; null in Explore mode.
- * - `picked`: the spans shift-clicked into the custom export (empty: the default export).
+ * What every span node needs from the explorer. Passed through context so that node data stays
+ * exactly what `toFlow` produces.
+ * - `failureSpanId`: the root cause.
+ * - `select(id, additive)`: inspect a span; `additive` (shift-click) picks it for the export.
+ * - `move(fromId, key)`: an arrow key was pressed on a node.
+ * - `draw`: timings for the first draw; null afterwards, so it never replays.
+ * - `walk`: step numbers and the current step in Walk-through mode; null in Explore mode.
+ * - `picked`: the spans picked for a custom export.
  */
 export const SpanNodeActions = createContext<{
   failureSpanId: string | undefined;
@@ -95,9 +90,8 @@ export function formatDuration(ms: number): string {
 }
 
 /**
- * Moves keyboard focus to the node button of span `id`, if it is on the page. `preventScroll`,
- * because the browser's scroll-into-view would scroll React Flow's clipped container and shift
- * the drawing; the explorer pans the graph itself instead.
+ * Focuses the node of span `id`. `preventScroll` because the browser would scroll React Flow's
+ * clipped container and shift the drawing; the explorer pans the graph instead.
  */
 export function focusSpanNode(id: string): void {
   document
@@ -106,23 +100,10 @@ export function focusSpanNode(id: string): void {
 }
 
 /**
- * A span in the trace graph, as a card:
- * - top row: kind icon, name, and a status chip (`statusChip`: HTTP status, Prisma code or
- *   "error");
- * - a `file:line` chip, only when the span recorded a source location;
- * - a timing bar showing when the span ran within the whole trace.
+ * A span in the graph: kind, name, status chip, `file:line` when recorded, and a bar showing when
+ * it ran. The root cause is the only filled node; a dashed border marks an orphan.
  *
- * Other signals: the root cause is the one filled node (an inverted slab, with a red "Root
- * cause" tag and code chip), so it stands out without more colour; spans on the failing path get
- * a darker frame; dashed border when it is an orphan (its parent never arrived); a "+N" badge
- * when N descendants are collapsed; a ring on the span shown in the side panel; an "Export"
- * mark on spans shift-clicked into a custom export. The root cause pulses three times once the
- * graph has drawn (a still ring under reduced motion).
- * In Walk-through mode, spans on the failing path show their step number, the current step is
- * ringed, and everything else is dimmed.
- *
- * The whole node is a real `<button>`: Tab reaches it, Enter or Space inspects it (Shift also
- * picks it for export), and the arrow keys move to the neighbouring node.
+ * It is a real `<button>`, so Tab, Enter and Space work, and the arrow keys move between nodes.
  */
 export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
   const { span, orphan, onFailurePath, hiddenChildren, offsetPct, widthPct } = data;
@@ -197,9 +178,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
         className={cn(
           "nodrag relative grid h-[88px] w-[264px] content-center gap-1.5 rounded-xl border bg-card px-3 text-left text-card-foreground shadow-sm outline-none transition-opacity",
           "focus-visible:ring-3 focus-visible:ring-ring/50",
-          // The root cause is the only filled node: an inverted slab (black in light mode, white in
-          // dark). Spans the error merely passed through keep an outline (their red chip still
-          // says they failed), so the eye lands on one place.
+          // The root cause is the only filled node, so the eye lands on one place.
           rootCause
             ? "border-foreground bg-foreground text-background shadow-[0_8px_20px_-8px_rgb(0_0_0/0.45)]"
             : onFailurePath
@@ -228,9 +207,7 @@ export function SpanNode({ data, selected }: NodeProps<SpanFlowNode>) {
             <span
               className={cn(
                 "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-xs leading-none",
-                // On the slab the code chip is solid red: the one place red sits on the root cause.
-                // White on the light-mode red, near-black on the brighter dark-mode red: ≥4.5:1 in
-                // both.
+                // Both pairs keep 4.5:1 contrast on the filled card.
                 rootCause
                   ? "bg-status-error text-white dark:text-background"
                   : failed

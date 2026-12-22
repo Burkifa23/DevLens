@@ -2,21 +2,15 @@ import { cache } from "react";
 import { prisma } from "@/lib/db";
 
 /**
- * Sessions are signed cookies (JWTs), which a server can't delete. So each cookie carries the
- * user's `sessionVersion` from when they logged in, and every request checks it is still the
- * current one. "Log out everywhere" bumps the number, and every older cookie stops working.
+ * A server can't delete a signed cookie, so each one carries the user's `sessionVersion`. Raising
+ * the number ends every older session.
  */
 
 /**
- * Whether a session cookie for `userId` carrying `version` is still valid (false for a deleted
- * user).
+ * Whether a session cookie carrying `version` is still valid.
  *
- * Wrapped in React's `cache`, so one page render asks the database once however many times it
- * calls `auth()` (`requireUserId`, the page, the header). The proxy (`proxy.ts`) runs before the
- * render, outside that cache, so it asks once more: about two small queries per protected page.
- * Outside a server render (tests, route handlers) `cache` does nothing.
- * If the database can't be reached, this throws inside Auth.js's `jwt` callback and the visitor
- * is treated as signed out: failing closed, never open.
+ * React's `cache` means one query per page render. If the database can't be reached this throws,
+ * and Auth.js treats the visitor as signed out.
  */
 export const sessionIsCurrent = cache(async (userId: string, version: number): Promise<boolean> => {
   const user = await prisma.user.findUnique({

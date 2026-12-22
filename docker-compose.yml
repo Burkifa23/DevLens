@@ -1,4 +1,4 @@
-# Local development database only. Production uses Neon (see docs/architecture.md).
+# Local development database only. Production uses Neon (see docs/deployment.md).
 services:
   postgres:
     image: postgres:16

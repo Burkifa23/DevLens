@@ -1,10 +1,6 @@
 /**
- * Finding "where it broke" in an OpenTelemetry exception's stack trace (OpenTelemetry ingest,
- * Task 1). OTel SDKs record the stack as plain text in the `exception.stacktrace` event
- * attribute, in each language's own format, so DevLens reads it with one pattern per format.
- *
- * The rule matches the Node SDK's `sourceFromStack`: take the frame closest to the failure
- * that is in the app's own code, as a repository-relative path, or return nothing. Never guess.
+ * Finds where an OpenTelemetry exception happened. Each language prints its own stack format, so
+ * there is one pattern per format. The rule matches the Node SDK's `sourceFromStack`.
  */
 
 /**
@@ -91,11 +87,7 @@ function relative(file: string, repoRoot: string | undefined): string | null {
   return path.toLowerCase().startsWith(root.toLowerCase()) ? path.slice(root.length) : null;
 }
 
-/**
- * The same rule as the shared sanitizer (relative, no "..", no scheme or drive, no control
- * characters), plus: no pseudo-files in angle brackets, such as Python's `<string>` or
- * SQLAlchemy's `<sqlalchemy generated … wrapper>`, which aren't files in the repository.
- */
+/** The shared sanitizer's path rule, plus no pseudo-files such as Python's `<string>`. */
 function isSafe(file: string): boolean {
   return (
     file.length > 0 &&
@@ -108,16 +100,11 @@ function isSafe(file: string): boolean {
 }
 
 /**
- * The first frame in the app's own code, as a repository-relative `{ file, line }`, or undefined.
- *
- * - Frames in installed libraries or the language runtime are skipped (by path, or for Java and
- *   .NET by namespace).
- * - Absolute paths are made relative by removing `repoRoot` (the `devlens.repo_root` resource
- *   attribute). An absolute path without a matching `repoRoot` is dropped, never guessed.
- * - Python prints the innermost call last, every other language first, so for Python the last
- *   qualifying frame is the one closest to the failure.
- * - Only the first 64 KiB / 500 lines are read, and lines over 1000 characters are skipped, so the
- *   work is bounded whatever an exporter sends.
+ * The frame closest to the failure in the app's own code, or undefined.
+ * - An absolute path outside `repoRoot` is dropped, never guessed.
+ * - Python prints the innermost call last, every other language first.
+ * - Input is capped (64 KiB, 500 lines, 1000 characters per line) so a huge trace can't stall the
+ *   server.
  */
 export function sourceFromStacktrace(
   stacktrace: string,

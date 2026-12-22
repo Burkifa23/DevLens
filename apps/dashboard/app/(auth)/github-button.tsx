@@ -3,9 +3,8 @@ import { StackLogo } from "@/components/stack-logos";
 import { Button } from "@/components/ui/button";
 
 /**
- * "Continue with GitHub" (login and signup), shown only when the GitHub OAuth app is configured.
- * GitHub logs you into the DevLens account with your verified GitHub email, creating it if needed,
- * so the same button serves both pages.
+ * "Continue with GitHub", shown only when the GitHub OAuth app is configured. It creates the
+ * account if needed, so the same button serves login and sign-up.
  */
 export function GitHubButton() {
   if (!githubLoginEnabled) return null;

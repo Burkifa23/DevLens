@@ -35,17 +35,13 @@ const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 
 /**
- * Lists a project's traces, newest first, as one grouped SQL query.
+ * Lists a project's traces, newest first. Callers must check ownership first.
  *
- * Callers must check ownership first (`getOwnedProject`): this trusts `projectId`.
+ * `$queryRaw` sends every value as a bound parameter, and the search text's LIKE wildcards are
+ * escaped.
  *
- * Safe from SQL injection: Prisma's `$queryRaw` tagged template sends every
- * `${value}` as a bound parameter, never as SQL text. The search text's `%`, `_`
- * and `\` are escaped too, so they match literally instead of acting as LIKE wildcards.
- *
- * Paging is by start time ("Older" passes the last row's `startTime` as `before`).
- * Known limit: two traces starting in the same millisecond on a page boundary
- * could be skipped. Rare enough for this MVP.
+ * Known limit: paging by start time can skip a trace when two start in the same millisecond on a
+ * page boundary.
  */
 export async function listTraces(
   projectId: string,
@@ -84,11 +80,8 @@ export async function listTraces(
 }
 
 /**
- * Loads one trace's spans, oldest first, as the shared `StoredSpan` shape used by
- * the graph, timeline and AI export (Tasks 9–10).
- *
- * Filtering by `projectId` as well as `traceId` is what stops one project from
- * reading another project's spans, even if both used the same trace id.
+ * One trace's spans, oldest first. Filtering by `projectId` as well as `traceId` stops one project
+ * from reading another's spans.
  */
 export async function getTraceSpans(projectId: string, traceId: string): Promise<StoredSpan[]> {
   const rows = await prisma.span.findMany({
@@ -99,9 +92,8 @@ export async function getTraceSpans(projectId: string, traceId: string): Promise
 }
 
 /**
- * Where each of these traces broke (`verdictOf`), for the trace list's "What broke" column.
- * Traces that didn't fail, or that aren't in this project, are simply absent from the map.
- * One query for the whole page: pass only the failed rows' ids to keep it small.
+ * Where each of these traces broke. Traces that didn't fail are absent. Pass only the failed rows'
+ * ids, to keep the query small.
  */
 export async function traceVerdicts(
   projectId: string,
@@ -121,12 +113,7 @@ export async function traceVerdicts(
   return verdicts;
 }
 
-/**
- * The failed traces just newer and just older than `traceId` in the same project, by start time,
- * for the trace page's "Newer failure" / "Older failure" links: you can go through failures one
- * after another without returning to the list. Null when there is none in that direction, and
- * both null when the trace isn't in this project.
- */
+/** The failed traces just newer and just older than `traceId` in the same project. */
 export async function adjacentFailures(
   projectId: string,
   traceId: string,
@@ -162,10 +149,8 @@ export async function adjacentFailures(
 export type FailureGroup = Verdict & { count: number; lastSeen: Date; newestTraceId: string };
 
 /**
- * The project's recent failures grouped by what broke (root-cause name and code), newest first:
- * five identical "DemoUser.create P2002" traces are one bug, so they become one row with a
- * count, when it last happened, and a link to the newest. Looks at the latest `scan` failed
- * traces, capped at 100 (`listTraces`' page limit), which bounds the work.
+ * Recent failures grouped by what broke, newest first. Looks at the latest `scan` failed traces, at
+ * most 100.
  */
 export async function listFailureGroups(projectId: string, scan = 200): Promise<FailureGroup[]> {
   const failed = await listTraces(projectId, { onlyErrors: true, limit: Math.min(scan, 100) });
@@ -210,10 +195,8 @@ export async function lastTraceTimes(projectIds: string[]): Promise<Map<string, 
 }
 
 /**
- * How many traces failed in each project since `since` (default: the last 24 hours), for the
- * projects list ("3 failed in 24 h").
- * A trace counts once however many of its spans failed, and by the time its failing span started.
- * Projects with no failures are absent from the map. Callers pass only the user's own projects.
+ * Failed traces per project since `since` (default: 24 hours ago). A trace counts once; projects
+ * without failures are absent. Pass only the user's own projects.
  */
 export async function failedTraceCounts(
   projectIds: string[],
@@ -229,11 +212,7 @@ export async function failedTraceCounts(
   return counts;
 }
 
-/**
- * A database row as the shared `StoredSpan` shape. The `as` casts are safe because ingest
- * validated `kind`, `status` and `ingestSource` before storing them. Optional fields that are
- * NULL in the database are left out rather than set to undefined.
- */
+/** A database row as a `StoredSpan`. The casts are safe because ingest validated those fields. */
 function toStoredSpan(r: Awaited<ReturnType<typeof prisma.span.findMany>>[number]): StoredSpan {
   return {
     id: r.id,

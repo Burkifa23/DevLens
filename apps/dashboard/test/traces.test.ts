@@ -12,7 +12,7 @@ import {
   traceVerdicts,
 } from "@/lib/traces";
 
-// Task 8 needs several separate traces (different trace ids, different times), so its
+// The trace list needs several separate traces (different trace ids, different times), so its
 // sample traces live here rather than in fixtures/traces.ts, whose traces share one id.
 
 /** A sample trace: its id plus its spans. */
@@ -277,7 +277,7 @@ test("lastTraceTimes: when each project last received a trace", async () => {
   expect((await lastTraceTimes([])).size).toBe(0);
 });
 
-// Beyond the plan's two tests: the summary maths, paging and search edge cases.
+// The summary maths, paging and search edge cases.
 
 test("start time and duration cover the whole trace", async () => {
   await seedSpans(projectId, [failedRegistrationTrace]);

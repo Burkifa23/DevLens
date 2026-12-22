@@ -2,9 +2,8 @@ import path from "node:path";
 import { config } from "dotenv";
 
 /**
- * The test database URL: TEST_DATABASE_URL from the environment (CI) or from
- * apps/dashboard/.env (local). Throws unless the database name ends in `_test`,
- * because the tests wipe every table and must never touch real data.
+ * The test database URL. Throws unless its name ends in `_test`, because the tests wipe every
+ * table.
  */
 export function testDatabaseUrl(): string {
   const fromFile: Record<string, string> = {};

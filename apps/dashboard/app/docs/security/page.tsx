@@ -152,8 +152,8 @@ export default function Security() {
         <li>Agents (read tokens) can make up to 60 requests per minute per project.</li>
       </ul>
       <p>
-        These are conservative defaults for a student project, not a measured production capacity.
-        Retention, key rotation and abuse controls for wider use are not built yet.
+        These are conservative defaults for a small deployment, not a measured capacity. Data
+        retention limits and abuse controls for wider use are not built yet.
       </p>
 
       <H2 id="your-app">Your app comes first</H2>

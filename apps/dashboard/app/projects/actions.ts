@@ -24,11 +24,8 @@ export type CreateProjectState = {
 };
 
 /**
- * Create-project form action. Re-checks the session itself (the proxy is only
- * an early redirect), then creates the project for the signed-in user.
- *
- * The secret key travels back to the browser in this one response and is never
- * stored or retrievable again; only its hash is in the database.
+ * Creates a project for the signed-in user. The secret key goes back to the browser in this one
+ * response; only its hash is stored.
  */
 export async function createProjectAction(
   _prev: CreateProjectState,
@@ -57,11 +54,7 @@ export async function createProjectAction(
   }
 }
 
-/**
- * "Create read token" / "Replace read token" on the settings page (Task 12). Re-checks the
- * session, then creates a new read token for a project the user owns. Like the secret key, the
- * token travels back to the browser in this one response only; the database keeps its hash.
- */
+/** Creates or replaces a project's read token. Like the secret key, it is returned only once. */
 export async function createReadTokenAction(
   projectId: string,
 ): Promise<{ token?: string; error?: string }> {

@@ -8,21 +8,17 @@ const CredentialsSchema = z.object({
   password: z.string().min(1).max(72),
 });
 
-// A real bcrypt hash of a random string. Comparing against it when the email is unknown (or the
-// account has no password, GitHub-only) makes "no such user" take as long as "wrong password",
-// so login timing does not reveal which emails are registered.
+// Compared against when the email is unknown, so timing doesn't reveal who has an account.
 const DUMMY_HASH = "$2b$12$1PLfzKOIz8Sk6mgfM.BlOuxIj0/zg2iG.7boq.pdrLmZKCYti39Ii";
 
 /** What a successful password check returns; `sessionVersion` goes into the session cookie. */
 export type VerifiedUser = { id: string; email: string; sessionVersion: number };
 
 /**
- * The password check behind login (called by Auth.js's Credentials `authorize`, so it also
- * guards a direct POST to /api/auth/callback/credentials, not just our form).
+ * The password check behind login. It runs inside Auth.js, so it also guards direct POSTs to the
+ * callback URL.
  *
- * Returns the user, null for any wrong email or password (one answer, so it never reveals which
- * emails exist), or "rate-limited" when that email or IP has failed too often (lib/login-guard.ts).
- * A rate-limited attempt doesn't even run bcrypt.
+ * Returns null for any wrong email or password, or "rate-limited" without running bcrypt.
  */
 export async function verifyCredentials(
   raw: unknown,

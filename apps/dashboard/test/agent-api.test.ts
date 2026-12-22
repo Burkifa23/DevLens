@@ -12,7 +12,7 @@ import { okTrace, registrationTrace } from "./fixtures/traces";
 const REPO = "https://github.com/team/DevLens";
 const traceId = registrationTrace[0]!.traceId;
 
-/** Stores spans the way ingest does (Task 4), so getTraceSpans (Task 8) can read them back. */
+/** Stores spans the way ingest does, so getTraceSpans can read them back. */
 async function seedSpans(projectId: string, spans: StoredSpan[]) {
   await prisma.span.createMany({
     data: spans.map(({ source, startTime, ...span }) => ({

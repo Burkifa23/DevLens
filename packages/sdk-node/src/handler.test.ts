@@ -269,7 +269,7 @@ test("the path attribute and span carry no query string", async () => {
   expect(sent()[0]!.attributes.path).toBe("/api/register");
 });
 
-test("every batch sent matches the ingest contract (Task 4's IngestBatchSchema)", async () => {
+test("every batch sent matches the ingest contract (IngestBatchSchema)", async () => {
   await withDevLens("POST /api/register", async () => {
     await span("svc", async () => {
       throw new Error("x");

@@ -45,11 +45,8 @@ function listHref(projectId: string, f: Filters): string {
 }
 
 /**
- * /projects/[projectId] — the project's traces, newest first (Task 8).
- *
- * Views (All / Failed only / By failure), search and paging ("Older") are URL search params
- * handled by links and a plain GET form, so the page works without client
- * JavaScript. Another user's project gives the same 404 as a missing one.
+ * A project's traces, newest first. Filters and paging live in the URL, so the page works without
+ * client JavaScript. Another user's project gives the same 404 as a missing one.
  */
 export default async function TraceListPage({
   params,

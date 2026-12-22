@@ -1,8 +1,5 @@
 /**
- * The setup text the settings page and the docs show for registering the DevLens MCP server in
- * an AI agent (Tasks 12–13). MCP is an open standard, so the same server works with Claude Code
- * (one command) and with Cursor, Claude Desktop, VS Code, Windsurf and others (a JSON config).
- * Both texts are built here so they always describe the same server.
+ * The text that registers the MCP server: one command for Claude Code, or a JSON config for others.
  */
 
 /**
@@ -34,8 +31,7 @@ export function mcpJsonConfig(origin: string, token: string): string {
 }
 
 /**
- * What the landing page's "Ask your agent" copies: a request an AI coding agent can act on in
- * your repository. It points at this DevLens's setup guides rather than repeating them, and keeps
+ * What "Ask your agent" copies. It points at the setup guides instead of repeating them, and keeps
  * keys out of the chat and out of git.
  */
 export function agentSetupPrompt(origin: string): string {

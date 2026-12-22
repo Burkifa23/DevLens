@@ -3,16 +3,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
- * Sending DevLens's account emails (confirm your email, reset your password).
+ * Sends account emails through Resend, or writes them to `EMAIL_OUTBOX_DIR` as JSON when there is
+ * no API key (local dev and e2e).
  *
- * - With `RESEND_API_KEY`: one HTTP request to Resend's API (no SDK: it would only wrap this
- *   fetch).
- * - Without it, with `EMAIL_OUTBOX_DIR` (local dev and e2e): the email is written there as JSON, so
- *   tests can open the link and nothing depends on the network.
- * - With neither: one warning, and nothing is sent.
- *
- * It never throws and never logs an address or a link: an email problem must not break sign-up or
- * login, and links are keys to accounts.
+ * Never throws, and never logs an address or a link: links are keys to accounts.
  */
 
 /** Settings read from the environment; a parameter so tests can pass their own. */
@@ -25,10 +19,8 @@ export type Email = { to: string; subject: string; text: string; html: string };
 export const EMAIL_TIMEOUT_MS = 5000;
 
 /**
- * Resend's own reason for refusing an email (e.g. ` (validation_error: Invalid \`from\` field…)`),
- * so the log says what to fix, not only the status. Email addresses are hidden, because logs
- * never hold personal data, and the message is cut to 200 characters. Empty if the body isn't
- * Resend's JSON error.
+ * Resend's reason for refusing an email, for the log, with addresses hidden. Empty if the body
+ * isn't Resend's JSON error.
  */
 async function resendReason(res: Response): Promise<string> {
   try {
@@ -46,9 +38,8 @@ async function resendReason(res: Response): Promise<string> {
 const DEFAULT_FROM = "DevLens <noreply@devlenshq.dev>";
 
 /**
- * Sends `email` the configured way (see the module comment) and says which way it went. Resend
- * gets `timeoutMs` to answer. In production, a key without `APP_URL` (or `AUTH_URL`) sends
- * nothing: the links would point at localhost.
+ * Sends `email` and says which way it went. In production, a key without `APP_URL` sends nothing,
+ * because the links would point at localhost.
  */
 export async function sendEmail(
   email: Email,
@@ -102,10 +93,8 @@ export async function sendEmail(
 }
 
 /**
- * An absolute link into DevLens, built from `APP_URL` (the address users know, e.g.
- * https://devlenshq.dev). Never from the request's Host header: anyone can send a request with
- * `Host: evil.example`, and the victim would then get a genuine email whose link leads to the
- * attacker's site ("reset-link poisoning").
+ * An absolute link into DevLens, from `APP_URL`. Never from the Host header, which the sender
+ * controls: a genuine email could then link to an attacker's site.
  */
 export function appUrl(pathAndQuery: string, env: Env = process.env): string {
   return new URL(pathAndQuery, env.APP_URL || env.AUTH_URL || "http://localhost:3000").toString();

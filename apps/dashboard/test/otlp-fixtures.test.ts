@@ -6,11 +6,7 @@ import { decodeOtlpProtobuf } from "@/lib/otlp/decode";
 import { mapOtlpRequest } from "@/lib/otlp/map";
 import { verdictOf } from "@/lib/verdict";
 
-/**
- * Real OTLP/protobuf requests, recorded from small apps instrumented with each language's
- * official OpenTelemetry SDK (see fixtures/otlp/README.md). Each app registers the same email
- * twice; the second request fails on a unique constraint.
- */
+/** Recordings from real OpenTelemetry apps; see fixtures/otlp/README.md. */
 const FIXTURES = [
   {
     name: "python",

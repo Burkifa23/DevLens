@@ -1,13 +1,7 @@
 #!/usr/bin/env node
 /**
- * Entry point of the DevLens MCP server (Task 13). An AI agent such as Claude Code starts it with
- *
- * claude mcp add devlens --env DEVLENS_URL=… --env DEVLENS_READ_TOKEN=rt_… -- npx -y @devlenshq/mcp
- *
- * and talks to it over stdin/stdout. Published to npm as JavaScript (`dist/index.js`, the
- * `devlens-mcp` command); inside the repository plain `node` also runs this TypeScript directly
- * (type stripping, Node ≥ 22.18). Nothing but MCP messages may be written to stdout, so problems
- * go to stderr.
+ * Entry point of the DevLens MCP server (the `devlens-mcp` command). An agent starts it and talks
+ * to it over stdin/stdout, so nothing but MCP messages may go to stdout: problems go to stderr.
  */
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createDevLensClient } from "./client.ts";

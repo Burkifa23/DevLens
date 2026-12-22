@@ -1,15 +1,8 @@
 /**
- * The sample trace behind the public `/demo` page and the landing page preview.
+ * The sample trace behind `/demo` and the landing page: registering the same email twice.
  *
- * It tells the demo app's real failure: registering the same email twice. The browser click
- * sends `POST /api/register`, the server runs `RegistrationService.registerUser`, and Prisma's
- * `DemoUser.create` hits the unique email constraint (P2002), so the API answers 409.
- *
- * Names, kinds, attributes and error text copy what the SDKs emit for that failure (the same
- * shapes as `registrationTrace` in test/fixtures/traces.ts, which app code must not import),
- * and the two `file:line` values point at the real lines in apps/demo-app. Only the ids and
- * times are made up. It holds no email address or other personal data, and it is bundled with
- * the app, so `/demo` needs no login and no database.
+ * It copies what the SDKs emit for that failure, and its `file:line` values point at real lines in
+ * apps/demo-app. Only the ids and times are made up.
  */
 import type { StoredSpan } from "@devlenshq/shared";
 

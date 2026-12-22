@@ -19,9 +19,8 @@ async function describe(res: Response): Promise<string> {
 }
 
 /**
- * Demo home page. Each button is one DevLens action (`track`), so each click becomes
- * one trace: the browser span, its fetch span, and the server spans that join through
- * the `traceparent` header. The three scenarios are described in apps/demo-app/README.md.
+ * Demo home page. Each button is one `track` action, so each click becomes one trace. The scenarios
+ * are described in apps/demo-app/README.md.
  */
 export default function Home() {
   const [status, setStatus] = useState("");
@@ -57,7 +56,7 @@ export default function Home() {
   }
 
   // Two actions started at the same moment. Each `track` call gets its own trace, so the
-  // dashboard must show two separate traces with no spans mixed up (checked in Task 11).
+  // dashboard must show two separate traces with no spans mixed up (checked end to end).
   function onConcurrent() {
     const stamp = Date.now();
     void run(async () => {

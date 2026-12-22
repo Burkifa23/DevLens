@@ -4,11 +4,7 @@ import { Bot, Check } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-/**
- * "Ask your agent" under the landing hero's buttons: copies a setup request (`agentSetupPrompt`)
- * to paste into an AI coding agent, which then reads the DevLens guides and does the setup in
- * your repository. Hidden on phones, where nobody runs a coding agent.
- */
+/** Copies a setup request (`agentSetupPrompt`) to paste into a coding agent. Hidden on phones. */
 export function AskAgent({ prompt }: { prompt: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy() {

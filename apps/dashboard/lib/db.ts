@@ -4,12 +4,8 @@ import { PrismaClient } from "@/generated/prisma/client";
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 /**
- * The one Prisma client for the dashboard. It connects with DATABASE_URL
- * (Neon's pooled URL in production) through the `pg` driver adapter that
- * Prisma 7 requires.
- *
- * In development, Next.js reloads modules on every edit; caching the client on
- * `globalThis` stops each reload from opening a new connection pool.
+ * The dashboard's Prisma client. Cached on `globalThis` so that hot reloads in development don't
+ * each open a new connection pool.
  */
 export const prisma =
   globalForPrisma.prisma ??

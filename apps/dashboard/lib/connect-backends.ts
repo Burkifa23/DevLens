@@ -9,9 +9,8 @@ import {
 import type { StackSlug } from "@/components/stack-logos";
 
 /**
- * What the "Connect a backend" picker offers (components/connect-backend.tsx): each stack, its
- * logo, and whether it works with zero code changes. Next.js uses the DevLens SDKs; every other
- * backend uses that language's official OpenTelemetry tooling, sending to `/api/otlp/v1/traces`.
+ * The stacks in the "Connect a backend" picker. Next.js uses the DevLens SDKs; the rest use their
+ * language's official OpenTelemetry tools.
  */
 export const BACKENDS = [
   { id: "nextjs", label: "Next.js", logo: "nextdotjs", zeroCode: false },
@@ -53,9 +52,8 @@ export type ConnectKeys = { origin: string; publicKey: string; secretKey?: strin
 const SECRET_PLACEHOLDER = "<your sk_ secret key>";
 
 /**
- * The OpenTelemetry environment every SDK reads, pointed at this dashboard, as `export` lines: the
- * zero-code tools are started from a shell, and a plain `KEY=value` there isn't passed to the app.
- * `extra` adds language-specific lines.
+ * The OpenTelemetry settings every language reads. `export` lines, because the zero-code tools
+ * start from a shell. `extra` adds language-specific lines.
  */
 function otelEnv({ origin, secretKey }: ConnectKeys, extra: string[] = []): string {
   const lines = [
@@ -181,10 +179,7 @@ export type LandingStep = {
 };
 
 /**
- * The landing page's "Connect your stack" preview: the same steps as the dashboard's picker,
- * in three parts, with placeholders where the project's keys go (they exist only after sign-up).
- * For Next.js, the third part is the two files that matter most (the server SDK and a route);
- * the full list is in the dashboard and the docs.
+ * The landing page's version of the picker's steps, in three parts, with placeholders for the keys.
  */
 export function landingSteps(backend: BackendId, origin: string): LandingStep[] {
   // The same placeholder for every stack: the visitor has no keys yet (Keys & settings, after
@@ -222,11 +217,8 @@ export function foldAt(lines: string[]): number {
 }
 
 /**
- * "Set up with your agent": the picker's steps for `backend`, written as a request an AI coding
- * agent can carry out in the developer's repository. The public key and this dashboard's address
- * are filled in. The secret key never is, even when the picker knows it: whatever goes into a
- * prompt is sent to the AI provider, so the agent leaves a placeholder and the developer pastes
- * the key into their environment file themselves.
+ * The picker's steps as a prompt for a coding agent. It never contains the secret key, because
+ * prompts are sent to the AI provider.
  */
 export function agentSetupPromptFor(backend: BackendId, keys: ConnectKeys): string {
   const chosen = BACKENDS.find((b) => b.id === backend)!;

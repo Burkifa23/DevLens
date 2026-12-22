@@ -1,15 +1,8 @@
 /**
- * Prepares a clean world for the end-to-end tests (Task 11). Run by `pnpm e2e` before Playwright,
- * from apps/dashboard (so `@/` imports and its packages resolve):
+ * Prepares the end-to-end tests: migrates and wipes the `*_test` database, creates a user and a
+ * project, and writes their login and keys to e2e/.state.json.
  *
- * 1. Points everything at the dashboard's `*_test` database (the same guard as the unit tests),
- *    applies migrations and wipes it.
- * 2. Creates a login user and a "Demo" project whose allowed origins are the e2e demo (port 3101),
- *    the cross-origin fixture page (port 3102) and the Python OpenTelemetry fixture (port 3104).
- * 3. Writes e2e/.state.json (gitignored): the keys and login the Playwright config and tests need.
- *
- * Ports 3100/3101, not 3000/3001, so e2e never reuses a developer's running dev servers, which
- * point at the development database.
+ * Runs from apps/dashboard so its imports resolve.
  */
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
@@ -33,10 +26,8 @@ async function main() {
   // As in vitest.config.ts: the Prisma CLI wants sslmode=require, the pg driver verify-full.
   process.env.DIRECT_URL = url;
   process.env.DATABASE_URL = url.replace("sslmode=require", "sslmode=verify-full");
-  // On Windows, node_modules/.bin holds a `prisma.cmd` script shim rather than a program, and
-  // Node can only start .cmd files through a shell. The arguments are fixed, so the shell is safe.
-  // The path is relative to `cwd` there, because the shell would split an absolute path at any
-  // space in the folder names (e.g. "C:\Users\Joy Addy\...").
+  // On Windows, .bin holds a .cmd shim, which Node can start only through a shell. The arguments
+  // are fixed, so that is safe. The path is relative because the shell would split one with spaces.
   const windows = process.platform === "win32";
   const prismaCli = windows
     ? path.join("node_modules", ".bin", "prisma.cmd")

@@ -2,7 +2,7 @@ import { span } from "@devlenshq/sdk-node";
 import type { prisma as dashboardPrisma } from "@/lib/db";
 
 /**
- * A stand-in for the demo app's `services/registration.ts` (Task 7), used by
+ * A stand-in for the demo app's `services/registration.ts`, used by
  * sdk-integration.test.ts. It is written the way an app would be, with
  * `span()` called inside the service, so the test can show which file and line
  * the SDK records for the function span and for a real Prisma error.

@@ -2,14 +2,10 @@ import type { StoredSpan } from "@devlenshq/shared";
 import { verdictOf } from "@/lib/verdict";
 
 /**
- * The answer, in the page header, before any clicking: where the trace broke, the error, and the
- * recorded `file:line`, for example "Broke at DemoUser.create · P2002 Unique constraint failed on
- * the constraint: `DemoUser_email_key` · registration.ts:14". Built by `verdictOf` from the same
- * root cause the graph highlights, only from real span fields; renders nothing when the trace
- * didn't fail. A server component: it adds no JavaScript to the page.
+ * Where the trace broke, in the page header: the failing span, its error and its `file:line`.
+ * Renders nothing when the trace didn't fail.
  *
- * Screen readers get the same facts as one sentence (the visible pieces are separate chips,
- * which a reader would otherwise announce as fragments).
+ * Screen readers get one sentence, because the visible chips would be read as fragments.
  */
 export function FailureVerdict({ spans }: { spans: StoredSpan[] }) {
   const verdict = verdictOf(spans);

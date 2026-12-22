@@ -5,10 +5,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /**
- * Copies `value` to the clipboard and briefly confirms with a check mark. `label` is the full
- * name screen readers hear; `short`, when given, is the visible text instead (it must be the
- * start of `label`, so speech input can still say what it sees). When the browser blocks the
- * clipboard it says so, and `onFailed` lets the caller show the whole text for selecting.
+ * Copies `value` to the clipboard. `label` is what screen readers hear; `short`, when given, is the
+ * visible text, and must be the start of `label` so that speech input matches. `onFailed` runs when
+ * the browser blocks the clipboard.
  */
 export function CopyButton({
   value,

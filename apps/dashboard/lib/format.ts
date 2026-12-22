@@ -1,8 +1,6 @@
 /**
- * The one way the dashboard writes dates, so the trace list, the inspector and the projects
- * page all agree: "1 Dec 2026" and "1 Dec 2026, 04:54:51 UTC". Always UTC and with a spelled-out
- * month, because "01/12/2026" means a different day in different countries, and traces from a
- * browser and a server should line up regardless of the viewer's time zone.
+ * Dates as "1 Dec 2026, 04:54:51 UTC". Always UTC with a spelled-out month, because "01/12/2026"
+ * means different days in different countries.
  */
 const toDate = (value: Date | string) => (typeof value === "string" ? new Date(value) : value);
 
@@ -28,11 +26,7 @@ export function formatTime(value: Date | string): string {
   return `${formatDate(d)}, ${time} UTC`;
 }
 
-/**
- * How long ago, for scanning lists: "just now", "5 min ago", "3 h ago", "yesterday", "3 days
- * ago", then the date. Pair it with `formatTime` in a `title`, so the exact UTC time is a hover
- * away. A clock slightly ahead (browser vs server) still reads "just now".
- */
+/** How long ago, such as "5 min ago". Pair it with `formatTime` in a `title` for the exact time. */
 export function formatRelative(value: Date | string, now: Date = new Date()): string {
   const seconds = (now.getTime() - toDate(value).getTime()) / 1000;
   if (seconds < 60) return "just now";

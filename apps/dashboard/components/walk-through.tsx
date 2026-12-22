@@ -19,11 +19,7 @@ export function prefersReducedMotion(): boolean {
   );
 }
 
-/**
- * Whether Replay should step on by itself: only when there is a next step (a one-step path has
- * nowhere to go, and autoplay would leave the button stuck on "Stop") and the user hasn't asked
- * for reduced motion.
- */
+/** Whether Replay should advance by itself: not for a single step, and not under reduced motion. */
 export function replayAutoplays(stepCount: number, reducedMotion: boolean): boolean {
   return stepCount > 1 && !reducedMotion;
 }
@@ -32,9 +28,8 @@ export function replayAutoplays(stepCount: number, reducedMotion: boolean): bool
 export const REPLAY_HOLD_MS = 4000;
 
 /**
- * What Replay does after showing step `index` of `count`: move to the next step (still playing,
- * unless that is the root cause and it isn't looping), go back to step 1 when looping, or nothing
- * (null) when it is already at the end, or the path has a single step.
+ * What Replay does after step `index` of `count`: the next step, back to the start when looping, or
+ * null when finished.
  */
 export function nextReplayStep(
   index: number,
@@ -48,13 +43,8 @@ export function nextReplayStep(
 }
 
 /**
- * The Walk-through panel (it replaces the inspector in that mode): "Step N of M", the span's
- * name, the plain-language sentence from `explainSteps`, Prev / Next and one dot per step.
- * The last step, the root cause, also shows the recorded `file:line`, linked to GitHub when the
- * server built a link for it. The text is announced to screen readers as it changes.
- *
- * It holds no state: the explorer owns `index` (so the graph can highlight the same step) and
- * stops Replay whenever the user steps by hand.
+ * The Walk-through panel: the current step in plain language, Prev / Next and a dot per step. It
+ * holds no state: the explorer owns `index`, so the graph can highlight the same step.
  */
 export function WalkThrough({
   steps,

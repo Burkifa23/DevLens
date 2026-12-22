@@ -1,5 +1,5 @@
 /**
- * The main debugging story, end to end (Task 11 Step 1): a failure in the demo app becomes a
+ * The main debugging story, end to end: a failure in the demo app becomes a
  * trace the dashboard can show, down to the failing line, without exposing the user's data.
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -13,7 +13,7 @@ test("duplicate registration is traceable end to end", async ({ page }) => {
   await loginToDashboard(page);
   await page.getByRole("link", { name: /Demo/ }).click();
   await page.getByRole("link", { name: "Failed only" }).click();
-  // Server spans arrive in the background too; the live list (Task 14) picks the trace up.
+  // Server spans arrive in the background too; the live list picks the trace up.
   await page
     .getByRole("table")
     .getByRole("link", { name: /Submit registration/ })
